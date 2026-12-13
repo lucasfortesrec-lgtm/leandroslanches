@@ -43,7 +43,7 @@ Propriedades de um item em `CARDAPIO`:
 | `style.css` | Estilos (amarelo `#FFAA01`, preto `#141414`) |
 | `cardapio.js` | Configuração e cardápio |
 | `app.js` | Cardápio interativo, tela do produto, carrinho, validação e montagem da mensagem |
-| `logo.png` | Logo do topo |
+| `logo-leandros.png` | Logo do topo |
 | `papel.png` | Estampa do fundo, em faixas de 380 × 1520 px alinhadas às bordas da coluna do cardápio |
 | `pacifico.woff2` | Fonte do slogan |
 | `favicon.png`, `icon-192.png` | Ícones do navegador e da tela inicial |
