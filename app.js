@@ -67,13 +67,17 @@
     // Destaca a categoria visível
     const links = [...document.querySelectorAll('#cats a')];
     if ('IntersectionObserver' in window) {
+      let atual = null;
       const io = new IntersectionObserver((ents) => {
         ents.forEach((en) => {
-          if (en.isIntersecting) {
-            links.forEach((a) => a.classList.toggle('ativo', a.dataset.sec === en.target.id.slice(4)));
-            const at = links.find((a) => a.classList.contains('ativo'));
-            if (at) at.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
-          }
+          if (!en.isIntersecting) return;
+          const id = en.target.id.slice(4);
+          if (id === atual) return;
+          atual = id;
+          links.forEach((a) => a.classList.toggle('ativo', a.dataset.sec === id));
+          const at = links.find((a) => a.dataset.sec === id);
+          // Move só o menu na horizontal (nunca a página)
+          if (at) nav.scrollTo({ left: at.offsetLeft - (nav.clientWidth - at.offsetWidth) / 2, behavior: 'smooth' });
         });
       }, { rootMargin: '-30% 0px -60% 0px' });
       document.querySelectorAll('.secao').forEach((s) => io.observe(s));
