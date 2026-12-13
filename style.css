@@ -23,7 +23,7 @@ html { scrollbar-color: var(--preto) var(--amarelo); scrollbar-width: thin; }
 html { scroll-behavior: smooth; scroll-padding-top: 96px; }
 body {
   margin: 0; font-family: var(--fonte); color: var(--preto);
-  background: var(--amarelo) url(papel.png?v=32) repeat; background-size: 380px 1520px;
+  background: var(--amarelo) url(papel.png?v=33) repeat; background-size: 380px 1520px;
   background-position: calc(50% + 190px) 0; /* faixas alinhadas às bordas do cardápio (760px = 2 faixas) */
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
 }
@@ -79,10 +79,10 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 @media (min-width: 768px) { .insta { width: 52px; height: 52px; border-radius: 16px; } .insta svg { width: 30px; height: 30px; } }
 
 /* ---------- Categorias ---------- */
-.cats-wrap { position: sticky; top: 0; z-index: 20; background: var(--amarelo); }
+.cats-wrap { position: sticky; top: 0; z-index: 20; }
 .cats {
   display: flex; gap: 8px; padding: 12px 20px; overflow-x: auto; scrollbar-width: none;
-  max-width: 760px; margin: 0 auto;
+  max-width: 760px; margin: 0 auto; background: var(--amarelo);
 }
 .cats::-webkit-scrollbar { display: none; }
 .cats a {
@@ -92,7 +92,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 }
 .cats a.ativo { background: var(--amarelo); color: var(--preto); }
 .cats__dica {
-  max-width: 760px; margin: -4px auto 0; padding: 0 20px 8px; display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+  max-width: 760px; margin: -4px auto 0; padding: 0 20px 8px; background: var(--amarelo); display: flex; align-items: center; justify-content: flex-end; gap: 8px;
   font-weight: 800; font-size: 12px; text-transform: lowercase; transition: opacity .25s;
 }
 .cats__seta { width: 72px; height: 16px; stroke-width: 2.6; animation: empurra 1.1s ease-in-out infinite; }
