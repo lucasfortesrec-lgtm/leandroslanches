@@ -1,4 +1,5 @@
 /* Leandro's Lanches — identidade do cardápio */
+@font-face { font-family: 'Pacifico'; font-weight: 400; font-display: swap; src: url(pacifico.woff2) format('woff2'); }
 :root {
   --amarelo: #FFAA01;
   --amarelo-claro: #FFC046;
@@ -35,14 +36,35 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 /* ---------- Topo (igual ao cardápio) ---------- */
 .topo { background: var(--preto-topo); color: var(--branco); border-bottom-right-radius: clamp(70px, 14vw, 160px); }
 .topo__in { max-width: 760px; margin: 0 auto; padding: 22px 16px 30px; display: flex; align-items: center; gap: 12px; }
-.topo__logo { width: clamp(150px, 46vw, 230px); height: auto; flex: none; }
+.topo__logo { width: clamp(130px, 40vw, 230px); height: auto; flex: none; }
 .topo__contatos { display: flex; flex-direction: column; gap: 8px; font-weight: 800; font-size: clamp(12px, 3.3vw, 16px); min-width: 0; }
 .topo__contatos a { text-decoration: none; display: flex; align-items: center; gap: 7px; }
 .topo__contatos svg { stroke: var(--amarelo); }
 .topo__contatos .fill { fill: var(--amarelo); stroke: none; }
 
+/* ---------- Slogan ---------- */
+.slogan {
+  margin: 0 auto; position: relative; display: flex; flex-direction: column; align-items: center; line-height: .9;
+  color: var(--amarelo); transform: rotate(-9deg); font-family: 'Pacifico', cursive;
+}
+.slogan__desde { font-size: clamp(18px, 4.6vw, 28px); margin-left: -18px; }
+.slogan__ano { font-family: var(--fonte); font-weight: 900; font-size: clamp(22px, 6vw, 38px); letter-spacing: .02em; margin-left: 22px; }
+.slogan__risco { width: clamp(54px, 15vw, 90px); height: 14px; stroke: var(--amarelo); stroke-width: 3; margin: 2px 0 0 26px; }
+
+/* ---------- Horário ---------- */
+.horario-wrap { max-width: 760px; margin: 0 auto; padding: 18px 20px 0; display: flex; justify-content: center; }
+.horario {
+  margin: 0; display: inline-flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 999px;
+  background: var(--preto); color: var(--branco); font-size: clamp(15px, 4vw, 18px); font-weight: 600;
+  transform: rotate(-2deg); box-shadow: 4px 4px 0 rgba(0,0,0,.25); animation: balanca 3s ease-in-out infinite;
+}
+.horario b { color: var(--amarelo); font-weight: 900; }
+.horario svg { width: 22px; height: 22px; stroke: var(--amarelo); stroke-width: 2.4; }
+@keyframes balanca { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(1deg) scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .horario { animation: none; } }
+
 /* ---------- Ícone do Instagram ---------- */
-.topo__contatos { margin-left: auto; }
+.topo__contatos { margin-left: 0; }
 .insta {
   display: flex; align-items: center; justify-content: center; width: 58px; height: 58px; border-radius: 18px;
   background: var(--amarelo); color: var(--preto); text-decoration: none;
@@ -276,5 +298,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   .secao h2 { font-size: 32px; }
 }
 @media (max-width: 379px) {
-  .topo__logo { width: 140px; }
+  .topo__logo { width: 120px; }
+  .insta { width: 48px; height: 48px; }
+  .insta svg { width: 28px; height: 28px; }
 }
