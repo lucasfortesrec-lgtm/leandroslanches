@@ -4,11 +4,10 @@
    ========================================================= */
 
 const CONFIG = {
-  // WhatsApp que RECEBE os pedidos (só números, com 55 + DDD).
-  // TESTE: número do Lucas. Trocar pelo do food truck: '5548999412345'
+  // WhatsApp que recebe os pedidos (só números: 55 + DDD + número)
   whatsPedidos: '5548998294750',
   nomeLoja: "Leandro's Lanches",
-  // Cidade usada no link do mapa da mensagem do entregador (ex.: 'São José - SC')
+  // Cidade acrescentada ao endereço no link do mapa (ex.: 'São José - SC'); vazio = sem cidade
   cidade: ''
 };
 

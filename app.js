@@ -165,29 +165,27 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && M) fecharModal(); });
 
   // ---------- Carrinho ----------
-  function linhaHTML(l, i, controles) {
+  function linhaHTML(l, i) {
     return `<div class="linha">
       <div class="linha__info">
         <div class="linha__nome">${l.q}× ${esc(nomeLinha(l))}</div>
         ${l.c ? '<div class="linha__extra"><b>COMPLETO</b></div>' : ''}
         ${l.ad.length ? `<div class="linha__extra">+ ${esc(adTexto(l))}</div>` : ''}
         ${l.obs ? `<div class="linha__extra">Obs.: ${esc(l.obs)}</div>` : ''}
-        ${controles ? `<div class="linha__ctrl">
+        <div class="linha__ctrl">
           <button type="button" data-menos="${i}" aria-label="Diminuir">−</button><span>${l.q}</span>
           <button type="button" class="mais" data-mais="${i}" aria-label="Aumentar">+</button>
           <button type="button" class="remover" data-remover="${i}">remover</button>
-        </div>` : ''}
+        </div>
       </div>
       <div class="linha__valor">${dinheiro(precoUnit(l) * l.q)}</div>
     </div>`;
   }
   function renderCarrinho() {
     const vazio = '<p class="carrinho__vazio">Seu pedido está vazio. Escolha um lanche no cardápio. 🍔</p>';
-    $('#carrinho').innerHTML = E.carrinho.length ? E.carrinho.map((l, i) => linhaHTML(l, i, true)).join('') : vazio;
-    $('#resumoLista').innerHTML = E.carrinho.length ? E.carrinho.map((l, i) => linhaHTML(l, i, false)).join('') : vazio;
+    $('#carrinho').innerHTML = E.carrinho.length ? E.carrinho.map((l, i) => linhaHTML(l, i)).join('') : vazio;
     const t = dinheiro(total());
     $('#carrinhoTotal').textContent = t;
-    $('#resumoTotal').textContent = t;
     $('#barraTotal').textContent = t;
     $('#barraQtd').textContent = qtdTotal();
     document.querySelectorAll('[data-badge]').forEach((b) => {
@@ -203,8 +201,6 @@
     else return;
     mudou();
   });
-
-  // ---------- Barra: só aparece enquanto a finalização não está na tela ----------
 
   // ---------- Recebimento, dados e pagamento ----------
   const CAMPOS = ['nome', 'tel', 'rua', 'numero', 'bairro', 'comp', 'ref'];
@@ -236,7 +232,7 @@
     document.querySelectorAll('.pag:not(.pag--pix) small').forEach((s) => { s.textContent = entrega ? 'Na entrega, na maquininha' : 'Na retirada, na maquininha'; });
   }
 
-  // ---------- Envio em duas mensagens ----------
+  // ---------- Envio do pedido ----------
   function faltando() {
     const f = E.form, falta = [], campos = [];
     if (!E.carrinho.length) falta.push('escolher pelo menos um item');
@@ -305,7 +301,7 @@
     $('#falta').hidden = true;
     return true;
   }
-  // Zera tudo: carrinho, dados, endereço e número do pedido
+  // Zera carrinho, dados, endereço e número do pedido
   let ultimoEnviado = null;
   function zerarPedido() {
     E = Object.assign({}, padrao, { form: {}, carrinho: [] });
@@ -351,7 +347,7 @@
     $('#btnNovo').hidden = !E.carrinho.length && !Object.values(E.form).some((v) => (v || '').trim());
   }
 
-  // Qualquer mudança no pedido depois de enviado volta para o passo 1
+  // Salva o estado e atualiza a tela (soForm: só os campos de dados mudaram)
   function mudou(soForm) {
     salvar();
     if (soForm) { renderEnvio(); $('#falta').hidden = true; return; }

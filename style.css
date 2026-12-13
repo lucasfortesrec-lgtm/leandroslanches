@@ -19,13 +19,11 @@ html { scrollbar-color: var(--preto) var(--amarelo); scrollbar-width: thin; }
 ::-webkit-scrollbar-track { background: var(--amarelo); }
 ::-webkit-scrollbar-thumb { background: var(--preto); border-radius: 999px; border: 2px solid var(--amarelo); }
 ::-webkit-scrollbar-thumb:hover { background: #000; }
-.resumo__lista, .finalizar { scrollbar-color: var(--amarelo) var(--preto); }
-.resumo__lista::-webkit-scrollbar-track { background: var(--preto); }
-.resumo__lista::-webkit-scrollbar-thumb { background: var(--amarelo); border-color: var(--preto); }
+.finalizar { scrollbar-color: var(--amarelo) var(--preto); }
 html { scroll-behavior: smooth; scroll-padding-top: 96px; }
 body {
   margin: 0; font-family: var(--fonte); color: var(--preto);
-  background: var(--amarelo) url(papel.png?v=31) repeat; background-size: 380px 1520px;
+  background: var(--amarelo) url(papel.png?v=32) repeat; background-size: 380px 1520px;
   background-position: calc(50% + 190px) 0; /* faixas alinhadas às bordas do cardápio (760px = 2 faixas) */
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
 }
@@ -103,7 +101,6 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 
 /* ---------- Layout ---------- */
 .layout { max-width: 760px; margin: 0 auto; padding: 0 20px; display: block; background: var(--amarelo); position: relative; }
-.resumo { display: none; }
 
 /* ---------- Cardápio ---------- */
 .secao { padding: 18px 0 10px; border-bottom: 2px solid var(--preto); }

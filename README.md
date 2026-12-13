@@ -1,26 +1,56 @@
 # Leandro's Lanches — site de pedidos
 
-Cardápio online com pedido pelo WhatsApp. HTML, CSS e JavaScript puros, sem servidor: roda direto no GitHub Pages.
+Cardápio online com envio do pedido pelo WhatsApp. Site estático em HTML, CSS e JavaScript, sem dependências nem servidor, publicado no GitHub Pages.
 
-## Como funciona
-1. O cliente toca num item e escolhe a opção, os adicionais, a quantidade e uma observação.
-2. No fim da página preenche os dados e o endereço e escolhe o pagamento (Pix em destaque, crédito ou débito).
-3. O botão **Enviar pedido** abre o WhatsApp do food truck com uma mensagem já escrita:
-   - em cima, o pedido completo: número, itens, adicionais, observações, total e pagamento;
-   - embaixo, depois de uma linha "PARA O MOTOBOY", o bloco da entrega: número do pedido, nome, telefone, endereço, link do mapa e valor, para copiar e mandar ao entregador.
-   - Na retirada, vai só a parte do pedido.
+## Funcionamento
 
-O pedido fica salvo no aparelho do cliente, então nada se perde quando ele vai ao WhatsApp e volta.
+1. Ao tocar em um item, abre a tela do produto com variante (quando houver), opção **COMPLETO**, adicionais, observação e quantidade. Bebidas sem variante entram direto no pedido; bebidas não têm adicionais nem observação.
+2. Na seção **Finalizar pedido** ficam o carrinho, a forma de recebimento (Entrega ou Retirada no food truck), os dados do cliente, o endereço e a forma de pagamento (Pix, Cartão de débito, Cartão de crédito; Pix vem marcado).
+3. **Enviar pedido** valida os campos obrigatórios (nome, telefone e, na entrega, rua, número e bairro) e abre o WhatsApp da loja com uma mensagem pronta:
+   - pedido: número, cliente, itens, adicionais, observações, total, pagamento e recebimento;
+   - na entrega, abaixo de um separador "PARA O MOTOBOY": número do pedido, cliente, telefone, endereço, complemento, referência, link do Google Maps, valor e pagamento.
+4. Depois do envio o pedido é zerado. O botão **Novo pedido** apaga o pedido atual sem enviar (pede confirmação com um segundo toque).
 
-## Onde editar
-Tudo fica em `cardapio.js`:
-- `CONFIG.whatsPedidos`: o número que recebe os pedidos. **Hoje está o número de teste**; para usar o do food truck, troque por `5548999412345`.
-- `CONFIG.cidade`: a cidade usada no link do mapa (ex.: `'São José - SC'`).
-- `ADICIONAIS` e `CARDAPIO`: os itens, os preços, as descrições e as opções.
+O estado do pedido fica no `localStorage` do navegador (chave `leandros_pedido_v1`), preservando carrinho e dados ao voltar do WhatsApp.
+
+A mensagem não usa emojis: o link `wa.me` não os transmite corretamente.
+
+## Configuração
+
+Em `cardapio.js`:
+
+| Campo | Uso |
+|---|---|
+| `CONFIG.whatsPedidos` | Número que recebe os pedidos, só dígitos: 55 + DDD + número |
+| `CONFIG.nomeLoja` | Nome exibido no topo da mensagem |
+| `CONFIG.cidade` | Cidade acrescentada ao endereço no link do mapa; vazio para não incluir |
+| `ADICIONAIS` | Adicionais disponíveis e preços |
+| `CARDAPIO` | Seções, itens, descrições, preços e variantes |
+
+Propriedades de um item em `CARDAPIO`:
+
+- `variantes`: lista de opções; o cliente escolhe uma. Cada opção pode ter preço próprio.
+- `adicionais: true`: mostra a opção COMPLETO e a lista de adicionais.
+- `bebida: true`: oculta observação e usa o título "Escolha o sabor" nas variantes.
 
 ## Arquivos
-- `index.html`: a estrutura da página
-- `style.css`: o visual (cores do cardápio: amarelo `#FFAA01` e preto)
-- `cardapio.js`: o cardápio e as configurações
-- `app.js`: o carrinho, a tela do produto, a finalização e as mensagens
-- `logo.png`, `favicon.png`, `icon-192.png`, `og.jpg`: o logo, os ícones e a imagem de compartilhamento
+
+| Arquivo | Conteúdo |
+|---|---|
+| `index.html` | Estrutura da página |
+| `style.css` | Estilos (amarelo `#FFAA01`, preto `#141414`) |
+| `cardapio.js` | Configuração e cardápio |
+| `app.js` | Cardápio interativo, tela do produto, carrinho, validação e montagem da mensagem |
+| `logo.png` | Logo do topo |
+| `papel.png` | Estampa do fundo, em faixas de 380 × 1520 px alinhadas às bordas da coluna do cardápio |
+| `pacifico.woff2` | Fonte do slogan |
+| `favicon.png`, `icon-192.png` | Ícones do navegador e da tela inicial |
+| `og.jpg` | Imagem de pré-visualização ao compartilhar o link |
+
+## Atualização
+
+Após alterar `style.css`, `cardapio.js`, `app.js` ou `papel.png`, aumente o número `?v=` nas referências em `index.html` e `style.css` para que os navegadores baixem a versão nova.
+
+## Domínio próprio
+
+Para usar um domínio, crie no provedor do domínio os registros A `185.199.108.153`, `185.199.109.153`, `185.199.110.153` e `185.199.111.153` e um CNAME `www` apontando para `lucasfortesrec-lgtm.github.io`. Depois adicione o arquivo `CNAME` com o domínio na raiz do repositório e ative HTTPS em Settings → Pages.
