@@ -52,7 +52,7 @@ const CARDAPIO = [
     ]
   },
   {
-    id: 'cachorro', titulo: 'Cachorro Quente', itens: [
+    id: 'cachorro', titulo: 'Cachorro Quente', info: 'Prensado na chapa', itens: [
       { id: 'cachorrao', nome: 'Cachorrão', preco: 24, desc: 'Pão, 2 salsichas, ' + BASE, adicionais: true },
       { id: 'cachorraocal', nome: 'Cachorrão Calabresa', preco: 26, desc: 'Pão, 2 calabresas, ' + BASE, adicionais: true }
     ]

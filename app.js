@@ -34,6 +34,7 @@
     $('#cardapio').innerHTML = CARDAPIO.map((s) => `
       <section class="secao" id="sec-${s.id}" aria-labelledby="t-${s.id}">
         <h2 id="t-${s.id}">${esc(s.titulo)}${s.selo ? ` <small>${esc(s.selo)}</small>` : ''}</h2>
+        ${s.info ? `<p class="secao__info">${esc(s.info)}</p>` : ''}
         ${s.itens.map((it) => {
           const varia = it.variantes && it.variantes.some((v) => v.preco !== it.variantes[0].preco);
           const p = it.variantes ? Math.min(...it.variantes.map((v) => v.preco)) : it.preco;

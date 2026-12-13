@@ -31,6 +31,7 @@ Propriedades de um item em `CARDAPIO`:
 
 - `variantes`: lista de opções; o cliente escolhe uma. Cada opção pode ter preço próprio.
 - `adicionais: true`: mostra a opção COMPLETO e a lista de adicionais.
+- `info` (na seção): linha de destaque exibida abaixo do título da seção.
 - `bebida: true`: oculta observação e usa o título "Escolha o sabor" nas variantes.
 
 ## Arquivos
