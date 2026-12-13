@@ -99,7 +99,7 @@
   let M = null;
   function abrirModal(id) {
     const it = ITENS[id];
-    M = { id, v: it.variantes ? 0 : -1, ad: [], q: 1 };
+    M = { id, v: it.variantes ? 0 : -1, ad: [], q: 1, c: !!it.adicionais };
     $('#mNome').textContent = it.nome;
     $('#mDesc').textContent = it.desc || '';
     $('#mDesc').hidden = !it.desc;
@@ -110,6 +110,10 @@
         ${it.variantes.map((v, i) => `<button type="button" class="opcao opcao--radio" role="radio" data-v="${i}"><span class="opcao__marca"></span><span class="opcao__nome">${esc(v.nome)}</span><span>${dinheiro(v.preco)}</span></button>`).join('')}
       </div>` : '';
     $('#mAdicionais').innerHTML = it.adicionais ? `
+      <button type="button" class="completo" role="checkbox" data-completo>
+        <span class="completo__marca"></span>
+        <span class="completo__txt"><strong>COMPLETO</strong><small>Vem com todos os ingredientes da descrição. Não é necessário marcar item por item.</small></span>
+      </button>
       <h3>Adicionais <small>Opcional</small></h3>
       <div class="opcoes">
         ${ADICIONAIS.map((a, i) => `<button type="button" class="opcao opcao--check" role="checkbox" data-ad="${i}"><span class="opcao__marca"></span><span class="opcao__nome">${esc(a.nome)}</span><span>+ ${dinheiro(a.preco)}</span></button>`).join('')}
@@ -127,12 +131,15 @@
   function atualizarModal() {
     document.querySelectorAll('#mVariantes .opcao').forEach((b) => b.setAttribute('aria-checked', String(+b.dataset.v === M.v)));
     document.querySelectorAll('#mAdicionais .opcao').forEach((b) => b.setAttribute('aria-checked', String(M.ad.includes(+b.dataset.ad))));
+    const comp = $('#mAdicionais [data-completo]');
+    if (comp) comp.setAttribute('aria-checked', String(M.c));
     $('#mQtd').textContent = M.q;
     const l = { id: M.id, v: M.v, ad: M.ad };
     $('#mAdd').textContent = 'Adicionar · ' + dinheiro(precoUnit(l) * M.q);
   }
   $('#modal').addEventListener('click', (e) => {
     if (e.target.closest('[data-fechar]')) return fecharModal();
+    if (e.target.closest('[data-completo]')) { M.c = !M.c; return atualizarModal(); }
     const v = e.target.closest('[data-v]');
     if (v) { M.v = +v.dataset.v; return atualizarModal(); }
     const a = e.target.closest('[data-ad]');
@@ -146,8 +153,8 @@
   $('#mMenos').addEventListener('click', () => { M.q = Math.max(1, M.q - 1); atualizarModal(); });
   $('#mAdd').addEventListener('click', () => {
     const obs = $('#mObs').value.trim();
-    const igual = E.carrinho.find((l) => l.id === M.id && l.v === M.v && l.obs === obs && l.ad.join() === M.ad.join());
-    if (igual) igual.q += M.q; else E.carrinho.push({ id: M.id, v: M.v, ad: M.ad.slice(), obs, q: M.q });
+    const igual = E.carrinho.find((l) => l.id === M.id && l.v === M.v && l.obs === obs && !!l.c === M.c && l.ad.join() === M.ad.join());
+    if (igual) igual.q += M.q; else E.carrinho.push({ id: M.id, v: M.v, ad: M.ad.slice(), obs, q: M.q, c: M.c });
     const nome = ITENS[M.id].nome;
     mudou();
     fecharModal();
@@ -160,6 +167,7 @@
     return `<div class="linha">
       <div class="linha__info">
         <div class="linha__nome">${l.q}× ${esc(nomeLinha(l))}</div>
+        ${l.c ? '<div class="linha__extra"><b>COMPLETO</b></div>' : ''}
         ${l.ad.length ? `<div class="linha__extra">+ ${esc(adTexto(l))}</div>` : ''}
         ${l.obs ? `<div class="linha__extra">Obs.: ${esc(l.obs)}</div>` : ''}
         ${controles ? `<div class="linha__ctrl">
@@ -253,7 +261,7 @@
   function mensagemPedido() {
     const f = E.form, entrega = E.modo === 'Entrega';
     const itens = E.carrinho.map((l) =>
-      `▪️ *${l.q}x ${nomeLinha(l)}* — ${dinheiro(precoUnit(l) * l.q)}` +
+      `▪️ *${l.q}x ${nomeLinha(l)}${l.c ? ' — COMPLETO' : ''}* — ${dinheiro(precoUnit(l) * l.q)}` +
       (l.ad.length ? `\n     + ${adTexto(l)}` : '') +
       (l.obs ? `\n     _Obs.: ${l.obs}_` : '')
     ).join('\n');

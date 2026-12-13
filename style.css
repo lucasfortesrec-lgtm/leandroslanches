@@ -202,6 +202,18 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .opcao[aria-checked="true"] .opcao__marca { border-color: var(--amarelo); }
 .opcao--radio[aria-checked="true"] .opcao__marca::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--amarelo); }
 .opcao--check[aria-checked="true"] .opcao__marca::after { content: '✓'; color: var(--amarelo); }
+.completo {
+  display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 18px; padding: 14px 16px; text-align: left;
+  border-radius: 14px; border: 3px solid var(--preto); background: var(--branco); color: var(--preto);
+}
+.completo__marca { width: 28px; height: 28px; border-radius: 8px; border: 3px solid var(--preto); flex: none; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 16px; }
+.completo__txt { display: flex; flex-direction: column; gap: 3px; }
+.completo__txt strong { font-size: 20px; font-weight: 900; letter-spacing: .03em; }
+.completo__txt small { font-size: 13px; font-weight: 600; line-height: 1.35; }
+.completo[aria-checked="true"] { background: var(--preto); color: var(--amarelo); }
+.completo[aria-checked="true"] .completo__marca { border-color: var(--amarelo); background: var(--amarelo); color: var(--preto); }
+.completo[aria-checked="true"] .completo__marca::after { content: '✓'; }
+.completo[aria-checked="true"] small { color: var(--branco); }
 .modal__obs { margin-top: 18px; color: var(--preto); font-size: 16px; font-weight: 900; }
 .modal__obs textarea { background: rgba(255,255,255,.55); border-color: var(--preto); color: var(--preto); }
 .modal__obs textarea::placeholder { color: #5A4A20; }
