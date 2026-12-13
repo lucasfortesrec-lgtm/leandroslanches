@@ -27,6 +27,8 @@ Em `cardapio.js`:
 | `ADICIONAIS` | Adicionais disponíveis e preços |
 | `CARDAPIO` | Seções, itens, descrições, preços e variantes |
 
+Os links do topo (Instagram e endereço do food truck no Google Maps) e o contato do rodapé ficam em `index.html`.
+
 Propriedades de um item em `CARDAPIO`:
 
 - `variantes`: lista de opções; o cliente escolhe uma. Cada opção pode ter preço próprio.
