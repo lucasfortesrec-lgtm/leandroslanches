@@ -262,11 +262,11 @@
   function mensagemPedido() {
     const f = E.form, entrega = E.modo === 'Entrega';
     const itens = E.carrinho.map((l) =>
-      `▪️ *${l.q}x ${nomeLinha(l)}${l.c ? ' — COMPLETO' : ''}* — ${dinheiro(precoUnit(l) * l.q)}` +
+      `• *${l.q}x ${nomeLinha(l)}${l.c ? ' — COMPLETO' : ''}* — ${dinheiro(precoUnit(l) * l.q)}` +
       (l.ad.length ? `\n     + ${adTexto(l)}` : '') +
       (l.obs ? `\n     _Obs.: ${l.obs}_` : '')
     ).join('\n');
-    return `🍔 *NOVO PEDIDO #${E.numero}*\n${CONFIG.nomeLoja}\n\n` +
+    return `*NOVO PEDIDO #${E.numero}*\n${CONFIG.nomeLoja}\n\n` +
       `*Cliente:* ${f.nome.trim()}\n*Telefone:* ${f.tel}\n\n` +
       `*ITENS*\n${itens}\n\n` +
       `*TOTAL: ${dinheiro(total())}*\n` +
@@ -277,12 +277,12 @@
     const f = E.form;
     const end = enderecoTexto();
     const cobrar = E.pag === 'Pix' ? 'Pix (confirmar se já foi pago)' : `Cartão de ${E.pag.toLowerCase()} — levar maquininha`;
-    return `🛵 *ENTREGA — PEDIDO #${E.numero}*\n\n` +
+    return `*ENTREGA — PEDIDO #${E.numero}*\n\n` +
       `*Cliente:* ${f.nome.trim()}\n*Telefone:* ${f.tel}\n\n` +
       `*Endereço:* ${end}` +
       ((f.comp || '').trim() ? `\n*Complemento:* ${f.comp.trim()}` : '') +
       ((f.ref || '').trim() ? `\n*Referência:* ${f.ref.trim()}` : '') +
-      `\n📍 https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(enderecoMapa())}\n\n` +
+      `\n*Mapa:* https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(enderecoMapa())}\n\n` +
       `*Valor:* ${dinheiro(total())}\n*Pagamento:* ${cobrar}`;
   }
   function abrirWhats(texto) {
@@ -318,7 +318,7 @@
     E.numero = novoNumero();
     let texto = mensagemPedido();
     if (E.modo === 'Entrega') {
-      texto += '\n\n━━━━━━━━━━━━━━━━\n✂️ *PARA O MOTOBOY* — copie daqui para baixo\n━━━━━━━━━━━━━━━━\n\n' + mensagemEntrega();
+      texto += '\n\n━━━━━━━━━━━━━━━━\n*PARA O MOTOBOY* — copie daqui para baixo\n━━━━━━━━━━━━━━━━\n\n' + mensagemEntrega();
     }
     abrirWhats(texto);
     ultimoEnviado = E.numero;

@@ -36,7 +36,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 /* ---------- Topo (igual ao cardápio) ---------- */
 .topo { background: var(--preto-topo); color: var(--branco); border-bottom-right-radius: clamp(70px, 14vw, 160px); }
 .topo__in { max-width: 760px; margin: 0 auto; padding: 22px 16px 30px; display: flex; align-items: center; gap: 12px; }
-.topo__logo { width: clamp(130px, 40vw, 230px); height: auto; flex: none; }
+.topo__logo { width: clamp(140px, 43vw, 250px); height: auto; flex: none; }
 .topo__contatos { display: flex; flex-direction: column; gap: 8px; font-weight: 800; font-size: clamp(12px, 3.3vw, 16px); min-width: 0; }
 .topo__contatos a { text-decoration: none; display: flex; align-items: center; gap: 7px; }
 .topo__contatos svg { stroke: var(--amarelo); }
@@ -70,14 +70,14 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 /* ---------- Ícone do Instagram ---------- */
 .topo__contatos { margin-left: 0; }
 .insta {
-  display: flex; align-items: center; justify-content: center; width: 58px; height: 58px; border-radius: 18px;
+  display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 14px;
   background: var(--amarelo); color: var(--preto); text-decoration: none;
   box-shadow: 0 0 0 4px rgba(255,170,1,.18); transition: transform .18s, box-shadow .18s;
 }
-.insta svg { width: 34px; height: 34px; stroke: var(--preto); stroke-width: 2.1; }
+.insta svg { width: 27px; height: 27px; stroke: var(--preto); stroke-width: 2.1; }
 .insta .fill { fill: var(--preto); stroke: none; }
 .insta:hover { transform: translateY(-2px) rotate(-4deg); box-shadow: 0 0 0 7px rgba(255,170,1,.25); }
-@media (min-width: 768px) { .insta { width: 64px; height: 64px; } .insta svg { width: 38px; height: 38px; } }
+@media (min-width: 768px) { .insta { width: 52px; height: 52px; border-radius: 16px; } .insta svg { width: 30px; height: 30px; } }
 
 /* ---------- Categorias ---------- */
 .cats-wrap { position: sticky; top: 0; z-index: 20; background: var(--amarelo); }
@@ -302,7 +302,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   .secao h2 { font-size: 32px; }
 }
 @media (max-width: 379px) {
-  .topo__logo { width: 120px; }
-  .insta { width: 48px; height: 48px; }
-  .insta svg { width: 28px; height: 28px; }
+  .topo__logo { width: 128px; }
+  .insta { width: 40px; height: 40px; }
+  .insta svg { width: 24px; height: 24px; }
 }
