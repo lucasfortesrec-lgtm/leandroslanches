@@ -4,7 +4,7 @@ Cardápio online com envio do pedido pelo WhatsApp. Site estático em HTML, CSS 
 
 ## Funcionamento
 
-1. Ao tocar em um item, abre a tela do produto com variante (quando houver), opção **COMPLETO**, adicionais, observação e quantidade. Com COMPLETO desmarcado, abre a lista de ingredientes da descrição para o cliente marcar os que quer (ao menos um); a mensagem traz "Só com:" e os ingredientes marcados. Bebidas sem variante entram direto no pedido; bebidas não têm adicionais nem observação.
+1. Ao tocar em um item, abre a tela do produto com variante (quando houver), opção **COMPLETO**, adicionais, observação e quantidade. Ao desmarcar, o card passa a se chamar **PERSONALIZADO** e abre abaixo a lista de ingredientes da descrição para o cliente marcar os que quer (ao menos um); a mensagem traz o item como PERSONALIZADO, seguido de "Só com:" e os ingredientes marcados. Bebidas sem variante entram direto no pedido; bebidas não têm adicionais nem observação.
 2. Na seção **Finalizar pedido** ficam o carrinho, a forma de recebimento (Entrega ou Retirada no food truck), os dados do cliente, o endereço e a forma de pagamento (Pix, Cartão de débito, Cartão de crédito; Pix vem marcado).
 3. **Enviar pedido** valida os campos obrigatórios (nome, telefone e, na entrega, rua, número e bairro) e abre o WhatsApp da loja com uma mensagem pronta:
    - pedido: número, cliente, itens, adicionais, observações, total, pagamento e recebimento;

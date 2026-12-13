@@ -123,7 +123,7 @@
     $('#mAdicionais').innerHTML = it.adicionais ? `
       <button type="button" class="completo" role="checkbox" data-completo>
         <span class="completo__marca"></span>
-        <span class="completo__txt"><strong>COMPLETO</strong><small>Vem com todos os ingredientes da descrição. Não é necessário marcar item por item.</small></span>
+        <span class="completo__txt"><strong></strong><small></small></span>
       </button>
       <div class="ingredientes" id="mIngredientes"><div class="ingredientes__in"></div></div>
       <h3>Adicionais <small>Opcional</small></h3>
@@ -144,7 +144,13 @@
     document.querySelectorAll('#mVariantes .opcao').forEach((b) => b.setAttribute('aria-checked', String(+b.dataset.v === M.v)));
     document.querySelectorAll('#mAdicionais .opcao').forEach((b) => b.setAttribute('aria-checked', String(M.ad.includes(+b.dataset.ad))));
     const comp = $('#mAdicionais [data-completo]');
-    if (comp) comp.setAttribute('aria-checked', String(M.c));
+    if (comp) {
+      comp.setAttribute('aria-checked', String(M.c));
+      comp.querySelector('strong').textContent = M.c ? 'COMPLETO' : 'PERSONALIZADO';
+      comp.querySelector('small').textContent = M.c
+        ? 'Vem com todos os ingredientes da descrição. Não é necessário marcar item por item.'
+        : 'Marque abaixo só os ingredientes que quer. Toque aqui para voltar ao completo.';
+    }
     const caixa = $('#mIngredientes');
     if (caixa) {
       const lista = ingredientes(ITENS[M.id], M.v);
@@ -204,7 +210,7 @@
       <div class="linha__info">
         <div class="linha__nome">${l.q}× ${esc(nomeLinha(l))}</div>
         ${l.c ? '<div class="linha__extra"><b>COMPLETO</b></div>' : ''}
-        ${l.ing && l.ing.length ? `<div class="linha__extra">Só com: ${esc(ingTexto(l))}</div>` : ''}
+        ${l.ing && l.ing.length ? `<div class="linha__extra"><b>PERSONALIZADO</b> — só com: ${esc(ingTexto(l))}</div>` : ''}
         ${l.ad.length ? `<div class="linha__extra">+ ${esc(adTexto(l))}</div>` : ''}
         ${l.obs ? `<div class="linha__extra">Obs.: ${esc(l.obs)}</div>` : ''}
         <div class="linha__ctrl">
@@ -294,7 +300,7 @@
   function mensagemPedido() {
     const f = E.form, entrega = E.modo === 'Entrega';
     const itens = E.carrinho.map((l) =>
-      `• *${l.q}x ${nomeLinha(l)}${l.c ? ' — COMPLETO' : ''}* — ${dinheiro(precoUnit(l) * l.q)}` +
+      `• *${l.q}x ${nomeLinha(l)}${l.c ? ' — COMPLETO' : (l.ing && l.ing.length ? ' — PERSONALIZADO' : '')}* — ${dinheiro(precoUnit(l) * l.q)}` +
       (l.ing && l.ing.length ? `\n     Só com: ${ingTexto(l)}` : '') +
       (l.ad.length ? `\n     + ${adTexto(l)}` : '') +
       (l.obs ? `\n     _Obs.: ${l.obs}_` : '')
