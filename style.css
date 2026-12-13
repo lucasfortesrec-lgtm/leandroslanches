@@ -105,7 +105,6 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 /* ---------- Cardápio ---------- */
 .secao { padding: 18px 0 10px; border-bottom: 2px solid var(--preto); }
 .secao h2 { margin: 0 0 4px; font-weight: 900; font-size: 28px; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 8px; }
-.secao h2 small { font-size: 10px; font-weight: 900; font-style: italic; text-transform: uppercase; }
 .secao__info { display: inline-block; margin: 2px 0 8px; padding: 4px 12px; border-radius: 999px; background: var(--preto); color: var(--amarelo); font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: .03em; }
 .item {
   display: flex; gap: 12px; align-items: flex-end; width: 100%; text-align: left;

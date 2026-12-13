@@ -35,7 +35,7 @@ const ADICIONAIS = [
 // adicionais: true = mostra a lista de adicionais na tela do produto
 const CARDAPIO = [
   {
-    id: 'xis', titulo: 'Xis Prensado', selo: 'Pão aro 16', itens: [
+    id: 'xis', titulo: 'Xis Prensado', itens: [
       { id: 'xsimples', nome: 'X Simples', preco: 23, desc: 'Pão, hambúrguer, ovo, queijo, apresuntado, maionese, ketchup e mostarda', adicionais: true },
       { id: 'xsalada', nome: 'X Salada', preco: 27, desc: 'Pão, hambúrguer, ovo, tomate, alface, milho, ervilha, queijo, apresuntado, maionese, ketchup e mostarda', adicionais: true },
       { id: 'xgalinha', nome: 'X Galinha', preco: 27, desc: 'Pão, frango, ovo, ' + BASE, adicionais: true,
@@ -58,7 +58,7 @@ const CARDAPIO = [
     ]
   },
   {
-    id: 'torradas', titulo: 'Torradas', itens: [
+    id: 'torradas', titulo: 'Torradas', info: 'Prensado na chapa', itens: [
       { id: 'tsimples', nome: 'Torrada Simples', preco: 10, desc: 'Pão de forma (2 fatias), queijo, apresuntado, maionese', adicionais: true },
       { id: 'tovo', nome: 'Torrada Simples com Ovo', preco: 12, desc: 'Pão de forma (2 fatias), ovo, queijo, apresuntado, maionese', adicionais: true },
       { id: 'tespecial', nome: 'Torrada Especial', preco: 21, desc: 'Pão de forma (3 fatias), (frango / calabresa / hambúrguer), ovo, queijo, apresuntado, milho, ervilha, alface, tomate, maionese, ketchup e mostarda', adicionais: true,
