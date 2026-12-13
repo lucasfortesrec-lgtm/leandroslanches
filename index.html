@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,600;0,700;0,800;0,900;1,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <header class="topo">
@@ -59,7 +59,10 @@
 
       <div class="finalizar__grid">
         <div class="bloco">
-          <h3>1. Seu pedido</h3>
+          <div class="bloco__topo">
+            <h3>1. Seu pedido</h3>
+            <button type="button" class="btn-limpar" id="btnNovo">Novo pedido</button>
+          </div>
           <div id="carrinho" class="carrinho"></div>
           <div class="carrinho__total"><span>Total</span><strong id="carrinhoTotal">R$ 0,00</strong></div>
         </div>
@@ -112,9 +115,8 @@
               <span>Enviar pedido</span>
             </button>
             <div class="envio__ok" id="envioOk" hidden>
-              <strong>Pedido <b id="okNumero"></b> pronto! 🍔</strong>
-              <span>Ele abriu no WhatsApp já escrito. Confira se tocou em <b>enviar</b> por lá. Já já confirmamos seu pedido.</span>
-              <button type="button" class="btn btn--contorno" id="btnNovo">Fazer um novo pedido</button>
+              <strong>Pedido <b id="okNumero"></b> enviado! 🍔</strong>
+              <span>Ele abriu no WhatsApp já escrito. Confira se tocou em <b>enviar</b> por lá. Já já confirmamos seu pedido. O site já está pronto para um novo pedido.</span>
             </div>
           </div>
         </div>
@@ -157,7 +159,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="cardapio.js?v=11"></script>
-  <script src="app.js?v=11"></script>
+  <script src="cardapio.js?v=12"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

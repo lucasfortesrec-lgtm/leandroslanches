@@ -304,35 +304,54 @@
     $('#falta').hidden = true;
     return true;
   }
+  // Zera tudo: carrinho, dados, endereço e número do pedido
+  let ultimoEnviado = null;
+  function zerarPedido() {
+    E = Object.assign({}, padrao, { form: {}, carrinho: [] });
+    CAMPOS.forEach((c) => { const el = $('#' + c); el.value = ''; el.classList.remove('erro'); });
+    $('#falta').hidden = true;
+    salvar(); renderTudo();
+  }
+
   $('#btnEnvio1').addEventListener('click', () => {
     if (!verificar()) return;
-    if (!E.numero) E.numero = novoNumero();
+    E.numero = novoNumero();
     let texto = mensagemPedido();
     if (E.modo === 'Entrega') {
       texto += '\n\n━━━━━━━━━━━━━━━━\n✂️ *PARA O MOTOBOY* — copie daqui para baixo\n━━━━━━━━━━━━━━━━\n\n' + mensagemEntrega();
     }
     abrirWhats(texto);
-    E.passo = 2; salvar(); renderEnvio();
+    ultimoEnviado = E.numero;
+    zerarPedido();
   });
+
+  // "Novo pedido": limpa sem enviar (pede um segundo toque para confirmar)
+  let tLimpar;
   $('#btnNovo').addEventListener('click', () => {
-    E.carrinho = []; E.numero = null; E.passo = 0;
-    salvar(); renderTudo();
+    const b = $('#btnNovo');
+    if (!b.classList.contains('confirmar')) {
+      b.classList.add('confirmar'); b.textContent = 'Apagar tudo?';
+      clearTimeout(tLimpar);
+      tLimpar = setTimeout(() => { b.classList.remove('confirmar'); b.textContent = 'Novo pedido'; }, 3500);
+      return;
+    }
+    clearTimeout(tLimpar);
+    b.classList.remove('confirmar'); b.textContent = 'Novo pedido';
+    ultimoEnviado = null;
+    zerarPedido();
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    aviso('Pedido apagado. Pode começar um novo ✓');
   });
 
   function renderEnvio() {
-    const b1 = $('#btnEnvio1');
-    b1.querySelector('span').textContent = E.passo >= 2 ? 'Enviar de novo' : 'Enviar pedido';
-    b1.classList.toggle('feito', E.passo >= 2);
-    $('#envioInfo').textContent = E.passo >= 2 ? '' : 'O pedido abre no WhatsApp do Leandro\'s já escrito. É só tocar em enviar.';
-    $('#envioInfo').hidden = !$('#envioInfo').textContent;
-    $('#envioOk').hidden = E.passo < 2;
-    $('#okNumero').textContent = E.numero ? '#' + E.numero : '';
+    $('#envioInfo').textContent = 'O pedido abre no WhatsApp do Leandro\'s já escrito. É só tocar em enviar.';
+    $('#envioOk').hidden = !(ultimoEnviado && !E.carrinho.length);
+    $('#okNumero').textContent = ultimoEnviado ? '#' + ultimoEnviado : '';
+    $('#btnNovo').hidden = !E.carrinho.length && !Object.values(E.form).some((v) => (v || '').trim());
   }
 
   // Qualquer mudança no pedido depois de enviado volta para o passo 1
   function mudou(soForm) {
-    if (E.passo > 0) E.passo = 0;
     salvar();
     if (soForm) { renderEnvio(); $('#falta').hidden = true; return; }
     renderTudo();

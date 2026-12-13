@@ -97,6 +97,13 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .finalizar__in { max-width: 760px; margin: 0 auto; padding: 36px 20px 120px; }
 .titulo { margin: 0 0 8px; font-weight: 900; font-size: 30px; color: var(--amarelo); }
 .finalizar__grid { display: grid; gap: 8px; }
+.bloco__topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.btn-limpar {
+  min-height: 40px; padding: 0 14px; margin-top: 14px; border-radius: 999px; border: 2px solid #555; background: transparent;
+  color: #E5E5E5; font-weight: 800; font-size: 13px; white-space: nowrap;
+}
+.btn-limpar:hover { border-color: var(--amarelo); color: var(--amarelo); }
+.btn-limpar.confirmar { border-color: #FF6B6B; background: #3A1A1A; color: #FFB4B4; }
 .bloco h3 { margin: 24px 0 10px; font-weight: 900; font-size: 18px; color: var(--amarelo); }
 .carrinho__vazio { color: #BDBDBD; font-weight: 600; margin: 0; }
 .linha { display: flex; gap: 10px; align-items: flex-start; padding: 12px 0; border-bottom: 1px dashed #444; }
