@@ -355,6 +355,17 @@
   }
   function renderTudo() { renderCarrinho(); renderOpcoes(); renderEnvio(); }
 
+  // ---------- Barra: contorno amarelo sobre as áreas pretas ----------
+  const barra = $('#barra'), areasPretas = document.querySelectorAll('.topo, .finalizar, .rodape');
+  function contornoBarra() {
+    const b = barra.getBoundingClientRect();
+    barra.classList.toggle('no-preto', [...areasPretas].some((el) => {
+      const r = el.getBoundingClientRect(); return r.top < b.bottom && r.bottom > b.top;
+    }));
+  }
+  window.addEventListener('scroll', contornoBarra, { passive: true });
+  window.addEventListener('resize', contornoBarra);
+
   // ---------- Aviso rápido ----------
   let tAviso;
   function aviso(t) {
@@ -364,4 +375,5 @@
 
   montarCardapio();
   renderTudo();
+  contornoBarra();
 })();
