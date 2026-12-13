@@ -28,7 +28,7 @@ body {
 }
 a { color: inherit; }
 button { font-family: inherit; color: inherit; cursor: pointer; }
-img { max-width: 100%; display: block; }
+img { max-width: 100%; height: auto; display: block; }
 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 /* ---------- Topo (igual ao cardápio) ---------- */
@@ -170,7 +170,6 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   display: flex; align-items: center; gap: 12px; padding: 0 18px; font-weight: 800; font-size: 16px;
   box-shadow: 0 10px 30px rgba(0,0,0,.35);
 }
-.barra[hidden] { display: none; }
 .barra__qtd { background: var(--amarelo); color: var(--preto); border-radius: 9px; padding: 3px 10px; font-weight: 900; }
 .barra__txt { flex: 1; }
 .barra__total { color: var(--amarelo); font-weight: 900; }
@@ -214,7 +213,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 
 /* ---------- Rodapé ---------- */
 .rodape { background: var(--preto); color: #BDBDBD; text-align: center; padding: 0 20px 110px; font-size: 13px; font-weight: 600; }
-.rodape img { width: 140px; margin: 0 auto 10px; opacity: .9; }
+.rodape img { width: 160px; height: auto; margin: 0 auto 10px; padding-top: 28px; opacity: .9; }
 .rodape a { color: var(--amarelo); }
 
 /* ---------- Aviso ---------- */

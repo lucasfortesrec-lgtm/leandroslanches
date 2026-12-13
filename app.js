@@ -53,7 +53,10 @@
 
     $('#cardapio').addEventListener('click', (e) => {
       const b = e.target.closest('.item');
-      if (b) abrirModal(b.dataset.id);
+      if (!b) return;
+      const it = ITENS[b.dataset.id];
+      if (!it.adicionais && !it.variantes) return addDireto(it);
+      abrirModal(b.dataset.id);
     });
 
     // Seta "deslize para ver mais": aparece só quando há categorias escondidas à direita
@@ -82,6 +85,14 @@
       }, { rootMargin: '-30% 0px -60% 0px' });
       document.querySelectorAll('.secao').forEach((s) => io.observe(s));
     }
+  }
+
+  // Bebidas: entram direto no pedido, sem opcionais nem observação
+  function addDireto(it) {
+    const l = E.carrinho.find((x) => x.id === it.id && x.v === -1 && !x.ad.length && !x.obs);
+    if (l) l.q++; else E.carrinho.push({ id: it.id, v: -1, ad: [], obs: '', q: 1 });
+    mudou();
+    aviso(it.nome + ' adicionado ✓');
   }
 
   // ---------- Modal do produto ----------
@@ -169,7 +180,6 @@
     $('#resumoTotal').textContent = t;
     $('#barraTotal').textContent = t;
     $('#barraQtd').textContent = qtdTotal();
-    $('#barra').hidden = !E.carrinho.length;
     document.querySelectorAll('[data-badge]').forEach((b) => {
       const n = E.carrinho.filter((l) => l.id === b.dataset.badge).reduce((a, l) => a + l.q, 0);
       b.hidden = !n; b.textContent = n;
@@ -185,10 +195,6 @@
   });
 
   // ---------- Barra: só aparece enquanto a finalização não está na tela ----------
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(([en]) => { $('#barra').style.visibility = en.isIntersecting ? 'hidden' : ''; }, { threshold: 0.05 })
-      .observe($('#finalizar'));
-  }
 
   // ---------- Recebimento, dados e pagamento ----------
   const CAMPOS = ['nome', 'tel', 'rua', 'numero', 'bairro', 'comp', 'ref'];
