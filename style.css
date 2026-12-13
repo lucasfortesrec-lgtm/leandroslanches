@@ -23,7 +23,8 @@ html { scrollbar-color: var(--preto) var(--amarelo); scrollbar-width: thin; }
 .resumo__lista::-webkit-scrollbar-thumb { background: var(--amarelo); border-color: var(--preto); }
 html { scroll-behavior: smooth; scroll-padding-top: 96px; }
 body {
-  margin: 0; font-family: var(--fonte); background: var(--amarelo); color: var(--preto);
+  margin: 0; font-family: var(--fonte); color: var(--preto);
+  background: var(--amarelo) url(papel.png?v=14) repeat; background-size: 720px 720px;
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
 }
 a { color: inherit; }
@@ -39,16 +40,37 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .topo__contatos a { text-decoration: none; display: flex; align-items: center; gap: 7px; }
 .topo__contatos svg { stroke: var(--amarelo); }
 .topo__contatos .fill { fill: var(--amarelo); stroke: none; }
-.topo__insta {
-  display: flex; align-items: center; gap: 10px; padding: 9px 12px 9px 10px; border-radius: 14px; gap: 8px;
-  background: var(--amarelo); color: var(--preto) !important; text-decoration: none; transition: transform .15s;
+
+/* ---------- Card do Instagram ---------- */
+.insta {
+  position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; border-radius: 20px;
+  background: linear-gradient(145deg, #1E1E1E, #121212); color: var(--branco); text-decoration: none;
+  border: 2px solid var(--amarelo); box-shadow: 0 0 0 4px rgba(255,170,1,.12), 0 10px 26px rgba(0,0,0,.45);
+  transition: transform .18s, box-shadow .18s; animation: brilho 2.6s ease-in-out infinite;
 }
-.topo__insta:hover { transform: translateY(-2px); }
-.topo__insta svg { width: clamp(22px, 6vw, 30px); height: clamp(22px, 6vw, 30px); stroke: var(--preto) !important; stroke-width: 2.2; }
-.topo__insta .fill { fill: var(--preto) !important; }
-.topo__insta span { display: flex; flex-direction: column; line-height: 1.15; font-weight: 900; font-size: clamp(12px, 3.3vw, 18px); white-space: nowrap; }
-.topo__insta small { font-size: .7em; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-.topo__ifood { font-style: italic; font-weight: 600; font-size: .85em; color: #E5E5E5; }
+.insta:hover { transform: translateY(-2px); box-shadow: 0 0 0 6px rgba(255,170,1,.22), 0 14px 30px rgba(0,0,0,.5); }
+.insta__icone {
+  flex: none; width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%);
+}
+.insta__icone svg { width: 28px; height: 28px; stroke: #fff; stroke-width: 2; }
+.insta__icone .fill { fill: #fff; stroke: none; }
+.insta__txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.insta__txt small { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--amarelo); }
+.insta__txt strong { font-size: clamp(13px, 3.4vw, 18px); font-weight: 900; white-space: nowrap; }
+.insta__seguir {
+  flex: none; margin-left: 4px; padding: 8px 14px; border-radius: 999px; background: var(--amarelo); color: var(--preto);
+  font-weight: 900; font-size: 13px;
+}
+@keyframes brilho { 0%, 100% { box-shadow: 0 0 0 4px rgba(255,170,1,.12), 0 10px 26px rgba(0,0,0,.45); } 50% { box-shadow: 0 0 0 8px rgba(255,170,1,.2), 0 10px 26px rgba(0,0,0,.45); } }
+@media (prefers-reduced-motion: reduce) { .insta { animation: none; } }
+@media (max-width: 479px) {
+  .insta { gap: 9px; padding: 8px 10px 8px 8px; border-radius: 16px; }
+  .insta__icone { width: 36px; height: 36px; border-radius: 11px; }
+  .insta__icone svg { width: 22px; height: 22px; }
+  .insta__txt small { font-size: 9.5px; letter-spacing: .05em; }
+  .insta__seguir { display: none; }
+}
 
 /* ---------- Categorias ---------- */
 .cats-wrap { position: sticky; top: 0; z-index: 20; background: var(--amarelo); }
@@ -271,4 +293,12 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   .item__preco { font-size: 24px; }
   .item__desc { font-size: 14px; }
   .secao h2 { font-size: 32px; }
+}
+@media (max-width: 379px) {
+  .topo__logo { width: 118px; }
+  .insta { gap: 7px; padding: 7px 9px 7px 7px; }
+  .insta__icone { width: 32px; height: 32px; }
+  .insta__icone svg { width: 20px; height: 20px; }
+  .insta__txt strong { font-size: 12px; }
+  .insta__txt small { font-size: 8.5px; }
 }
