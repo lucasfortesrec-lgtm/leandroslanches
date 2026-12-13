@@ -25,6 +25,14 @@
   const precoUnit = (l) => precoBase(l) + l.ad.reduce((a, i) => a + ADICIONAIS[i].preco, 0);
   const nomeLinha = (l) => { const it = ITENS[l.id]; return it.nome + (l.v >= 0 && it.variantes ? ' (' + it.variantes[l.v].nome + ')' : ''); };
   const adTexto = (l) => l.ad.map((i) => ADICIONAIS[i].nome).join(', ');
+  const ingTexto = (l) => (l.ing || []).join(', ').toLowerCase();
+  // Ingredientes da descrição; um grupo entre parênteses com "/" vira a variante escolhida
+  function ingredientes(it, v) {
+    if (!it.desc) return [];
+    return it.desc.split(/,\s*|\s+e\s+/).map((t) => t.trim()).filter(Boolean)
+      .map((t) => (/^\(.*\/.*\)$/.test(t) ? (it.variantes && v >= 0 ? it.variantes[v].nome : '') : t))
+      .filter(Boolean).map((t) => t.charAt(0).toUpperCase() + t.slice(1));
+  }
   const total = () => E.carrinho.reduce((a, l) => a + precoUnit(l) * l.q, 0);
   const qtdTotal = () => E.carrinho.reduce((a, l) => a + l.q, 0);
 
@@ -101,7 +109,7 @@
   let M = null;
   function abrirModal(id) {
     const it = ITENS[id];
-    M = { id, v: it.variantes ? 0 : -1, ad: [], q: 1, c: !!it.adicionais };
+    M = { id, v: it.variantes ? 0 : -1, ad: [], q: 1, c: !!it.adicionais, ing: [] };
     $('#mNome').textContent = it.nome;
     $('#mDesc').textContent = it.desc || '';
     $('#mDesc').hidden = !it.desc;
@@ -117,6 +125,7 @@
         <span class="completo__marca"></span>
         <span class="completo__txt"><strong>COMPLETO</strong><small>Vem com todos os ingredientes da descrição. Não é necessário marcar item por item.</small></span>
       </button>
+      <div class="ingredientes" id="mIngredientes"><div class="ingredientes__in"></div></div>
       <h3>Adicionais <small>Opcional</small></h3>
       <div class="opcoes">
         ${ADICIONAIS.map((a, i) => `<button type="button" class="opcao opcao--check" role="checkbox" data-ad="${i}"><span class="opcao__marca"></span><span class="opcao__nome">${esc(a.nome)}</span><span>+ ${dinheiro(a.preco)}</span></button>`).join('')}
@@ -136,6 +145,17 @@
     document.querySelectorAll('#mAdicionais .opcao').forEach((b) => b.setAttribute('aria-checked', String(M.ad.includes(+b.dataset.ad))));
     const comp = $('#mAdicionais [data-completo]');
     if (comp) comp.setAttribute('aria-checked', String(M.c));
+    const caixa = $('#mIngredientes');
+    if (caixa) {
+      const lista = ingredientes(ITENS[M.id], M.v);
+      M.ing = M.ing.filter((n) => lista.includes(n));
+      caixa.firstElementChild.innerHTML = `
+        <h3>Escolha os ingredientes <small>Obrigatório</small></h3>
+        ${lista.length ? `<div class="opcoes opcoes--duas">${lista.map((n) => `<button type="button" class="opcao opcao--check" role="checkbox" aria-checked="${M.ing.includes(n)}" data-ing="${esc(n)}"><span class="opcao__marca"></span><span class="opcao__nome">${esc(n)}</span></button>`).join('')}</div>`
+          : '<p class="ingredientes__nota">Escreva nas observações como quer o lanche.</p>'}`;
+      caixa.classList.toggle('aberto', !M.c);
+      caixa.setAttribute('aria-hidden', String(M.c));
+    }
     $('#mQtd').textContent = M.q;
     const l = { id: M.id, v: M.v, ad: M.ad };
     $('#mAdd').textContent = 'Adicionar · ' + dinheiro(precoUnit(l) * M.q);
@@ -145,6 +165,12 @@
     if (e.target.closest('[data-completo]')) { M.c = !M.c; return atualizarModal(); }
     const v = e.target.closest('[data-v]');
     if (v) { M.v = +v.dataset.v; return atualizarModal(); }
+    const g = e.target.closest('[data-ing]');
+    if (g) {
+      const n = g.dataset.ing;
+      M.ing = M.ing.includes(n) ? M.ing.filter((x) => x !== n) : M.ing.concat(n);
+      return atualizarModal();
+    }
     const a = e.target.closest('[data-ad]');
     if (a) {
       const i = +a.dataset.ad;
@@ -156,8 +182,15 @@
   $('#mMenos').addEventListener('click', () => { M.q = Math.max(1, M.q - 1); atualizarModal(); });
   $('#mAdd').addEventListener('click', () => {
     const obs = $('#mObs').value.trim();
-    const igual = E.carrinho.find((l) => l.id === M.id && l.v === M.v && l.obs === obs && !!l.c === M.c && l.ad.join() === M.ad.join());
-    if (igual) igual.q += M.q; else E.carrinho.push({ id: M.id, v: M.v, ad: M.ad.slice(), obs, q: M.q, c: M.c });
+    const it = ITENS[M.id];
+    const lista = it.adicionais && !M.c ? ingredientes(it, M.v) : [];
+    const ing = lista.filter((n) => M.ing.includes(n));
+    if (lista.length && !ing.length) {
+      $('#mIngredientes').scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return aviso('Marque os ingredientes que quer no lanche');
+    }
+    const igual = E.carrinho.find((l) => l.id === M.id && l.v === M.v && l.obs === obs && !!l.c === M.c && l.ad.join() === M.ad.join() && (l.ing || []).join() === ing.join());
+    if (igual) igual.q += M.q; else E.carrinho.push({ id: M.id, v: M.v, ad: M.ad.slice(), obs, q: M.q, c: M.c, ing });
     const nome = ITENS[M.id].nome;
     mudou();
     fecharModal();
@@ -171,6 +204,7 @@
       <div class="linha__info">
         <div class="linha__nome">${l.q}× ${esc(nomeLinha(l))}</div>
         ${l.c ? '<div class="linha__extra"><b>COMPLETO</b></div>' : ''}
+        ${l.ing && l.ing.length ? `<div class="linha__extra">Só com: ${esc(ingTexto(l))}</div>` : ''}
         ${l.ad.length ? `<div class="linha__extra">+ ${esc(adTexto(l))}</div>` : ''}
         ${l.obs ? `<div class="linha__extra">Obs.: ${esc(l.obs)}</div>` : ''}
         <div class="linha__ctrl">
@@ -261,6 +295,7 @@
     const f = E.form, entrega = E.modo === 'Entrega';
     const itens = E.carrinho.map((l) =>
       `• *${l.q}x ${nomeLinha(l)}${l.c ? ' — COMPLETO' : ''}* — ${dinheiro(precoUnit(l) * l.q)}` +
+      (l.ing && l.ing.length ? `\n     Só com: ${ingTexto(l)}` : '') +
       (l.ad.length ? `\n     + ${adTexto(l)}` : '') +
       (l.obs ? `\n     _Obs.: ${l.obs}_` : '')
     ).join('\n');
