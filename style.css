@@ -144,9 +144,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .pag--pix { min-height: 76px; border-color: var(--amarelo); background: #2A2208; }
 .pag--pix .pag__txt strong { font-size: 20px; }
 .pag--pix[aria-checked="true"] { background: var(--amarelo); color: var(--preto); }
-.pag__selo { flex: none; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .04em; padding: 6px 10px; border-radius: 999px; background: var(--preto); color: var(--amarelo); }
-.pag--pix:not([aria-checked="true"]) .pag__selo { background: var(--amarelo); color: var(--preto); }
-
+.pag--pix:not([aria-checked="true"]) 
 .envio { margin-top: 22px; display: flex; flex-direction: column; gap: 10px; }
 .envio__falta { margin: 0; padding: 10px 12px; border-radius: 10px; background: #3A1A1A; color: #FFB4B4; font-weight: 700; font-size: 13px; }
 .envio__info { margin: 0; font-size: 13px; font-weight: 600; color: #D4D4D4; line-height: 1.45; }
