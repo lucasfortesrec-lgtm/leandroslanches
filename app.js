@@ -69,13 +69,31 @@
       abrirModal(b.dataset.id);
     });
 
+    // Ao abrir, o site começa no topo e o menu começa pela primeira categoria
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    const voltarAoInicio = () => { window.scrollTo(0, 0); $('#cats').scrollLeft = 0; };
+    if (location.hash) {
+      history.replaceState(null, '', location.pathname + location.search);
+      window.addEventListener('load', () => requestAnimationFrame(voltarAoInicio), { once: true });
+    }
+    window.scrollTo(0, 0);
+
     // Seta "deslize para ver mais": aparece só quando há categorias escondidas à direita
     const nav = $('#cats'), dica = $('#catsDica');
+    nav.scrollLeft = 0;
     const checaDica = () => { dica.hidden = nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 8; };
     nav.addEventListener('scroll', checaDica, { passive: true });
     window.addEventListener('resize', checaDica);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(checaDica);
     checaDica();
+
+    // Botões do menu: rolam até a seção sem gravar "#" no endereço
+    nav.addEventListener('click', (e) => {
+      const a = e.target.closest('a[data-sec]');
+      if (!a) return;
+      e.preventDefault();
+      document.getElementById('sec-' + a.dataset.sec).scrollIntoView({ behavior: 'smooth' });
+    });
 
     // Destaca a categoria visível
     const links = [...document.querySelectorAll('#cats a')];
@@ -85,7 +103,7 @@
         ents.forEach((en) => {
           if (!en.isIntersecting) return;
           const id = en.target.id.slice(4);
-          if (id === atual) return;
+          if (id === atual || (atual === null && window.scrollY < 50)) { atual = atual || id; return; }
           atual = id;
           links.forEach((a) => a.classList.toggle('ativo', a.dataset.sec === id));
           const at = links.find((a) => a.dataset.sec === id);
