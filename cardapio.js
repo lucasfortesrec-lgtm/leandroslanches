@@ -5,7 +5,7 @@
 
 const CONFIG = {
   // WhatsApp que recebe os pedidos (só números: 55 + DDD + número)
-  whatsPedidos: '5548998294750',
+  whatsPedidos: '5548999412345',
   nomeLoja: "Leandro's Lanches",
   // Cidade acrescentada ao endereço no link do mapa (ex.: 'São José - SC'); vazio = sem cidade
   cidade: ''
