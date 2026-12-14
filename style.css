@@ -23,7 +23,7 @@ html { scrollbar-color: var(--preto) var(--amarelo); scrollbar-width: thin; }
 html { scroll-behavior: smooth; scroll-padding-top: 96px; }
 body {
   margin: 0; font-family: var(--fonte); color: var(--preto);
-  background: var(--amarelo) url(papel.png?v=41) repeat; background-size: 380px 1520px;
+  background: var(--amarelo) url(papel.png?v=42) repeat; background-size: 380px 1520px;
   background-position: calc(50% + 190px) 0; /* faixas alinhadas às bordas do cardápio (760px = 2 faixas) */
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
 }
@@ -85,6 +85,14 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   max-width: 760px; margin: 0 auto; background: var(--amarelo);
 }
 .cats::-webkit-scrollbar { display: none; }
+.cats { border-radius: 24px; }
+.cats:has(+ .cats__dica:not([hidden])) { border-radius: 24px 24px 0 0; }
+.cats__dica { border-radius: 0 0 24px 24px; }
+@media (max-width: 767px) {
+  .cats { border-radius: 0 0 22px 22px; }
+  .cats:has(+ .cats__dica:not([hidden])) { border-radius: 0; }
+  .cats__dica { border-radius: 0 0 22px 22px; }
+}
 .cats a {
   flex: none; height: 40px; padding: 0 16px; border-radius: 999px; display: flex; align-items: center;
   background: var(--preto); color: var(--amarelo); font-weight: 800; font-size: 14px; text-decoration: none;
