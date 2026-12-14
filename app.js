@@ -308,7 +308,7 @@
     const res = $('#trocoRes'), pago = valorPago();
     res.classList.remove('erro');
     if (!pago) res.textContent = `Total do pedido: ${dinheiro(total())}. Digite o valor que vai entregar.`;
-    else if (troco() < 0) { res.textContent = `Valor menor que o total do pedido (${dinheiro(total())}).`; res.classList.add('erro'); }
+    else if (troco() < 0) { res.textContent = `Faltam ${dinheiro(-troco())} para completar o total do pedido (${dinheiro(total())}).`; res.classList.add('erro'); }
     else if (troco() === 0) res.textContent = 'Valor exato: sem troco.';
     else res.textContent = `Seu troco: ${dinheiro(troco())}`;
   }
@@ -329,7 +329,7 @@
       if (campos.some((c) => ['rua', 'numero', 'bairro'].includes(c))) falta.push('endereço (rua, número e bairro)');
     }
     if (E.pag === 'Dinheiro' && E.carrinho.length && (!valorPago() || troco() < 0)) {
-      falta.push('valor em dinheiro (igual ou maior que o total)'); campos.push('troco');
+      falta.push(valorPago() ? `completar o valor em dinheiro (faltam ${dinheiro(-troco())})` : 'valor em dinheiro (igual ou maior que o total)'); campos.push('troco');
     }
     return { falta, campos };
   }
