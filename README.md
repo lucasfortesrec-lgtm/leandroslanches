@@ -5,7 +5,7 @@ Cardápio online com envio do pedido pelo WhatsApp. Site estático em HTML, CSS 
 ## Funcionamento
 
 1. Ao tocar em um item, abre a tela do produto com variante (quando houver), opção **COMPLETO**, adicionais, observação e quantidade. Ao desmarcar, o card passa a se chamar **PERSONALIZADO** e abre abaixo a lista de ingredientes da descrição para o cliente marcar os que quer (ao menos um); a mensagem traz o item como PERSONALIZADO, seguido de "Só com:" e os ingredientes marcados. Bebidas sem variante entram direto no pedido; bebidas não têm adicionais nem observação.
-2. Na seção **Finalizar pedido** ficam o carrinho, a forma de recebimento (Entrega ou Retirada no food truck), os dados do cliente, o endereço e a forma de pagamento (Pix, Cartão de débito, Cartão de crédito; Pix vem marcado).
+2. Na seção **Finalizar pedido** ficam o carrinho, a forma de recebimento (Entrega ou Retirada no food truck), os dados do cliente, o endereço e a forma de pagamento (Pix, Cartão de débito, Cartão de crédito ou Dinheiro; Pix vem marcado). Em Dinheiro, o cliente informa o valor que vai entregar e o site mostra o troco; o envio exige valor igual ou maior que o total, e a mensagem traz o valor entregue e o troco.
 3. **Enviar pedido** valida os campos obrigatórios (nome, telefone e, na entrega, rua, número e bairro) e abre o WhatsApp da loja com uma mensagem pronta:
    - pedido: número, cliente, itens, adicionais, observações, total, pagamento e recebimento;
    - na entrega, abaixo de um separador "PARA O MOTOBOY": número do pedido, cliente, telefone, endereço, complemento, referência, link do Google Maps, valor e pagamento.

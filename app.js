@@ -262,14 +262,16 @@
   });
 
   // ---------- Recebimento, dados e pagamento ----------
-  const CAMPOS = ['nome', 'tel', 'rua', 'numero', 'bairro', 'comp', 'ref'];
+  const CAMPOS = ['nome', 'tel', 'rua', 'numero', 'bairro', 'comp', 'ref', 'troco'];
   CAMPOS.forEach((c) => {
     const el = $('#' + c);
     el.value = E.form[c] || '';
     el.addEventListener('input', () => {
       if (c === 'tel') el.value = mascaraTel(el.value);
+      if (c === 'troco') el.value = el.value.replace(/[^\d,.]/g, '');
       E.form[c] = el.value; el.classList.remove('erro');
       mudou(true);
+      if (c === 'troco') renderTroco();
     });
   });
   function mascaraTel(v) {
@@ -288,8 +290,33 @@
     document.querySelectorAll('.pag').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.pag === E.pag)));
     $('#blocoEndereco').hidden = !entrega;
     $('#tituloPagamento').textContent = (entrega ? '5' : '4') + '. Forma de pagamento';
-    document.querySelectorAll('.pag:not(.pag--pix) small').forEach((s) => { s.textContent = entrega ? 'Na entrega, na maquininha' : 'Na retirada, na maquininha'; });
+    document.querySelectorAll('[data-pag="Débito"] small, [data-pag="Crédito"] small').forEach((s) => { s.textContent = entrega ? 'Na entrega, na maquininha' : 'Na retirada, na maquininha'; });
+    renderTroco();
   }
+
+  // ---------- Dinheiro: valor entregue e troco ----------
+  const valorPago = () => {
+    const v = (E.form.troco || '').trim().replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
+    const n = parseFloat(v);
+    return isFinite(n) ? Math.round(n * 100) / 100 : 0;
+  };
+  const troco = () => Math.round((valorPago() - total()) * 100) / 100;
+  function renderTroco() {
+    const din = E.pag === 'Dinheiro';
+    $('#blocoTroco').hidden = !din;
+    if (!din) return;
+    const res = $('#trocoRes'), pago = valorPago();
+    res.classList.remove('erro');
+    if (!pago) res.textContent = `Total do pedido: ${dinheiro(total())}. Digite o valor que vai entregar.`;
+    else if (troco() < 0) { res.textContent = `Valor menor que o total do pedido (${dinheiro(total())}).`; res.classList.add('erro'); }
+    else if (troco() === 0) res.textContent = 'Valor exato: sem troco.';
+    else res.textContent = `Seu troco: ${dinheiro(troco())}`;
+  }
+  const pagamentoTexto = () => {
+    if (E.pag === 'Pix') return 'PIX';
+    if (E.pag === 'Dinheiro') return `Dinheiro — paga com ${dinheiro(valorPago())}, ${troco() > 0 ? 'troco de ' + dinheiro(troco()) : 'sem troco'}`;
+    return 'Cartão de ' + E.pag.toLowerCase() + ' (levar maquininha)';
+  };
 
   // ---------- Envio do pedido ----------
   function faltando() {
@@ -300,6 +327,9 @@
     if (E.modo === 'Entrega') {
       ['rua', 'numero', 'bairro'].forEach((c) => { if (!(f[c] || '').trim()) campos.push(c); });
       if (campos.some((c) => ['rua', 'numero', 'bairro'].includes(c))) falta.push('endereço (rua, número e bairro)');
+    }
+    if (E.pag === 'Dinheiro' && E.carrinho.length && (!valorPago() || troco() < 0)) {
+      falta.push('valor em dinheiro (igual ou maior que o total)'); campos.push('troco');
     }
     return { falta, campos };
   }
@@ -327,13 +357,15 @@
       `*Cliente:* ${f.nome.trim()}\n*Telefone:* ${f.tel}\n\n` +
       `*ITENS*\n${itens}\n\n` +
       `*TOTAL: ${dinheiro(total())}*\n` +
-      `*Pagamento:* ${E.pag === 'Pix' ? 'PIX' : 'Cartão de ' + E.pag.toLowerCase() + ' (levar maquininha)'}\n` +
+      `*Pagamento:* ${pagamentoTexto()}\n` +
       `*Recebimento:* ${entrega ? 'Entrega' : 'Retirada no food truck'}`;
   }
   function mensagemEntrega() {
     const f = E.form;
     const end = enderecoTexto();
-    const cobrar = E.pag === 'Pix' ? 'Pix (confirmar se já foi pago)' : `Cartão de ${E.pag.toLowerCase()} — levar maquininha`;
+    const cobrar = E.pag === 'Pix' ? 'Pix (confirmar se já foi pago)'
+      : E.pag === 'Dinheiro' ? `Dinheiro — cliente paga com ${dinheiro(valorPago())}, ${troco() > 0 ? 'levar troco de ' + dinheiro(troco()) : 'sem troco'}`
+      : `Cartão de ${E.pag.toLowerCase()} — levar maquininha`;
     return `*ENTREGA — PEDIDO #${E.numero}*\n\n` +
       `*Cliente:* ${f.nome.trim()}\n*Telefone:* ${f.tel}\n\n` +
       `*Endereço:* ${end}` +
