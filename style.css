@@ -23,7 +23,7 @@ html { scrollbar-color: var(--preto) var(--amarelo); scrollbar-width: thin; }
 html { scroll-behavior: smooth; scroll-padding-top: 96px; }
 body {
   margin: 0; font-family: var(--fonte); color: var(--preto);
-  background: var(--amarelo) url(papel.png?v=51) repeat; background-size: 380px 1520px;
+  background: var(--amarelo) url(papel.png?v=52) repeat; background-size: 380px 1520px;
   background-position: calc(50% + 190px) 0; /* faixas alinhadas às bordas do cardápio (760px = 2 faixas) */
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
 }
@@ -289,6 +289,9 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .rodape { background: var(--preto); color: #BDBDBD; text-align: center; padding: 0 20px 110px; font-size: 13px; font-weight: 600; }
 .rodape img { width: 160px; height: auto; margin: 0 auto 10px; padding-top: 28px; opacity: .9; }
 .rodape a { color: var(--amarelo); }
+.rodape__credito { margin: 18px 0 0; font-size: 11px; font-weight: 500; letter-spacing: .03em; opacity: .45; }
+.rodape__credito a { color: inherit; text-decoration: none; }
+.rodape__credito a:hover { color: var(--amarelo); opacity: 1; }
 
 /* ---------- Aviso ---------- */
 .toast {
