@@ -48,7 +48,8 @@ Propriedades de um item em `CARDAPIO`:
 | `logo-leandros.png` | Logo do topo |
 | `papel.png` | Estampa do fundo, em faixas de 380 × 1520 px alinhadas às bordas da coluna do cardápio |
 | `pacifico.woff2` | Fonte do slogan |
-| `favicon.png`, `icon-192.png` | Ícones do navegador e da tela inicial |
+| `favicon-hamburguer.png` | Ícone da aba do navegador (emoji de hambúrguer) |
+| `icon-192.png` | Ícone do atalho na tela inicial |
 | `og.jpg` | Imagem de pré-visualização ao compartilhar o link |
 
 ## Atualização
