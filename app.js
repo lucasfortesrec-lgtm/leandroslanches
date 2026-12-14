@@ -141,7 +141,7 @@
     $('#mAdicionais').innerHTML = it.adicionais ? `
       <button type="button" class="completo" role="checkbox" data-completo>
         <span class="completo__marca"></span>
-        <span class="completo__txt"><strong></strong><small></small></span>
+        <span class="completo__txt"><strong></strong><small></small><em class="completo__dica"></em></span>
       </button>
       <div class="ingredientes" id="mIngredientes"><div class="ingredientes__in"></div></div>
       <h3>Adicionais <small>Opcional</small></h3>
@@ -167,7 +167,10 @@
       comp.querySelector('strong').textContent = M.c ? 'COMPLETO' : 'PERSONALIZADO';
       comp.querySelector('small').textContent = M.c
         ? 'Vem com todos os ingredientes da descrição. Não é necessário marcar item por item.'
-        : 'Marque abaixo só os ingredientes que quer. Toque aqui para voltar ao completo.';
+        : 'Marque abaixo só os ingredientes que quer.';
+      comp.querySelector('.completo__dica').textContent = M.c
+        ? '👆 Quer o lanche sem algum ingrediente? Toque aqui e escolha só os que deseja.'
+        : '👆 Toque aqui para voltar ao lanche completo.';
     }
     const caixa = $('#mIngredientes');
     if (caixa) {
