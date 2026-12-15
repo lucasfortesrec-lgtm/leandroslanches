@@ -23,7 +23,7 @@ html { scrollbar-color: var(--preto) var(--amarelo); scrollbar-width: thin; }
 html { scroll-behavior: smooth; scroll-padding-top: 96px; }
 body {
   margin: 0; font-family: var(--fonte); color: var(--preto);
-  background: var(--amarelo) url(papel.png?v=58) repeat; background-size: 380px 1520px;
+  background: var(--amarelo) url(papel.png?v=59) repeat; background-size: 380px 1520px;
   background-position: calc(50% + 190px) 0; /* faixas alinhadas às bordas do cardápio (760px = 2 faixas) */
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
 }
@@ -192,8 +192,22 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .campo input:focus, .campo textarea:focus { border-color: var(--amarelo); }
 .campo input.erro { border-color: #FF6B6B; }
 .campo input:disabled { opacity: .4; }
-.semcomp { display: flex; align-items: center; gap: 10px; margin-top: 2px; font-weight: 600; font-size: 14px; color: #E5E5E5; cursor: pointer; }
-.campo .semcomp input { width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; flex: none; accent-color: var(--amarelo); cursor: pointer; }
+.semcomp {
+  display: flex; align-items: center; gap: 12px; min-height: 54px; margin: 4px 0 8px; padding: 10px 16px;
+  border: 2px solid #3A3A3A; border-radius: 12px; background: #1F1F1F;
+  font-weight: 700; font-size: 15px; color: #E5E5E5; cursor: pointer; user-select: none;
+  transition: border-color .2s ease, background-color .2s ease;
+}
+.semcomp:hover { border-color: var(--amarelo); }
+.semcomp:has(input:checked) { border-color: var(--amarelo); background: rgba(255, 170, 1, .12); color: var(--amarelo); }
+.campo .semcomp input {
+  appearance: none; -webkit-appearance: none; width: 28px; height: 28px; min-height: 0; padding: 0; margin: 0; flex: none;
+  border: 2px solid #8A8A8A; border-radius: 8px; background: transparent; cursor: pointer;
+  display: grid; place-items: center;
+}
+.campo .semcomp input:checked { border-color: var(--amarelo); background: var(--amarelo); }
+.campo .semcomp input:checked::after { content: '✓'; color: var(--preto); font-weight: 900; font-size: 17px; line-height: 1; }
+.campo .semcomp input:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
 
 .pagamentos { display: flex; flex-direction: column; gap: 10px; }
 .troco { margin: 0 0 4px; }
