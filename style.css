@@ -23,7 +23,7 @@ html { scrollbar-color: var(--preto) var(--amarelo); scrollbar-width: thin; }
 html { scroll-behavior: smooth; scroll-padding-top: 96px; }
 body {
   margin: 0; font-family: var(--fonte); color: var(--preto);
-  background: var(--amarelo) url(papel.png?v=61) repeat; background-size: 380px 1520px;
+  background: var(--amarelo) url(papel.png?v=62) repeat; background-size: 380px 1520px;
   background-position: calc(50% + 190px) 0; /* faixas alinhadas às bordas do cardápio (760px = 2 faixas) */
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
 }
@@ -306,6 +306,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .ingredientes:not(.aberto) .ingredientes__in { visibility: hidden; transition: visibility 0s .35s; }
 .opcoes--duas { display: grid; grid-template-columns: 1fr 1fr; }
 .opcoes--duas .opcao { min-height: 46px; padding: 8px 10px; gap: 8px; font-size: 14px; }
+.opcao--fixo { cursor: default; opacity: .75; }
+.opcao--fixo .opcao__nome small { display: block; font-size: 11px; font-weight: 700; opacity: .8; }
 /* Destaque das opções (adicionais, sabores, ingredientes) ao passar o mouse */
 .opcao { cursor: pointer; transition: background-color .2s ease, transform .2s ease, box-shadow .2s ease; }
 @media (hover: hover) {

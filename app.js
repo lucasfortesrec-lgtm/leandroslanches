@@ -175,10 +175,14 @@
     const caixa = $('#mIngredientes');
     if (caixa) {
       const lista = ingredientes(ITENS[M.id], M.v);
+      const fixos = ITENS[M.id].fixos || [];
       M.ing = M.ing.filter((n) => lista.includes(n));
+      fixos.forEach((n) => { if (lista.includes(n) && !M.ing.includes(n)) M.ing.push(n); });
       caixa.firstElementChild.innerHTML = `
         <h3>Escolha os ingredientes <small>Obrigatório</small></h3>
-        ${lista.length ? `<div class="opcoes opcoes--duas">${lista.map((n) => `<button type="button" class="opcao opcao--check" role="checkbox" aria-checked="${M.ing.includes(n)}" data-ing="${esc(n)}"><span class="opcao__marca"></span><span class="opcao__nome">${esc(n)}</span></button>`).join('')}</div>`
+        ${lista.length ? `<div class="opcoes opcoes--duas">${lista.map((n) => fixos.includes(n)
+          ? `<div class="opcao opcao--check opcao--fixo" role="checkbox" aria-checked="true" aria-disabled="true"><span class="opcao__marca"></span><span class="opcao__nome">${esc(n)}<small>sempre vai</small></span></div>`
+          : `<button type="button" class="opcao opcao--check" role="checkbox" aria-checked="${M.ing.includes(n)}" data-ing="${esc(n)}"><span class="opcao__marca"></span><span class="opcao__nome">${esc(n)}</span></button>`).join('')}</div>`
           : '<p class="ingredientes__nota">Escreva nas observações como quer o lanche.</p>'}`;
       caixa.classList.toggle('aberto', !M.c);
       caixa.setAttribute('aria-hidden', String(M.c));
@@ -420,9 +424,44 @@
     salvar(); renderTudo();
   }
 
+  // ---------- Registro do pedido no painel (Supabase) ----------
+  function registroPedido() {
+    const f = E.form, entrega = E.modo === 'Entrega', din = E.pag === 'Dinheiro';
+    const limpa = (t, n) => ((t || '').trim().slice(0, n) || null);
+    return {
+      numero: E.numero, origem: 'site', recebimento: entrega ? 'Entrega' : 'Retirada',
+      cliente_nome: limpa(f.nome, 120), cliente_tel: (f.tel || '').replace(/\D/g, '').slice(0, 13) || null,
+      rua: entrega ? limpa(f.rua, 200) : null, numero_end: entrega ? limpa(f.numero, 20) : null,
+      complemento: entrega && !f.semComp ? limpa(f.comp, 120) : null, sem_complemento: !!(entrega && f.semComp),
+      bairro: entrega ? limpa(f.bairro, 120) : null, referencia: entrega ? limpa(f.ref, 200) : null,
+      itens: E.carrinho.map((l) => {
+        const it = ITENS[l.id];
+        return {
+          id: l.id, nome: it.nome, variante: l.v >= 0 && it.variantes ? it.variantes[l.v].nome : null,
+          qtd: l.q, preco_unit: precoUnit(l), subtotal: precoUnit(l) * l.q,
+          completo: !!l.c, ingredientes: l.ing && l.ing.length ? l.ing : null,
+          adicionais: l.ad.map((i) => ADICIONAIS[i].nome), obs: l.obs || null
+        };
+      }),
+      total: Math.round(total() * 100) / 100, pagamento: E.pag,
+      valor_pago: din ? valorPago() : null, troco: din ? Math.max(0, troco()) : null
+    };
+  }
+  function gravarNoPainel(reg) {
+    if (!CONFIG.supabaseUrl || !CONFIG.supabaseKey) return;
+    try {
+      fetch(CONFIG.supabaseUrl + '/rest/v1/pedidos', {
+        method: 'POST', keepalive: true,
+        headers: { apikey: CONFIG.supabaseKey, Authorization: 'Bearer ' + CONFIG.supabaseKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify(reg)
+      }).catch(() => {});
+    } catch (e) { /* o pedido segue pelo WhatsApp mesmo sem o registro */ }
+  }
+
   $('#btnEnvio1').addEventListener('click', () => {
     if (!verificar()) return;
     E.numero = novoNumero();
+    gravarNoPainel(registroPedido());
     let texto = mensagemPedido();
     if (E.modo === 'Entrega') {
       texto += '\n\n━━━━━━━━━━━━━━━━\n*PARA O MOTOBOY* — copie daqui para baixo\n━━━━━━━━━━━━━━━━\n\n' + mensagemEntrega();
@@ -451,7 +490,7 @@
   });
 
   function renderEnvio() {
-    $('#envioInfo').textContent = 'O pedido abre no WhatsApp do Leandro\'s já escrito. É só tocar em enviar.';
+    $('#envioInfo').innerHTML = 'O pedido abre no WhatsApp do Leandro\'s já escrito. É só tocar em enviar.<br><small>Seus dados ficam salvos pelo Leandro\'s para entregar e acompanhar pedidos. <a href="privacidade.html">Saiba mais</a></small>';
     $('#envioOk').hidden = !(ultimoEnviado && !E.carrinho.length);
     $('#okNumero').textContent = ultimoEnviado ? '#' + ultimoEnviado : '';
     $('#btnNovo').hidden = !E.carrinho.length && !Object.values(E.form).some((v) => (v || '').trim());

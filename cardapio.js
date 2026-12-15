@@ -8,7 +8,11 @@ const CONFIG = {
   whatsPedidos: '5548999412345',
   nomeLoja: "Leandro's Lanches",
   // Cidade acrescentada ao endereço no link do mapa (ex.: 'São José - SC'); vazio = sem cidade
-  cidade: ''
+  cidade: '',
+  // Banco de dados do painel (Supabase). A chave "anon" é pública por natureza:
+  // com ela o site só consegue gravar pedidos, nunca ler (regras em supabase/schema.sql).
+  supabaseUrl: '',
+  supabaseKey: ''
 };
 
 // Descrição base que se repete em vários lanches
@@ -33,6 +37,7 @@ const ADICIONAIS = [
 
 // variantes: o cliente escolhe uma (ex.: desfiado ou bife)
 // adicionais: true = mostra a lista de adicionais na tela do produto
+// fixos: ingredientes que não podem ser tirados no lanche personalizado
 const CARDAPIO = [
   {
     id: 'xis', titulo: 'Xis Prensado', itens: [
@@ -47,7 +52,8 @@ const CARDAPIO = [
       { id: 'xcarne', nome: 'X Carne', preco: 38, desc: 'Pão, carne (contra filé), ovo, ' + BASE, adicionais: true },
       { id: 'xfile', nome: 'X Filé Mignon', preco: 45, desc: 'Pão, filé mignon, ovo, ' + BASE, adicionais: true },
       { id: 'xcasa', nome: 'X da Casa', preco: 52, desc: 'Pão, hambúrguer, filé mignon, frango, coração, calabresa, bacon, ovo, milho, ervilha, alface, tomate, queijo, apresuntado, maionese, ketchup e mostarda', adicionais: true },
-      { id: 'xcalifornia', nome: 'X Califórnia', preco: 37, desc: 'Pão, hambúrguer, figo, abacaxi, pêssego, ovo, ' + BASE, adicionais: true },
+      { id: 'xcalifornia', nome: 'X Califórnia', preco: 37, desc: 'Pão, hambúrguer, figo, abacaxi, pêssego, ovo, ' + BASE, adicionais: true,
+        fixos: ['Figo', 'Abacaxi', 'Pêssego'] },
       { id: 'xvegetariano', nome: 'X Vegetariano', preco: 33, desc: 'Pão, hambúrguer vegetariano, ' + BASE, adicionais: true }
     ]
   },
@@ -63,7 +69,7 @@ const CARDAPIO = [
       { id: 'tovo', nome: 'Torrada Simples com Ovo', preco: 12, desc: 'Pão de forma (2 fatias), ovo, queijo, apresuntado, maionese', adicionais: true },
       { id: 'tespecial', nome: 'Torrada Especial', preco: 21, desc: 'Pão de forma (3 fatias), (frango / calabresa / hambúrguer), ovo, queijo, apresuntado, milho, ervilha, alface, tomate, maionese, ketchup e mostarda', adicionais: true,
         variantes: [{ nome: 'Frango', preco: 21 }, { nome: 'Calabresa', preco: 21 }, { nome: 'Hambúrguer', preco: 21 }] },
-      { id: 'tfile', nome: 'Torrada Filé mignon / coração / contra filé', preco: 24, desc: 'Pão de forma (3 fatias), (filé mignon / coração / contra filé), ovo, queijo, apresuntado, milho, ervilha, alface, tomate, maionese, ketchup e mostarda', adicionais: true,
+      { id: 'tfile', nome: 'Torrada do chefe', preco: 24, desc: 'Pão de forma (3 fatias), (filé mignon / coração / contra filé), ovo, queijo, apresuntado, milho, ervilha, alface, tomate, maionese, ketchup e mostarda', adicionais: true,
         variantes: [{ nome: 'Filé mignon', preco: 24 }, { nome: 'Coração', preco: 24 }, { nome: 'Contra filé', preco: 24 }] },
       { id: 'tamericana', nome: 'Torrada Americana', preco: 20, desc: 'Pão de X, ovo, queijo, apresuntado, alface, tomate, maionese, ketchup e mostarda', adicionais: true }
     ]
