@@ -71,7 +71,7 @@ button { font: inherit; }
 .barra__top { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 700; }
 .barra__trilho { height: 12px; border-radius: 6px; background: #F3E6C4; overflow: hidden; }
 .barra__cheio { height: 100%; border-radius: 6px; background: var(--amarelo); }
-.colunas { display: flex; align-items: flex-end; gap: 8px; height: 170px; }
+.colunas { display: flex; align-items: flex-end; gap: 8px; height: 170px; padding-top: 34px; box-sizing: content-box; }
 .coluna { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; }
 .coluna__barra { width: 100%; max-width: 54px; border-radius: 8px 8px 3px 3px; background: var(--amarelo); min-height: 2px; }
 .coluna__barra.pico { background: var(--preto); }
@@ -187,3 +187,36 @@ legend { padding: 0 6px; font-weight: 900; }
 .balcao__resumo { scroll-margin-top: 120px; }
 .tag--sim { background: #E7E1FF; color: #3B2A8C; }
 .sumido { color: var(--vermelho); }
+
+/* ---------- Interação ao passar o mouse ---------- */
+.card, .pedido, .tile, .barra__cheio, .coluna__barra, .btn, .pilula, .menu__links a, tbody tr { transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease, border-color .18s ease, filter .18s ease; }
+.barra { padding: 4px 8px; margin: -4px -8px; border-radius: 10px; }
+.coluna { position: relative; cursor: default; }
+@keyframes cresceX { from { transform: scaleX(0); } }
+@keyframes cresceY { from { transform: scaleY(0); } }
+.barra__cheio { transform-origin: left center; animation: cresceX .6s cubic-bezier(.2,.8,.2,1) backwards; }
+.coluna__barra { transform-origin: center bottom; animation: cresceY .6s cubic-bezier(.2,.8,.2,1) backwards; }
+@media (hover: hover) {
+  .card:hover { transform: translateY(-3px); box-shadow: 6px 6px 0 var(--preto); }
+  .pedido:hover { transform: translateY(-2px); box-shadow: 5px 5px 0 var(--amarelo); }
+  .tile:hover { border-color: var(--preto); transform: translateY(-1px); }
+  .btn:not(:disabled):hover { transform: translateY(-1px); box-shadow: 3px 3px 0 var(--preto); }
+  .btn--amarelo:not(:disabled):hover, .btn--preto:not(:disabled):hover { filter: brightness(1.06); }
+  .pilula:hover { background: #FFF1CC; }
+  .pilula[aria-pressed="true"]:hover { background: #2A2A2A; }
+  .barra { transition: background-color .18s ease; }
+  .barra:hover { background: #FFF6DE; }
+  .barra:hover .barra__top { font-weight: 900; }
+  .barra:hover .barra__cheio { background: #E89400; box-shadow: 0 0 0 2px rgba(255,170,1,.25); }
+  .colunas:hover .coluna__barra { opacity: .45; }
+  .colunas .coluna:hover .coluna__barra { opacity: 1; transform: scaleX(1.08); filter: brightness(1.05); }
+  .coluna:hover span { color: var(--preto); font-weight: 900; }
+  .coluna b { position: relative; }
+  .coluna:hover b::after { content: attr(data-dica); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 6px 10px; border-radius: 8px; background: var(--preto); color: var(--amarelo); font-size: 12px; font-weight: 800; pointer-events: none; z-index: 5; }
+  tbody tr:hover { background: #FFF6DE; }
+  .card .tabela-box tr:hover td:first-child a { color: #8A5A00; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .barra__cheio, .coluna__barra { animation: none; }
+  .card:hover, .pedido:hover, .tile:hover, .btn:hover { transform: none; }
+}

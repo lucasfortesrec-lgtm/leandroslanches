@@ -178,11 +178,12 @@
   function barras(pares, sufixo, max) {
     if (!pares.length) return '<p class="vazio">Sem dados no período.</p>';
     const topo = max || pares[0][1] || 1;
-    return '<div class="barras">' + pares.map(([nome, v]) => `<div><div class="barra__top"><span>${esc(nome)}</span><span>${esc(v)}${sufixo || ''}</span></div><div class="barra__trilho"><div class="barra__cheio" style="width:${Math.max(2, Math.round(v / topo * 100))}%"></div></div></div>`).join('') + '</div>';
+    return '<div class="barras">' + pares.map(([nome, v]) => `<div class="barra"><div class="barra__top"><span>${esc(nome)}</span><span>${esc(v)}${sufixo || ''}</span></div><div class="barra__trilho"><div class="barra__cheio" style="width:${Math.max(2, Math.round(v / topo * 100))}%"></div></div></div>`).join('') + '</div>';
   }
   function colunas(pares) {
     const max = Math.max(1, ...pares.map((p) => p[1]));
-    return '<div class="colunas">' + pares.map(([nome, v]) => `<div class="coluna"><b>${v || ''}</b><div class="coluna__barra${v === max && v ? ' pico' : ''}" style="height:${Math.round(v / max * 130)}px"></div><span>${esc(nome)}</span></div>`).join('') + '</div>';
+    const soma = pares.reduce((a, p) => a + p[1], 0) || 1;
+    return '<div class="colunas">' + pares.map(([nome, v]) => `<div class="coluna"><b data-dica="${v} ${v === 1 ? 'pedido' : 'pedidos'} · ${Math.round(v / soma * 100)}%">${v || ''}</b><div class="coluna__barra${v === max && v ? ' pico' : ''}" style="height:${Math.round(v / max * 130)}px"></div><span>${esc(nome)}</span></div>`).join('') + '</div>';
   }
   function filtrosHTML() {
     return `<div class="pilulas" role="group" aria-label="Período">${Object.entries(PERIODOS).map(([k, v]) => `<button type="button" class="pilula" data-per="${k}" aria-pressed="${filtro.periodo === k}">${v}</button>`).join('')}</div>
