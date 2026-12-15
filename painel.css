@@ -186,3 +186,4 @@ legend { padding: 0 6px; font-weight: 900; }
 }
 .balcao__resumo { scroll-margin-top: 120px; }
 .tag--sim { background: #E7E1FF; color: #3B2A8C; }
+.sumido { color: var(--vermelho); }

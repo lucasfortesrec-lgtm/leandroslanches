@@ -249,10 +249,20 @@
     ligarFiltros(C());
   }
 
+  // Dias de calendário (fuso de Brasília) desde o último pedido
+  function diasDesde(iso) {
+    const dia = (d) => Date.parse(new Date(d).toLocaleDateString('en-CA', { timeZone: TZ }));
+    return Math.max(0, Math.round((dia(Date.now()) - dia(iso)) / 864e5));
+  }
+  function semPedir(iso) {
+    const n = diasDesde(iso);
+    const txt = n === 0 ? 'pediu hoje' : n === 1 ? '1 dia' : n + ' dias';
+    return n >= 30 ? `<b class="sumido" title="Mais de 30 dias sem pedir">${txt}</b>` : txt;
+  }
   function tabelaClientes(cs) {
     if (!cs.length) return '<p class="vazio">Nenhum cliente com telefone no período.</p>';
-    return `<div class="tabela-box"><table><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Bairro</th><th class="num">Pedidos</th><th class="num">Total gasto</th><th>Mais pede</th><th>Último pedido</th></tr></thead><tbody>` +
-      cs.map((c) => `<tr><td><a href="#/cliente/${c.tel}"><b>${esc(c.nome || 'Sem nome')}</b></a></td><td>${esc(telFmt(c.tel))}</td><td>${esc(c.bairro || '—')}</td><td class="num"><b>${c.qtd}</b></td><td class="num">${brl(c.gasto)}</td><td>${esc(c.fav)}</td><td>${dataBR(c.ultimo)}</td></tr>`).join('') +
+    return `<div class="tabela-box"><table><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Bairro</th><th class="num">Pedidos</th><th class="num">Total gasto</th><th>Mais pede</th><th>Último pedido</th><th class="num">Sem pedir há</th></tr></thead><tbody>` +
+      cs.map((c) => `<tr><td><a href="#/cliente/${c.tel}"><b>${esc(c.nome || 'Sem nome')}</b></a></td><td style="white-space:nowrap">${esc(telFmt(c.tel))}</td><td>${esc(c.bairro || '—')}</td><td class="num"><b>${c.qtd}</b></td><td class="num">${brl(c.gasto)}</td><td>${esc(c.fav)}</td><td>${dataBR(c.ultimo)}</td><td class="num">${semPedir(c.ultimo)}</td></tr>`).join('') +
       '</tbody></table></div>';
   }
 
@@ -275,7 +285,7 @@
     if (!c) { C().innerHTML = '<div class="card"><h2>Cliente não encontrado</h2><a href="#/clientes">← Voltar</a></div>'; return; }
     const ps = c.pedidos.slice().reverse();
     const intervalo = c.qtd > 1 ? Math.round((new Date(c.ultimo) - new Date(c.primeiro)) / 864e5 / (c.qtd - 1)) : null;
-    const desde = Math.floor((Date.now() - new Date(c.ultimo)) / 864e5);
+    const desde = diasDesde(c.ultimo);
     const its = itensDe(c.pedidos);
     const pref = (lista) => (lista[0] ? lista[0][0] : '—');
     const prefs = [
