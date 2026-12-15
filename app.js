@@ -277,6 +277,19 @@
       if (c === 'troco') renderTroco();
     });
   });
+  // Complemento: obrigatório na entrega, a menos que o cliente marque "Não tenho complemento"
+  const semComp = $('#semComp');
+  function renderSemComp() {
+    semComp.checked = !!E.form.semComp;
+    $('#comp').disabled = !!E.form.semComp;
+    if (E.form.semComp) $('#comp').classList.remove('erro');
+  }
+  semComp.addEventListener('change', () => {
+    E.form.semComp = semComp.checked;
+    if (semComp.checked) { E.form.comp = ''; $('#comp').value = ''; }
+    renderSemComp(); mudou(true);
+  });
+  renderSemComp();
   function mascaraTel(v) {
     const d = v.replace(/\D/g, '').slice(0, 11);
     if (d.length <= 2) return d ? '(' + d : '';
@@ -330,6 +343,7 @@
     if (E.modo === 'Entrega') {
       ['rua', 'numero', 'bairro'].forEach((c) => { if (!(f[c] || '').trim()) campos.push(c); });
       if (campos.some((c) => ['rua', 'numero', 'bairro'].includes(c))) falta.push('endereço (rua, número e bairro)');
+      if (!f.semComp && !(f.comp || '').trim()) { falta.push('complemento (ou marque "Não tenho complemento")'); campos.push('comp'); }
     }
     if (E.pag === 'Dinheiro' && E.carrinho.length && (!valorPago() || troco() < 0)) {
       falta.push(valorPago() ? `completar o valor em dinheiro (faltam ${dinheiro(-troco())})` : 'valor em dinheiro (igual ou maior que o total)'); campos.push('troco');
@@ -372,7 +386,7 @@
     return `*ENTREGA — PEDIDO #${E.numero}*\n\n` +
       `*Cliente:* ${f.nome.trim()}\n*Telefone:* ${f.tel}\n\n` +
       `*Endereço:* ${end}` +
-      ((f.comp || '').trim() ? `\n*Complemento:* ${f.comp.trim()}` : '') +
+      (f.semComp ? '\n*Complemento:* não tem' : (f.comp || '').trim() ? `\n*Complemento:* ${f.comp.trim()}` : '') +
       ((f.ref || '').trim() ? `\n*Referência:* ${f.ref.trim()}` : '') +
       `\n*Mapa:* https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(enderecoMapa())}\n\n` +
       `*Valor:* ${dinheiro(total())}\n*Pagamento:* ${cobrar}`;
@@ -402,6 +416,7 @@
     E = Object.assign({}, padrao, { form: {}, carrinho: [] });
     CAMPOS.forEach((c) => { const el = $('#' + c); el.value = ''; el.classList.remove('erro'); });
     $('#falta').hidden = true;
+    renderSemComp();
     salvar(); renderTudo();
   }
 

@@ -23,7 +23,7 @@ html { scrollbar-color: var(--preto) var(--amarelo); scrollbar-width: thin; }
 html { scroll-behavior: smooth; scroll-padding-top: 96px; }
 body {
   margin: 0; font-family: var(--fonte); color: var(--preto);
-  background: var(--amarelo) url(papel.png?v=57) repeat; background-size: 380px 1520px;
+  background: var(--amarelo) url(papel.png?v=58) repeat; background-size: 380px 1520px;
   background-position: calc(50% + 190px) 0; /* faixas alinhadas às bordas do cardápio (760px = 2 faixas) */
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
 }
@@ -191,6 +191,9 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 }
 .campo input:focus, .campo textarea:focus { border-color: var(--amarelo); }
 .campo input.erro { border-color: #FF6B6B; }
+.campo input:disabled { opacity: .4; }
+.semcomp { display: flex; align-items: center; gap: 10px; margin-top: 2px; font-weight: 600; font-size: 14px; color: #E5E5E5; cursor: pointer; }
+.campo .semcomp input { width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; flex: none; accent-color: var(--amarelo); cursor: pointer; }
 
 .pagamentos { display: flex; flex-direction: column; gap: 10px; }
 .troco { margin: 0 0 4px; }
