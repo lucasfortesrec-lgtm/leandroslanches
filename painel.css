@@ -134,3 +134,11 @@ legend { padding: 0 6px; font-weight: 900; }
   #comanda p { margin: 0 0 1mm; }
 }
 .btn--perigo.conf { background: #B3261E; color: #FFF; border-color: #B3261E; }
+
+/* Mostrar/ocultar senha */
+.senha { position: relative; display: flex; }
+.senha input { flex: 1; padding-right: 52px; min-width: 0; }
+.olho { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 44px; height: 40px; display: grid; place-items: center; background: none; border: 0; border-radius: 10px; color: #BDBDBD; cursor: pointer; }
+.olho:hover, .olho:focus-visible { color: var(--amarelo); }
+.olho:focus-visible { outline: 2px solid var(--amarelo); }
+.olho[aria-pressed="true"] .olho__risco { display: none; }

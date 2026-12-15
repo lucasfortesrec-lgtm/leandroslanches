@@ -35,14 +35,24 @@
   }
   const sb = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
 
+  document.querySelectorAll('[data-olho]').forEach((b) => b.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    const i = b.parentElement.querySelector('input');
+    const ver = i.type === 'password';
+    i.type = ver ? 'text' : 'password';
+    b.setAttribute('aria-pressed', String(ver));
+    b.setAttribute('aria-label', ver ? 'Ocultar senha' : 'Mostrar senha');
+    i.focus();
+  }));
+
   const telas = { login: $('#telaLogin'), senha: $('#telaSenha'), app: $('#telaApp') };
   const mostrar = (nome) => Object.entries(telas).forEach(([k, el]) => { el.hidden = k !== nome; });
 
-  let sessao = null, canal = null;
+  let sessao = null, canal = null, souAdmin = false;
 
   async function entrouComSessao(s) {
     sessao = s;
-    const { data, error } = await sb.from('equipe').select('nome').eq('user_id', s.user.id).maybeSingle();
+    const { data, error } = await sb.from('equipe').select('nome, admin').eq('user_id', s.user.id).maybeSingle();
     if (error || !data) {
       await sb.auth.signOut();
       erroLogin('Este usuário não tem acesso ao painel. Fale com o administrador.');
@@ -50,6 +60,8 @@
       return;
     }
     $('#userEmail').textContent = s.user.email;
+    souAdmin = !!data.admin;
+    $('#linkUsuarios').hidden = !souAdmin;
     mostrar('app');
     ouvirPedidosNovos();
     rotear();
@@ -480,6 +492,62 @@
   }
   const brlOuNum = (v) => (Number.isInteger(v) && v < 1000 ? String(v) : String(v).replace('.', ','));
 
+  // ---------- Usuários do painel (só administradores) ----------
+  async function fnUsuarios(corpo) {
+    const { data, error } = await sb.functions.invoke('usuarios', { body: corpo });
+    if (error) {
+      let msg = error.message;
+      try { const j = await error.context.json(); if (j && j.erro) msg = j.erro; } catch (e) { /* sem corpo */ }
+      throw new Error(msg);
+    }
+    if (data && data.erro) throw new Error(data.erro);
+    return data;
+  }
+  async function telaUsuarios() {
+    carregando();
+    const { usuarios } = await fnUsuarios({ acao: 'listar' });
+    const dataHora = (iso) => (iso ? dataBR(iso) + ' ' + horaBR(iso) : '');
+    C().innerHTML = `<div class="topo"><div><h1>Usuários</h1><p>Quem pode entrar no painel. Cada pessoa recebe um convite por e-mail e cria a própria senha.</p></div></div>
+      <form class="card" id="formConvite" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end">
+        <h2 style="grid-column:1/-1;margin:0">Convidar pessoa</h2>
+        <label class="campo">Nome<input id="uNome" maxlength="80" required placeholder="Ex.: Leandro"></label>
+        <label class="campo">E-mail<input id="uEmail" type="email" maxlength="120" required placeholder="nome@email.com"></label>
+        <label class="check"><input type="checkbox" id="uAdmin">Administrador (pode gerenciar usuários)</label>
+        <button class="btn btn--amarelo" id="uEnviar" style="min-height:46px">Enviar convite</button>
+      </form>
+      <div class="card"><h2>Equipe (${usuarios.length})</h2><div class="tabela-box"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Tipo</th><th>Situação</th><th></th></tr></thead><tbody>
+      ${usuarios.map((u) => `<tr><td><b>${esc(u.nome)}</b>${u.eu ? ' <span class="tag">você</span>' : ''}</td><td>${esc(u.email)}</td>
+        <td><label class="check" style="min-height:0"><input type="checkbox" data-uadmin="${u.user_id}" ${u.admin ? 'checked' : ''} ${u.eu ? 'disabled' : ''}>Admin</label></td>
+        <td>${u.ativo ? 'Último acesso ' + dataHora(u.ultimo_acesso) : '<i>Convite enviado, ainda não entrou</i>'}</td>
+        <td class="num" style="white-space:nowrap"><button type="button" class="btn" data-ulink="${u.user_id}">${u.ativo ? 'Enviar link de nova senha' : 'Reenviar convite'}</button>
+        ${u.eu ? '' : `<button type="button" class="btn btn--perigo" data-urem="${u.user_id}">Remover</button>`}</td></tr>`).join('')}
+      </tbody></table></div></div>`;
+    $('#formConvite').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const b = $('#uEnviar'); b.disabled = true; b.textContent = 'Enviando…';
+      try {
+        await fnUsuarios({ acao: 'convidar', nome: $('#uNome').value, email: $('#uEmail').value, admin: $('#uAdmin').checked });
+        aviso('Convite enviado para ' + $('#uEmail').value.trim() + '.');
+        telaUsuarios();
+      } catch (e) { aviso(e.message); b.disabled = false; b.textContent = 'Enviar convite'; }
+    });
+    C().querySelectorAll('[data-uadmin]').forEach((i) => i.addEventListener('change', async () => {
+      try { await fnUsuarios({ acao: 'alterar', user_id: i.dataset.uadmin, admin: i.checked }); aviso('Permissão atualizada.'); }
+      catch (e) { i.checked = !i.checked; aviso(e.message); }
+    }));
+    C().querySelectorAll('[data-ulink]').forEach((b) => b.addEventListener('click', async () => {
+      b.disabled = true;
+      try { await fnUsuarios({ acao: 'link_senha', user_id: b.dataset.ulink }); aviso('E-mail enviado.'); }
+      catch (e) { aviso(e.message); }
+      b.disabled = false;
+    }));
+    C().querySelectorAll('[data-urem]').forEach((b) => b.addEventListener('click', async () => {
+      if (!b.classList.contains('conf')) { b.classList.add('conf'); b.textContent = 'Confirmar remoção?'; setTimeout(() => { b.classList.remove('conf'); b.textContent = 'Remover'; }, 4000); return; }
+      try { await fnUsuarios({ acao: 'remover', user_id: b.dataset.urem }); aviso('Usuário removido.'); telaUsuarios(); }
+      catch (e) { aviso(e.message); }
+    }));
+  }
+
   // ---------- Rotas ----------
   function rotear() {
     if (!sessao) return;
@@ -492,6 +560,7 @@
     else if (h === '/balcao') p = telaBalcao();
     else if (h === '/clientes') p = telaClientes();
     else if (h === '/exportar') p = telaExportar();
+    else if (h === '/usuarios' && souAdmin) p = telaUsuarios();
     else p = telaInicio();
     Promise.resolve(p).catch(erroTela);
     window.scrollTo(0, 0);

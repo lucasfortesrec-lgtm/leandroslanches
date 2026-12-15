@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="painel.css?v=1">
+  <link rel="stylesheet" href="painel.css?v=2">
 </head>
 <body>
   <!-- Login -->
@@ -19,7 +19,7 @@
       <h1>Painel do Leandro's</h1>
       <p class="login__sub">Acesso restrito à equipe</p>
       <label class="campo">E-mail<input type="email" id="loginEmail" autocomplete="username" required></label>
-      <label class="campo">Senha<input type="password" id="loginSenha" autocomplete="current-password" required></label>
+      <label class="campo" for="loginSenha">Senha<span class="senha"><input type="password" id="loginSenha" autocomplete="current-password" required><button type="button" class="olho" data-olho aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.1 1.5 12c1.2 2.9 5 7 10.5 7s9.3-4.1 10.5-7C21.3 9.1 17.5 5 12 5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path class="olho__risco" d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></span></label>
       <p class="login__erro" id="loginErro" hidden></p>
       <button type="submit" class="btn btn--amarelo" id="btnEntrar">Entrar</button>
       <button type="button" class="link" id="btnEsqueci">Esqueci minha senha</button>
@@ -31,7 +31,7 @@
     <form class="login__card" id="formSenha">
       <img src="logo-leandros.png" alt="Leandro's Lanches" class="login__logo">
       <h1>Criar nova senha</h1>
-      <label class="campo">Nova senha (mínimo 8 caracteres)<input type="password" id="novaSenha" minlength="8" autocomplete="new-password" required></label>
+      <label class="campo" for="novaSenha">Nova senha (mínimo 8 caracteres)<span class="senha"><input type="password" id="novaSenha" minlength="8" autocomplete="new-password" required><button type="button" class="olho" data-olho aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.1 1.5 12c1.2 2.9 5 7 10.5 7s9.3-4.1 10.5-7C21.3 9.1 17.5 5 12 5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path class="olho__risco" d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></span></label>
       <p class="login__erro" id="senhaErro" hidden></p>
       <button type="submit" class="btn btn--amarelo">Salvar senha</button>
     </form>
@@ -47,6 +47,7 @@
         <a href="#/balcao" data-rota="balcao">+ Pedido do balcão</a>
         <a href="#/clientes" data-rota="clientes">Clientes</a>
         <a href="#/exportar" data-rota="exportar">Exportar planilha</a>
+        <a href="#/usuarios" data-rota="usuarios" id="linkUsuarios" hidden>Usuários</a>
       </div>
       <div class="menu__user">Logado como<br><strong id="userEmail"></strong><br><button type="button" class="link link--claro" id="btnSair">Sair</button></div>
     </nav>
@@ -58,6 +59,6 @@
   <script src="supabase.js"></script>
   <script src="xlsx.mini.min.js"></script>
   <script src="cardapio.js?v=63"></script>
-  <script src="painel.js?v=1"></script>
+  <script src="painel.js?v=2"></script>
 </body>
 </html>
