@@ -69,7 +69,7 @@ const CARDAPIO = [
       { id: 'tovo', nome: 'Torrada Simples com Ovo', preco: 12, desc: 'Pão de forma (2 fatias), ovo, queijo, apresuntado, maionese', adicionais: true },
       { id: 'tespecial', nome: 'Torrada Especial', preco: 21, desc: 'Pão de forma (3 fatias), (frango / calabresa / hambúrguer), ovo, queijo, apresuntado, milho, ervilha, alface, tomate, maionese, ketchup e mostarda', adicionais: true,
         variantes: [{ nome: 'Frango', preco: 21 }, { nome: 'Calabresa', preco: 21 }, { nome: 'Hambúrguer', preco: 21 }] },
-      { id: 'tfile', nome: 'Torrada do chefe', preco: 24, desc: 'Pão de forma (3 fatias), (filé mignon / coração / contra filé), ovo, queijo, apresuntado, milho, ervilha, alface, tomate, maionese, ketchup e mostarda', adicionais: true,
+      { id: 'tfile', nome: 'Torrada do Chefe', preco: 24, desc: 'Pão de forma (3 fatias), (filé mignon / coração / contra filé), ovo, queijo, apresuntado, milho, ervilha, alface, tomate, maionese, ketchup e mostarda', adicionais: true,
         variantes: [{ nome: 'Filé mignon', preco: 24 }, { nome: 'Coração', preco: 24 }, { nome: 'Contra filé', preco: 24 }] },
       { id: 'tamericana', nome: 'Torrada Americana', preco: 20, desc: 'Pão de X, ovo, queijo, apresuntado, alface, tomate, maionese, ketchup e mostarda', adicionais: true }
     ]
