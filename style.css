@@ -23,7 +23,7 @@ html { scrollbar-color: var(--preto) var(--amarelo); scrollbar-width: thin; }
 html { scroll-behavior: smooth; scroll-padding-top: 96px; }
 body {
   margin: 0; font-family: var(--fonte); color: var(--preto);
-  background: var(--amarelo) url(papel.png?v=55) repeat; background-size: 380px 1520px;
+  background: var(--amarelo) url(papel.png?v=56) repeat; background-size: 380px 1520px;
   background-position: calc(50% + 190px) 0; /* faixas alinhadas às bordas do cardápio (760px = 2 faixas) */
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
 }
@@ -135,7 +135,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 /* Destaque do produto ao passar o mouse */
 .item { position: relative; cursor: pointer; }
 .item::before {
-  content: ''; position: absolute; inset: 2px -12px; border-radius: 16px; background: rgba(20, 20, 20, .09);
+  content: ''; position: absolute; inset: 2px -12px; border-radius: 16px; background: rgba(255, 255, 255, .38); box-shadow: 0 4px 14px rgba(20, 20, 20, .08);
   opacity: 0; transform: scale(.97); transition: opacity .2s ease, transform .25s ease; pointer-events: none;
 }
 .item__corpo, .item__add { position: relative; transition: transform .25s ease; }
