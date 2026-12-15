@@ -256,12 +256,12 @@
   }
   function semPedir(iso) {
     const n = diasDesde(iso);
-    const txt = n === 0 ? 'pediu hoje' : n === 1 ? '1 dia' : n + ' dias';
+    const txt = n === 0 ? 'hoje' : String(n);
     return n >= 30 ? `<b class="sumido" title="Mais de 30 dias sem pedir">${txt}</b>` : txt;
   }
   function tabelaClientes(cs) {
     if (!cs.length) return '<p class="vazio">Nenhum cliente com telefone no período.</p>';
-    return `<div class="tabela-box"><table><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Bairro</th><th class="num">Pedidos</th><th class="num">Total gasto</th><th>Mais pede</th><th>Último pedido</th><th class="num">Sem pedir há</th></tr></thead><tbody>` +
+    return `<div class="tabela-box"><table><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Bairro</th><th class="num">Pedidos</th><th class="num">Total gasto</th><th>Mais pede</th><th>Último pedido</th><th class="num">Dias sem pedir</th></tr></thead><tbody>` +
       cs.map((c) => `<tr><td><a href="#/cliente/${c.tel}"><b>${esc(c.nome || 'Sem nome')}</b></a></td><td style="white-space:nowrap">${esc(telFmt(c.tel))}</td><td>${esc(c.bairro || '—')}</td><td class="num"><b>${c.qtd}</b></td><td class="num">${brl(c.gasto)}</td><td>${esc(c.fav)}</td><td>${dataBR(c.ultimo)}</td><td class="num">${semPedir(c.ultimo)}</td></tr>`).join('') +
       '</tbody></table></div>';
   }
