@@ -71,16 +71,17 @@ const CARDAPIO = [
   {
     id: 'bebidas', titulo: 'Bebidas', itens: [
       { id: 'refrilata', nome: 'Refri lata 350ml', preco: 8, bebida: true,
-        variantes: [{ nome: 'Coca-Cola', preco: 8 }, { nome: 'Coca-Cola Zero', preco: 8 }, { nome: 'Pepsi', preco: 8 }, { nome: 'Guaraná', preco: 8 }] },
+        variantes: [{ nome: 'Coca-Cola', preco: 8 }, { nome: 'Coca-Cola Zero', preco: 8 }, { nome: 'Guaraná', preco: 8 }, { nome: 'Fanta Laranja', preco: 8 }, { nome: 'Fanta Uva', preco: 8 }, { nome: 'Sprite', preco: 8 }] },
       { id: 'refri600', nome: 'Refri 600ml', preco: 11, bebida: true,
-        variantes: [{ nome: 'Coca-Cola', preco: 11 }, { nome: 'Guaraná', preco: 11 }] },
+        variantes: [{ nome: 'Coca-Cola', preco: 11 }, { nome: 'Coca-Cola Zero', preco: 11 }, { nome: 'Guaraná Antarctica', preco: 11 }, { nome: 'Guaraná Pureza', preco: 11 }] },
       { id: 'refri15', nome: 'Refri 1,5L', preco: 18, bebida: true,
-        variantes: [{ nome: 'Coca-Cola', preco: 18 }, { nome: 'Guaraná', preco: 18 }] },
+        variantes: [{ nome: 'Coca-Cola', preco: 18 }, { nome: 'Coca-Cola Zero', preco: 18 }, { nome: 'Guaraná Antarctica', preco: 18 }] },
       { id: 'sucolata', nome: 'Suco Del Valle lata', preco: 8, bebida: true,
         variantes: [{ nome: 'Pêssego', preco: 8 }, { nome: 'Uva', preco: 8 }, { nome: 'Goiaba', preco: 8 }, { nome: 'Maracujá', preco: 8 }] },
       { id: 'suconatural', nome: 'Suco integral 300ml', preco: 8, bebida: true,
         variantes: [{ nome: 'Laranja', preco: 8 }, { nome: 'Uva', preco: 8 }, { nome: 'Goiaba', preco: 8 }] },
-      { id: 'agua', nome: 'Água mineral 500ml', preco: 5 },
+      { id: 'agua', nome: 'Água mineral 500ml', preco: 5, bebida: true, escolha: 'Com ou sem gás?',
+        variantes: [{ nome: 'Com gás', preco: 5 }, { nome: 'Sem gás', preco: 5 }] },
       { id: 'brahma', nome: 'Brahma 350ml', preco: 8 },
       { id: 'original', nome: 'Original 350ml', preco: 10 },
       { id: 'heineken', nome: 'Heineken 350ml', preco: 11 }

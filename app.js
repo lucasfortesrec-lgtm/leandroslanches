@@ -134,7 +134,7 @@
     $('#mObs').value = '';
     $('.modal__obs').hidden = !!it.bebida; // bebidas não têm observações
     $('#mVariantes').innerHTML = it.variantes ? `
-      <h3>${it.bebida ? 'Escolha o sabor' : 'Escolha uma opção'} <small>Obrigatório</small></h3>
+      <h3>${it.escolha || (it.bebida ? 'Escolha o sabor' : 'Escolha uma opção')} <small>Obrigatório</small></h3>
       <div class="opcoes" role="radiogroup">
         ${it.variantes.map((v, i) => `<button type="button" class="opcao opcao--radio" role="radio" data-v="${i}"><span class="opcao__marca"></span><span class="opcao__nome">${esc(v.nome)}</span><span>${dinheiro(v.preco)}</span></button>`).join('')}
       </div>` : '';
