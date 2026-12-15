@@ -217,6 +217,8 @@
     const bairros = contar(lista.filter((p) => p.bairro), (p) => p.bairro.trim()).slice(0, 8);
     const receb = contar(lista, (p) => p.recebimento).map(([k, v]) => [k, Math.round(v / (lista.length || 1) * 100)]);
     const origens = contar(lista, (p) => (p.origem === 'balcao' ? 'Feito no balcão' : 'Feito pelo site')).map(([k, v]) => [k, Math.round(v / (lista.length || 1) * 100)]);
+    const molhos = contar([].concat(...lista.filter((p) => p.origem === 'site').map((p) => p.molhos || [])), (m) => m)
+      .map(([k, v]) => [k, Math.round(v / (lista.filter((p) => p.origem === 'site').length || 1) * 100)]);
     const adic = contar([].concat(...itens.map((it) => (it.adicionais || []).map((a) => ({ a, q: it.qtd })))), (x) => x.a, (x) => x.q).slice(0, 8);
 
     C().innerHTML = `
@@ -241,6 +243,7 @@
       <div class="grade" style="--min:320px">
         <div class="card"><h2>Bairros que mais pedem</h2>${barras(bairros, ' pedidos')}</div>
         <div class="card"><h2>Adicionais mais pedidos</h2>${barras(adic, ' un.')}</div>
+        <div class="card"><h2>Molhos pedidos <small style="font-weight:700;color:#5C4A1F;font-size:13px">% dos pedidos do site</small></h2>${barras(molhos, '%', 100)}</div>
       </div>
       <div class="card"><h2>Clientes que mais pedem</h2>${tabelaClientes(clientes.slice(0, 10))}</div>`;
     ligarFiltros(C());
@@ -280,6 +283,7 @@
       ['Horário', (() => { const h = pref(contar(c.pedidos, (p) => horaNum(p.criado_em))); return h === '—' ? h : 'por volta das ' + h + 'h'; })()],
       ['Pagamento', pref(contar(c.pedidos, (p) => p.pagamento))],
       ['Recebimento', pref(contar(c.pedidos, (p) => p.recebimento))],
+      ['Molhos', pref(contar([].concat(...c.pedidos.map((p) => p.molhos || [])), (m) => m))],
       ['Adicional favorito', pref(contar([].concat(...its.map((it) => it.adicionais || [])), (a) => a))]
     ];
     const pers = contar(its.filter((it) => it.obs || !it.completo), (it) => personalizacao(it)).slice(0, 8);
@@ -334,6 +338,7 @@
       <div>${p.cliente_nome ? (tel ? `<a href="#/cliente/${tel}"><b>${esc(p.cliente_nome)}</b></a>` : `<b>${esc(p.cliente_nome)}</b>`) : '<b>Cliente não informado</b>'}${tel ? ' · ' + esc(telFmt(tel)) : ''} · ${esc(p.recebimento)}</div>
       ${p.rua ? `<div>${esc(endereco(p))}${p.sem_complemento ? ' (sem complemento)' : ''}${p.referencia ? ' · Ref.: ' + esc(p.referencia) : ''} · <a href="${esc(mapa(p))}" target="_blank" rel="noopener">mapa</a></div>` : ''}
       <ul>${(p.itens || []).map((it) => `<li>${esc(it.qtd + '× ' + nomeItem(it))}${it.adicionais && it.adicionais.length ? ' + ' + esc(it.adicionais.join(', ')) : ''}${personalizacao(it) ? ' — <i>' + esc(personalizacao(it)) + '</i>' : ''}</li>`).join('')}</ul>
+      ${p.molhos && p.molhos.length ? `<div><b>Molhos:</b> ${esc(p.molhos.join(', '))}</div>` : ''}
       ${p.observacao ? `<div><i>Obs.: ${esc(p.observacao)}</i></div>` : ''}
       <div class="pedido__topo"><span><b>${brl(p.total)}</b> · ${esc(p.pagamento)}${p.pagamento === 'Dinheiro' && p.valor_pago ? ' · paga com ' + brl(p.valor_pago) + ', troco ' + brl(p.troco) : ''}</span>
         <span class="pedido__acoes"><button type="button" class="btn btn--preto" data-imprimir="${p.id}">Imprimir</button><button type="button" class="btn btn--perigo" data-apagar="${p.id}">Apagar</button></span></div></article>`;
@@ -351,7 +356,7 @@
     el.innerHTML = `<h1>LEANDRO'S LANCHES</h1><p style="text-align:center">Pedido #${esc(p.numero)} · ${p.origem === 'balcao' ? 'BALCÃO' : 'SITE'}</p><p style="text-align:center">${dataBR(p.criado_em)} ${horaBR(p.criado_em)}</p><hr>
       ${p.cliente_nome ? `<p>Cliente: ${esc(p.cliente_nome)}</p>` : ''}${p.cliente_tel ? `<p>Tel: ${esc(telFmt(p.cliente_tel))}</p>` : ''}<p>${esc(p.recebimento).toUpperCase()}</p>
       ${p.rua ? `<p>${esc(p.rua)}, ${esc(p.numero_end || '')}</p>${p.complemento ? `<p>${esc(p.complemento)}</p>` : ''}<p>${esc(p.bairro || '')}</p>${p.referencia ? `<p>Ref.: ${esc(p.referencia)}</p>` : ''}` : ''}<hr>
-      ${linhas}${p.observacao ? `<hr><p>Obs.: ${esc(p.observacao)}</p>` : ''}<hr>
+      ${linhas}${p.molhos && p.molhos.length ? `<hr><p><b>MOLHOS:</b> ${esc(p.molhos.join(', '))}</p>` : ''}${p.observacao ? `<hr><p>Obs.: ${esc(p.observacao)}</p>` : ''}<hr>
       <p><b>TOTAL: ${brl(p.total)}</b></p><p>Pagamento: ${esc(p.pagamento)}</p>${p.pagamento === 'Dinheiro' && p.valor_pago ? `<p>Paga com ${brl(p.valor_pago)} · Troco ${brl(p.troco)}</p>` : ''}`;
     window.print();
   }
@@ -431,6 +436,7 @@
     ['Produtos', 'itens', 'Itens', (p, it) => (it ? nomeItem(it) : (p.itens || []).map((x) => x.qtd + 'x ' + nomeItem(x)).join(' · '))],
     ['Produtos', 'qtd', 'Quantidade', (p, it) => (it ? it.qtd : (p.itens || []).reduce((a, x) => a + x.qtd, 0))],
     ['Produtos', 'adic', 'Adicionais', (p, it) => (it ? (it.adicionais || []).join(', ') : [].concat(...(p.itens || []).map((x) => x.adicionais || [])).join(', '))],
+    ['Produtos', 'molhos', 'Molhos', (p) => (p.molhos || []).join(', ')],
     ['Produtos', 'pers', 'Observações e personalização', (p, it) => (it ? personalizacao(it) : [(p.itens || []).map(personalizacao).filter(Boolean).join(' | '), p.observacao || ''].filter(Boolean).join(' | '))],
     ['Pagamento', 'total', 'Valor', (p, it) => (it ? n0(it.subtotal) : n0(p.total))],
     ['Pagamento', 'pag', 'Forma de pagamento', (p) => p.pagamento],
@@ -453,7 +459,7 @@
   const X = { modo: 'pedido', sel: new Set(['numero', 'data', 'hora', 'nome', 'whats', 'bairro', 'itens', 'total', 'pag']), selCli: new Set(['nome', 'whats', 'bairro', 'qtd', 'gasto', 'fav', 'ultimo']) };
   const MODELOS = {
     'Lista de clientes': () => { X.modo = 'cliente'; X.selCli = new Set(COLS_CLI.map((c) => c[1])); },
-    'Entregas': () => { X.modo = 'pedido'; X.sel = new Set(['numero', 'data', 'hora', 'nome', 'whats', 'rua', 'comp', 'bairro', 'ref', 'mapa', 'itens', 'total', 'pag', 'pago', 'troco']); },
+    'Entregas': () => { X.modo = 'pedido'; X.sel = new Set(['numero', 'data', 'hora', 'nome', 'whats', 'rua', 'comp', 'bairro', 'ref', 'mapa', 'itens', 'molhos', 'total', 'pag', 'pago', 'troco']); },
     'Produtos vendidos': () => { X.modo = 'produto'; X.sel = new Set(['data', 'numero', 'itens', 'qtd', 'adic', 'pers', 'total', 'origem']); },
     'Tudo': () => { if (X.modo === 'cliente') X.selCli = new Set(COLS_CLI.map((c) => c[1])); else X.sel = new Set(COLS.map((c) => c[1])); }
   };

@@ -13,7 +13,7 @@
   CARDAPIO.forEach((s) => s.itens.forEach((it) => { ITENS[it.id] = it; }));
 
   // ---------- Estado (fica salvo no aparelho, para não perder ao voltar do WhatsApp) ----------
-  const padrao = { carrinho: [], modo: 'Entrega', pag: 'Pix', form: {}, numero: null, passo: 0 };
+  const padrao = { carrinho: [], modo: 'Entrega', pag: 'Pix', form: {}, molhos: [], numero: null, passo: 0 };
   let E;
   try { E = Object.assign({}, padrao, JSON.parse(localStorage.getItem(CHAVE) || '{}')); } catch (e) { E = Object.assign({}, padrao); }
   E.carrinho = (E.carrinho || []).filter((l) => ITENS[l.id]);
@@ -294,6 +294,14 @@
     renderSemComp(); mudou(true);
   });
   renderSemComp();
+  // Molhos: maionese caseira, ketchup e mostarda (sem custo)
+  const molhosInputs = [...document.querySelectorAll('#molhos input')];
+  function renderMolhos() { molhosInputs.forEach((i) => { i.checked = (E.molhos || []).includes(i.value); }); }
+  molhosInputs.forEach((i) => i.addEventListener('change', () => {
+    E.molhos = molhosInputs.filter((x) => x.checked).map((x) => x.value);
+    salvar();
+  }));
+  renderMolhos();
   function mascaraTel(v) {
     const d = v.replace(/\D/g, '').slice(0, 11);
     if (d.length <= 2) return d ? '(' + d : '';
@@ -377,6 +385,7 @@
     return `*NOVO PEDIDO #${E.numero}*\n${CONFIG.nomeLoja}\n\n` +
       `*Cliente:* ${f.nome.trim()}\n*Telefone:* ${f.tel}\n\n` +
       `*ITENS*\n${itens}\n\n` +
+      `*Molhos:* ${(E.molhos || []).length ? E.molhos.join(', ') : 'nenhum'}\n\n` +
       `*TOTAL: ${dinheiro(total())}*\n` +
       `*Pagamento:* ${pagamentoTexto()}\n` +
       `*Recebimento:* ${entrega ? 'Entrega' : 'Retirada no food truck'}`;
@@ -420,7 +429,7 @@
     E = Object.assign({}, padrao, { form: {}, carrinho: [] });
     CAMPOS.forEach((c) => { const el = $('#' + c); el.value = ''; el.classList.remove('erro'); });
     $('#falta').hidden = true;
-    renderSemComp();
+    renderSemComp(); renderMolhos();
     salvar(); renderTudo();
   }
 
@@ -443,6 +452,7 @@
           adicionais: l.ad.map((i) => ADICIONAIS[i].nome), obs: l.obs || null
         };
       }),
+      molhos: (E.molhos || []).filter((m) => ['Maionese caseira', 'Ketchup', 'Mostarda'].includes(m)),
       total: Math.round(total() * 100) / 100, pagamento: E.pag,
       valor_pago: din ? valorPago() : null, troco: din ? Math.max(0, troco()) : null
     };
