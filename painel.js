@@ -223,7 +223,7 @@
       <div class="topo"><div><h1>Visão geral</h1><p>${lista.length} pedidos · ${esc(PERIODOS[filtro.periodo])}</p></div>
         <div class="pilulas"><a class="btn btn--amarelo" href="#/balcao">+ Pedido do balcão</a><a class="btn" href="#/exportar">Baixar Excel</a></div></div>
       <div class="topo">${filtrosHTML()}</div>
-      <div class="grade" style="--min:190px">
+      <div class="grade grade--kpi" style="--min:190px">
         <div class="card"><div class="kpi__nome">Pedidos</div><div class="kpi__valor">${lista.length}</div></div>
         <div class="card"><div class="kpi__nome">Faturamento</div><div class="kpi__valor">${brl(fat)}</div></div>
         <div class="card"><div class="kpi__nome">Ticket médio</div><div class="kpi__valor">${brl(lista.length ? fat / lista.length : 0)}</div></div>
@@ -292,7 +292,7 @@
           <p style="margin:4px 0 0;color:#FFAA01;font-size:13px">Cliente desde ${dataBR(c.primeiro)}</p></div>
         <div class="pilulas">${e ? `<a class="btn" href="${esc(mapa(e))}" target="_blank" rel="noopener">Ver no mapa</a>` : ''}<a class="btn btn--amarelo" href="https://wa.me/55${c.tel}" target="_blank" rel="noopener">Chamar no WhatsApp</a></div>
       </div>
-      <div class="grade" style="--min:170px">
+      <div class="grade grade--kpi" style="--min:170px">
         <div class="card"><div class="kpi__nome">Pedidos</div><div class="kpi__valor">${c.qtd}</div></div>
         <div class="card"><div class="kpi__nome">Total gasto</div><div class="kpi__valor">${brl(c.gasto)}</div></div>
         <div class="card"><div class="kpi__nome">Ticket médio</div><div class="kpi__valor">${brl(c.gasto / c.qtd)}</div></div>
@@ -301,7 +301,7 @@
       </div>
       <div class="grade" style="--min:300px">
         <div class="card"><h2>O que mais pede</h2>${barras(c.itens.slice(0, 8), '×')}</div>
-        <div class="card"><h2>Preferências</h2><div class="tabela-box"><table><tbody>${prefs.map(([k, v]) => `<tr><td style="color:#5C4A1F">${k}</td><td class="num"><b>${esc(v)}</b></td></tr>`).join('')}</tbody></table></div></div>
+        <div class="card"><h2>Preferências</h2><div class="tabela-box larga"><table><tbody>${prefs.map(([k, v]) => `<tr><td style="color:#5C4A1F">${k}</td><td class="num"><b>${esc(v)}</b></td></tr>`).join('')}</tbody></table></div></div>
         <div class="card"><h2>Personalizações</h2>${barras(pers, '×')}</div>
       </div>
       <div class="card"><h2>Histórico de pedidos</h2>${tabelaPedidos(ps)}</div>`;
@@ -330,7 +330,7 @@
   }
   function cardPedido(p) {
     const tel = chaveTel(p.cliente_tel);
-    return `<article class="pedido"><div class="pedido__topo"><span class="pedido__num">#${esc(p.numero)} <span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span></span><span>${dataBR(p.criado_em)} · ${horaBR(p.criado_em)}</span></div>
+    return `<article class="pedido"><div class="pedido__topo"><span class="pedido__num">#${esc(p.numero)} <span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span>${/^SIM-/.test(p.numero) ? ' <span class="tag tag--sim">Simulação</span>' : ''}</span><span>${dataBR(p.criado_em)} · ${horaBR(p.criado_em)}</span></div>
       <div>${p.cliente_nome ? (tel ? `<a href="#/cliente/${tel}"><b>${esc(p.cliente_nome)}</b></a>` : `<b>${esc(p.cliente_nome)}</b>`) : '<b>Cliente não informado</b>'}${tel ? ' · ' + esc(telFmt(tel)) : ''} · ${esc(p.recebimento)}</div>
       ${p.rua ? `<div>${esc(endereco(p))}${p.sem_complemento ? ' (sem complemento)' : ''}${p.referencia ? ' · Ref.: ' + esc(p.referencia) : ''} · <a href="${esc(mapa(p))}" target="_blank" rel="noopener">mapa</a></div>` : ''}
       <ul>${(p.itens || []).map((it) => `<li>${esc(it.qtd + '× ' + nomeItem(it))}${it.adicionais && it.adicionais.length ? ' + ' + esc(it.adicionais.join(', ')) : ''}${personalizacao(it) ? ' — <i>' + esc(personalizacao(it)) + '</i>' : ''}</li>`).join('')}</ul>
@@ -376,18 +376,23 @@
         <label class="campo">WhatsApp (opcional)<input id="bTel" inputmode="tel" maxlength="16" placeholder="(48) 9 0000-0000"></label>
         <label class="campo">Observação (opcional)<input id="bObs" maxlength="300" placeholder="Ex.: sem cebola no X Salada"></label>
         <button type="button" class="btn btn--amarelo" id="bSalvar" style="min-height:54px">Salvar pedido do balcão</button>
-        <button type="button" class="link link--claro" id="bLimpar">Limpar</button></aside></div>`;
+        <button type="button" class="link link--claro" id="bLimpar">Limpar</button></aside></div>
+      <div class="balcao__barra"><span><small id="bQtd2">Nenhum item</small><b id="bTotal2">R$ 0,00</b></span><button type="button" class="btn btn--amarelo" id="bVerResumo">Fechar pedido</button></div>`;
     const render = () => {
       let tot = 0; const ls = [];
       ITENS_BALCAO.forEach((i) => { const n = B.q[i.chave] || 0; const t = $(`[data-tile="${CSS.escape(i.chave)}"]`); if (t) t.classList.toggle('tem', !!n); const s = $(`[data-q="${CSS.escape(i.chave)}"]`); if (s) s.textContent = n; if (n) { tot += n * i.preco; ls.push(`<div class="resumo__linha"><span>${n}× ${esc(i.nome)}${i.variante ? ' (' + esc(i.variante) + ')' : ''}</span><span>${brl(n * i.preco)}</span></div>`); } });
       $('#bLinhas').innerHTML = ls.join('') || '<p style="margin:0;color:#BDBDBD">Toque em + para somar os itens.</p>';
       $('#bTotal').textContent = brl(tot);
+      $('#bTotal2').textContent = brl(tot);
+      const nItens = Object.values(B.q).reduce((a, n) => a + n, 0);
+      $('#bQtd2').textContent = nItens ? nItens + (nItens === 1 ? ' item' : ' itens') : 'Nenhum item';
       C().querySelectorAll('[data-bpag]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.bpag === B.pag)));
       return tot;
     };
     C().querySelectorAll('[data-mais]').forEach((b) => b.addEventListener('click', () => { B.q[b.dataset.mais] = (B.q[b.dataset.mais] || 0) + 1; render(); }));
     C().querySelectorAll('[data-menos]').forEach((b) => b.addEventListener('click', () => { B.q[b.dataset.menos] = Math.max(0, (B.q[b.dataset.menos] || 0) - 1); render(); }));
     C().querySelectorAll('[data-bpag]').forEach((b) => b.addEventListener('click', () => { B.pag = b.dataset.bpag; render(); }));
+    $('#bVerResumo').addEventListener('click', () => $('.balcao__resumo').scrollIntoView({ behavior: 'smooth', block: 'start' }));
     $('#bLimpar').addEventListener('click', () => { B.q = {}; ['#bNome', '#bTel', '#bObs'].forEach((s) => { $(s).value = ''; }); render(); });
     $('#bSalvar').addEventListener('click', async () => {
       const tot = render();
@@ -473,7 +478,7 @@
       <div class="card"><div class="topo" style="margin-bottom:12px"><h2 style="margin:0">O que vai na planilha</h2><div class="pilulas">${Object.keys(MODELOS).map((m) => `<button type="button" class="pilula" data-modelo="${m}">${m}</button>`).join('')}<button type="button" class="pilula" data-nenhuma>Limpar</button></div></div>
         <div class="grupos">${grupos.map((g) => `<fieldset><legend>${g}</legend>${catalogo.filter((c) => c[0] === g).map((c) => `<label class="check"><input type="checkbox" data-col="${c[1]}" ${sel.has(c[1]) ? 'checked' : ''}>${c[2]}</label>`).join('')}</fieldset>`).join('')}</div></div>
       <div class="card"><div class="topo" style="margin-bottom:12px"><h2 style="margin:0">Prévia · ${cols.length} colunas · ${linhas.length} linhas</h2><button type="button" class="btn btn--preto" id="btnBaixar" ${cols.length && linhas.length ? '' : 'disabled'}>Baixar planilha Excel (.xlsx)</button></div>
-        <div class="tabela-box"><table><thead><tr>${cols.map((c) => `<th>${c[2]}</th>`).join('')}</tr></thead><tbody>${linhas.slice(0, 5).map((l) => `<tr>${l.map((v) => `<td>${esc(typeof v === 'number' ? brlOuNum(v) : v)}</td>`).join('')}</tr>`).join('') || '<tr><td>Nenhum dado no período.</td></tr>'}</tbody></table></div></div>`;
+        <div class="tabela-box larga"><table><thead><tr>${cols.map((c) => `<th>${c[2]}</th>`).join('')}</tr></thead><tbody>${linhas.slice(0, 5).map((l) => `<tr>${l.map((v) => `<td>${esc(typeof v === 'number' ? brlOuNum(v) : v)}</td>`).join('')}</tr>`).join('') || '<tr><td>Nenhum dado no período.</td></tr>'}</tbody></table></div></div>`;
     ligarFiltros(C());
     C().querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('click', () => { X.modo = b.dataset.modo; telaExportar(); }));
     C().querySelectorAll('[data-modelo]').forEach((b) => b.addEventListener('click', () => { MODELOS[b.dataset.modelo](); telaExportar(); }));
@@ -521,7 +526,22 @@
         <td>${u.ativo ? 'Último acesso ' + dataHora(u.ultimo_acesso) : '<i>Convite enviado, ainda não entrou</i>'}</td>
         <td class="num" style="white-space:nowrap"><button type="button" class="btn" data-ulink="${u.user_id}">${u.ativo ? 'Enviar link de nova senha' : 'Reenviar convite'}</button>
         ${u.eu ? '' : `<button type="button" class="btn btn--perigo" data-urem="${u.user_id}">Remover</button>`}</td></tr>`).join('')}
-      </tbody></table></div></div>`;
+      </tbody></table></div></div>
+      <div class="card" id="cardSim"><h2>Dados de simulação</h2><p class="vazio" id="simInfo">Contando…</p>
+        <button type="button" class="btn btn--perigo" id="btnSim" hidden style="margin-top:12px">Apagar dados de simulação</button></div>`;
+    (async () => {
+      const { count } = await sb.from('pedidos').select('id', { count: 'exact', head: true }).like('numero', 'SIM-%');
+      $('#simInfo').textContent = count ? count + ' pedidos de teste (número começando com SIM-) estão nas métricas. Apague antes de começar a usar de verdade.' : 'Nenhum pedido de teste no banco.';
+      $('#btnSim').hidden = !count;
+    })();
+    $('#btnSim').addEventListener('click', async () => {
+      const b = $('#btnSim');
+      if (!b.classList.contains('conf')) { b.classList.add('conf'); b.textContent = 'Confirmar: apagar todos os pedidos SIM-?'; setTimeout(() => { b.classList.remove('conf'); b.textContent = 'Apagar dados de simulação'; }, 5000); return; }
+      b.disabled = true;
+      const { error } = await sb.from('pedidos').delete().like('numero', 'SIM-%');
+      if (error) { b.disabled = false; return aviso('Não foi possível apagar: ' + error.message); }
+      cache = {}; aviso('Dados de simulação apagados.'); telaUsuarios();
+    });
     $('#formConvite').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const b = $('#uEnviar'); b.disabled = true; b.textContent = 'Enviando…';
@@ -548,12 +568,25 @@
     }));
   }
 
+  // Rótulos das colunas (no celular as tabelas viram cartões)
+  function rotular() {
+    C().querySelectorAll('.tabela-box:not(.larga) table').forEach((t) => {
+      const nomes = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+      if (!nomes.length) return;
+      t.querySelectorAll('tbody tr').forEach((tr) => [...tr.children].forEach((td, i) => { if (!td.hasAttribute('data-label')) td.setAttribute('data-label', nomes[i] || ''); }));
+    });
+  }
+  let rotularPend = false;
+  new MutationObserver(() => { if (rotularPend) return; rotularPend = true; requestAnimationFrame(() => { rotularPend = false; rotular(); }); }).observe($('#conteudo'), { childList: true, subtree: true });
+
   // ---------- Rotas ----------
   function rotear() {
     if (!sessao) return;
     const h = location.hash.replace(/^#/, '') || '/';
     const nome = h.startsWith('/cliente/') ? 'clientes' : (h.slice(1) || 'inicio');
     document.querySelectorAll('[data-rota]').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));
+    const ativo = document.querySelector('[data-rota].ativo'), faixa = document.querySelector('.menu__links');
+    if (ativo && faixa.scrollWidth > faixa.clientWidth) faixa.scrollLeft = ativo.offsetLeft - (faixa.clientWidth - ativo.offsetWidth) / 2;
     let p;
     if (h.startsWith('/cliente/')) p = telaCliente(h.split('/')[2]);
     else if (h === '/pedidos') p = telaPedidos();
