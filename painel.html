@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Painel — Leandro's Lanches</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="favicon-hamburguer.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="painel.css?v=1">
+</head>
+<body>
+  <!-- Login -->
+  <section class="login" id="telaLogin" hidden>
+    <form class="login__card" id="formLogin">
+      <img src="logo-leandros.png" alt="Leandro's Lanches" class="login__logo">
+      <h1>Painel do Leandro's</h1>
+      <p class="login__sub">Acesso restrito à equipe</p>
+      <label class="campo">E-mail<input type="email" id="loginEmail" autocomplete="username" required></label>
+      <label class="campo">Senha<input type="password" id="loginSenha" autocomplete="current-password" required></label>
+      <p class="login__erro" id="loginErro" hidden></p>
+      <button type="submit" class="btn btn--amarelo" id="btnEntrar">Entrar</button>
+      <button type="button" class="link" id="btnEsqueci">Esqueci minha senha</button>
+    </form>
+  </section>
+
+  <!-- Nova senha (link do e-mail) -->
+  <section class="login" id="telaSenha" hidden>
+    <form class="login__card" id="formSenha">
+      <img src="logo-leandros.png" alt="Leandro's Lanches" class="login__logo">
+      <h1>Criar nova senha</h1>
+      <label class="campo">Nova senha (mínimo 8 caracteres)<input type="password" id="novaSenha" minlength="8" autocomplete="new-password" required></label>
+      <p class="login__erro" id="senhaErro" hidden></p>
+      <button type="submit" class="btn btn--amarelo">Salvar senha</button>
+    </form>
+  </section>
+
+  <!-- Painel -->
+  <div class="app" id="telaApp" hidden>
+    <nav class="menu" aria-label="Menu do painel">
+      <img src="logo-leandros.png" alt="Leandro's Lanches" class="menu__logo">
+      <div class="menu__links">
+        <a href="#/" data-rota="inicio">Visão geral</a>
+        <a href="#/pedidos" data-rota="pedidos">Pedidos</a>
+        <a href="#/balcao" data-rota="balcao">+ Pedido do balcão</a>
+        <a href="#/clientes" data-rota="clientes">Clientes</a>
+        <a href="#/exportar" data-rota="exportar">Exportar planilha</a>
+      </div>
+      <div class="menu__user">Logado como<br><strong id="userEmail"></strong><br><button type="button" class="link link--claro" id="btnSair">Sair</button></div>
+    </nav>
+    <main class="conteudo" id="conteudo" tabindex="-1"></main>
+  </div>
+
+  <div class="aviso" id="aviso" role="status" aria-live="polite" hidden></div>
+
+  <script src="supabase.js"></script>
+  <script src="xlsx.mini.min.js"></script>
+  <script src="cardapio.js?v=63"></script>
+  <script src="painel.js?v=1"></script>
+</body>
+</html>

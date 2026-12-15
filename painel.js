@@ -1,0 +1,500 @@
+/* Painel do Leandro's Lanches — login, métricas, pedidos, balcão, clientes e exportação */
+(function () {
+  'use strict';
+
+  const $ = (s, el) => (el || document).querySelector(s);
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const brl = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const n0 = (v) => Number(v || 0);
+  const TZ = 'America/Sao_Paulo';
+  const dataBR = (iso) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: TZ });
+  const horaBR = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+  const diaSemana = (iso) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: TZ, weekday: 'short' }).replace('.', '');
+  const horaNum = (iso) => Number(new Date(iso).toLocaleString('pt-BR', { timeZone: TZ, hour: '2-digit', hour12: false }));
+  const telFmt = (t) => {
+    const d = String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+    if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+    if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+    return d;
+  };
+  const chaveTel = (t) => String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+  const nomeItem = (it) => it.nome + (it.variante ? ' (' + it.variante + ')' : '');
+  const endereco = (p) => [p.rua && (p.rua + (p.numero_end ? ', ' + p.numero_end : '')), p.complemento, p.bairro].filter(Boolean).join(' — ');
+  const mapa = (p) => (p.rua ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([p.rua + ' ' + (p.numero_end || ''), p.bairro, CONFIG.cidade].filter(Boolean).join(', ')) : '');
+  const personalizacao = (it) => [it.completo ? '' : (it.ingredientes ? 'Só com: ' + it.ingredientes.join(', ').toLowerCase() : ''), it.obs ? 'Obs.: ' + it.obs : ''].filter(Boolean).join(' · ');
+
+  function aviso(t) {
+    const a = $('#aviso'); a.textContent = t; a.hidden = false;
+    clearTimeout(aviso.t); aviso.t = setTimeout(() => { a.hidden = true; }, 3500);
+  }
+
+  // ---------- Supabase ----------
+  if (!window.supabase || !CONFIG.supabaseUrl || !CONFIG.supabaseKey) {
+    document.body.innerHTML = '<p style="padding:24px;font:600 16px system-ui">Painel ainda não configurado: falta o endereço do banco de dados em cardapio.js.</p>';
+    return;
+  }
+  const sb = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
+
+  const telas = { login: $('#telaLogin'), senha: $('#telaSenha'), app: $('#telaApp') };
+  const mostrar = (nome) => Object.entries(telas).forEach(([k, el]) => { el.hidden = k !== nome; });
+
+  let sessao = null, canal = null;
+
+  async function entrouComSessao(s) {
+    sessao = s;
+    const { data, error } = await sb.from('equipe').select('nome').eq('user_id', s.user.id).maybeSingle();
+    if (error || !data) {
+      await sb.auth.signOut();
+      erroLogin('Este usuário não tem acesso ao painel. Fale com o administrador.');
+      mostrar('login');
+      return;
+    }
+    $('#userEmail').textContent = s.user.email;
+    mostrar('app');
+    ouvirPedidosNovos();
+    rotear();
+  }
+  function erroLogin(t) { const e = $('#loginErro'); e.textContent = t; e.hidden = !t; }
+
+  $('#formLogin').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    erroLogin('');
+    const b = $('#btnEntrar'); b.disabled = true; b.textContent = 'Entrando…';
+    const { data, error } = await sb.auth.signInWithPassword({ email: $('#loginEmail').value.trim(), password: $('#loginSenha').value });
+    b.disabled = false; b.textContent = 'Entrar';
+    if (error) return erroLogin('E-mail ou senha incorretos.');
+    entrouComSessao(data.session);
+  });
+  $('#btnEsqueci').addEventListener('click', async () => {
+    const email = $('#loginEmail').value.trim();
+    if (!email) return erroLogin('Digite seu e-mail acima e toque de novo em "Esqueci minha senha".');
+    await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    erroLogin('');
+    aviso('Se o e-mail estiver cadastrado, chega um link para criar uma nova senha.');
+  });
+  $('#formSenha').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const { error } = await sb.auth.updateUser({ password: $('#novaSenha').value });
+    const e = $('#senhaErro');
+    if (error) { e.textContent = 'Não foi possível salvar: ' + error.message; e.hidden = false; return; }
+    aviso('Senha salva.');
+    const { data } = await sb.auth.getSession();
+    if (data.session) entrouComSessao(data.session); else mostrar('login');
+  });
+  $('#btnSair').addEventListener('click', async () => {
+    if (canal) { sb.removeChannel(canal); canal = null; }
+    await sb.auth.signOut();
+    sessao = null; cache = {};
+    mostrar('login');
+  });
+
+  sb.auth.onAuthStateChange((evento) => { if (evento === 'PASSWORD_RECOVERY') mostrar('senha'); });
+  (async () => {
+    if (/type=(recovery|invite)/.test(location.hash)) { mostrar('senha'); return; }
+    const { data } = await sb.auth.getSession();
+    if (data.session) entrouComSessao(data.session); else mostrar('login');
+  })();
+
+  // ---------- Dados ----------
+  let cache = {};
+  const PERIODOS = { hoje: 'Hoje', '7': '7 dias', '30': '30 dias', mes: 'Este mês', tudo: 'Tudo' };
+  const filtro = { periodo: '30', origem: 'todos' };
+  function inicioPeriodo(per) {
+    const agora = new Date();
+    const hojeBR = new Date(agora.toLocaleString('en-US', { timeZone: TZ }));
+    const desloc = agora - hojeBR; // diferença do fuso para voltar a UTC
+    const ini = new Date(hojeBR); ini.setHours(0, 0, 0, 0);
+    if (per === 'hoje') return new Date(ini.getTime() + desloc);
+    if (per === '7') { ini.setDate(ini.getDate() - 6); return new Date(ini.getTime() + desloc); }
+    if (per === '30') { ini.setDate(ini.getDate() - 29); return new Date(ini.getTime() + desloc); }
+    if (per === 'mes') { ini.setDate(1); return new Date(ini.getTime() + desloc); }
+    return null;
+  }
+  async function carregar(per, forcar) {
+    if (cache[per] && !forcar) return cache[per];
+    const ini = inicioPeriodo(per);
+    let todos = [], de = 0;
+    for (;;) {
+      let q = sb.from('pedidos').select('*').order('criado_em', { ascending: false }).range(de, de + 999);
+      if (ini) q = q.gte('criado_em', ini.toISOString());
+      const { data, error } = await q;
+      if (error) throw error;
+      todos = todos.concat(data);
+      if (data.length < 1000) break;
+      de += 1000;
+    }
+    cache[per] = todos;
+    return todos;
+  }
+  const porOrigem = (lista) => (filtro.origem === 'todos' ? lista : lista.filter((p) => p.origem === filtro.origem));
+
+  function ouvirPedidosNovos() {
+    if (canal) return;
+    canal = sb.channel('pedidos-novos')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'pedidos' }, (msg) => {
+        cache = {};
+        const p = msg.new || {};
+        aviso('Novo pedido ' + (p.numero ? '#' + p.numero : '') + (p.origem === 'balcao' ? ' (balcão)' : ' pelo site') + ' — ' + brl(p.total));
+        if (/^#\/(|pedidos)$/.test(location.hash || '#/')) rotear();
+      })
+      .subscribe();
+  }
+
+  // ---------- Métricas ----------
+  function contar(lista, chave, peso) {
+    const m = new Map();
+    lista.forEach((x) => { const k = chave(x); if (k == null || k === '') return; m.set(k, (m.get(k) || 0) + (peso ? peso(x) : 1)); });
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  }
+  function clientesDe(lista) {
+    const m = new Map();
+    lista.slice().sort((a, b) => a.criado_em.localeCompare(b.criado_em)).forEach((p) => {
+      const k = chaveTel(p.cliente_tel); if (!k) return;
+      const c = m.get(k) || { tel: k, nome: '', pedidos: [], gasto: 0 };
+      c.nome = p.cliente_nome || c.nome; c.pedidos.push(p); c.gasto += n0(p.total);
+      if (p.bairro) c.bairro = p.bairro;
+      if (p.rua) c.ultimoEnd = p;
+      m.set(k, c);
+    });
+    return [...m.values()].map((c) => {
+      const itens = contar([].concat(...c.pedidos.map((p) => p.itens)), (it) => nomeItem(it), (it) => it.qtd);
+      return Object.assign(c, { qtd: c.pedidos.length, primeiro: c.pedidos[0].criado_em, ultimo: c.pedidos[c.pedidos.length - 1].criado_em, fav: itens[0] ? itens[0][0] : '', itens });
+    }).sort((a, b) => b.qtd - a.qtd || b.gasto - a.gasto);
+  }
+  const itensDe = (lista) => [].concat(...lista.map((p) => (p.itens || []).map((it) => Object.assign({ _p: p }, it))));
+
+  function barras(pares, sufixo, max) {
+    if (!pares.length) return '<p class="vazio">Sem dados no período.</p>';
+    const topo = max || pares[0][1] || 1;
+    return '<div class="barras">' + pares.map(([nome, v]) => `<div><div class="barra__top"><span>${esc(nome)}</span><span>${esc(v)}${sufixo || ''}</span></div><div class="barra__trilho"><div class="barra__cheio" style="width:${Math.max(2, Math.round(v / topo * 100))}%"></div></div></div>`).join('') + '</div>';
+  }
+  function colunas(pares) {
+    const max = Math.max(1, ...pares.map((p) => p[1]));
+    return '<div class="colunas">' + pares.map(([nome, v]) => `<div class="coluna"><b>${v || ''}</b><div class="coluna__barra${v === max && v ? ' pico' : ''}" style="height:${Math.round(v / max * 130)}px"></div><span>${esc(nome)}</span></div>`).join('') + '</div>';
+  }
+  function filtrosHTML() {
+    return `<div class="pilulas" role="group" aria-label="Período">${Object.entries(PERIODOS).map(([k, v]) => `<button type="button" class="pilula" data-per="${k}" aria-pressed="${filtro.periodo === k}">${v}</button>`).join('')}</div>
+      <div class="pilulas" role="group" aria-label="Origem">${[['todos', 'Site e balcão'], ['site', 'Só site'], ['balcao', 'Só balcão']].map(([k, v]) => `<button type="button" class="pilula" data-ori="${k}" aria-pressed="${filtro.origem === k}">${v}</button>`).join('')}</div>`;
+  }
+  function ligarFiltros(el) {
+    el.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => { filtro.periodo = b.dataset.per; rotear(); }));
+    el.querySelectorAll('[data-ori]').forEach((b) => b.addEventListener('click', () => { filtro.origem = b.dataset.ori; rotear(); }));
+  }
+
+  // ---------- Telas ----------
+  const C = () => $('#conteudo');
+  function carregando() { C().innerHTML = '<p class="carregando">Carregando…</p>'; }
+  function erroTela(e) { C().innerHTML = `<div class="card"><h2>Não foi possível carregar</h2><p class="vazio">${esc(e.message || e)}</p><button class="btn" onclick="location.reload()">Tentar de novo</button></div>`; }
+
+  async function telaInicio() {
+    carregando();
+    const lista = porOrigem(await carregar(filtro.periodo));
+    const fat = lista.reduce((a, p) => a + n0(p.total), 0);
+    const clientes = clientesDe(lista);
+    const todos = clientesDe(await carregar('tudo'));
+    const ini = inicioPeriodo(filtro.periodo);
+    const novos = ini ? todos.filter((c) => new Date(c.primeiro) >= ini).length : todos.length;
+    const itens = itensDe(lista);
+    const top = contar(itens, (it) => nomeItem(it), (it) => it.qtd).slice(0, 10);
+    const ordemDias = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+    const dias = contar(lista, (p) => diaSemana(p.criado_em));
+    const diasPares = ordemDias.map((d) => [d.charAt(0).toUpperCase() + d.slice(1), (dias.find((x) => x[0] === d) || [0, 0])[1]]);
+    const horasCont = contar(lista, (p) => horaNum(p.criado_em));
+    const horas = [19, 20, 21, 22, 23, 0].map((h) => [h + 'h', (horasCont.find((x) => x[0] === h) || [0, 0])[1]]);
+    const pags = contar(lista, (p) => p.pagamento).map(([k, v]) => [k, Math.round(v / (lista.length || 1) * 100)]);
+    const bairros = contar(lista.filter((p) => p.bairro), (p) => p.bairro.trim()).slice(0, 8);
+    const receb = contar(lista, (p) => p.recebimento).map(([k, v]) => [k, Math.round(v / (lista.length || 1) * 100)]);
+    const origens = contar(lista, (p) => (p.origem === 'balcao' ? 'Feito no balcão' : 'Feito pelo site')).map(([k, v]) => [k, Math.round(v / (lista.length || 1) * 100)]);
+    const adic = contar([].concat(...itens.map((it) => (it.adicionais || []).map((a) => ({ a, q: it.qtd })))), (x) => x.a, (x) => x.q).slice(0, 8);
+
+    C().innerHTML = `
+      <div class="topo"><div><h1>Visão geral</h1><p>${lista.length} pedidos · ${esc(PERIODOS[filtro.periodo])}</p></div>
+        <div class="pilulas"><a class="btn btn--amarelo" href="#/balcao">+ Pedido do balcão</a><a class="btn" href="#/exportar">Baixar Excel</a></div></div>
+      <div class="topo">${filtrosHTML()}</div>
+      <div class="grade" style="--min:190px">
+        <div class="card"><div class="kpi__nome">Pedidos</div><div class="kpi__valor">${lista.length}</div></div>
+        <div class="card"><div class="kpi__nome">Faturamento</div><div class="kpi__valor">${brl(fat)}</div></div>
+        <div class="card"><div class="kpi__nome">Ticket médio</div><div class="kpi__valor">${brl(lista.length ? fat / lista.length : 0)}</div></div>
+        <div class="card"><div class="kpi__nome">Clientes</div><div class="kpi__valor">${clientes.length}</div><div class="kpi__extra">${novos} novos no período</div></div>
+      </div>
+      <div class="grade" style="--min:380px">
+        <div class="card"><h2>Mais pedidos</h2>${barras(top, ' un.')}</div>
+        <div class="card"><h2>Pedidos por dia da semana</h2>${colunas(diasPares)}</div>
+      </div>
+      <div class="grade" style="--min:260px">
+        <div class="card"><h2>Horário de pico</h2>${colunas(horas)}</div>
+        <div class="card"><h2>Formas de pagamento</h2>${barras(pags, '%', 100)}</div>
+        <div class="card"><h2>Recebimento e origem</h2>${barras(receb.concat(origens), '%', 100)}</div>
+      </div>
+      <div class="grade" style="--min:320px">
+        <div class="card"><h2>Bairros que mais pedem</h2>${barras(bairros, ' pedidos')}</div>
+        <div class="card"><h2>Adicionais mais pedidos</h2>${barras(adic, ' un.')}</div>
+      </div>
+      <div class="card"><h2>Clientes que mais pedem</h2>${tabelaClientes(clientes.slice(0, 10))}</div>`;
+    ligarFiltros(C());
+  }
+
+  function tabelaClientes(cs) {
+    if (!cs.length) return '<p class="vazio">Nenhum cliente com telefone no período.</p>';
+    return `<div class="tabela-box"><table><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Bairro</th><th class="num">Pedidos</th><th class="num">Total gasto</th><th>Mais pede</th><th>Último pedido</th></tr></thead><tbody>` +
+      cs.map((c) => `<tr><td><a href="#/cliente/${c.tel}"><b>${esc(c.nome || 'Sem nome')}</b></a></td><td>${esc(telFmt(c.tel))}</td><td>${esc(c.bairro || '—')}</td><td class="num"><b>${c.qtd}</b></td><td class="num">${brl(c.gasto)}</td><td>${esc(c.fav)}</td><td>${dataBR(c.ultimo)}</td></tr>`).join('') +
+      '</tbody></table></div>';
+  }
+
+  async function telaClientes() {
+    carregando();
+    const cs = clientesDe(porOrigem(await carregar(filtro.periodo)));
+    C().innerHTML = `<div class="topo"><div><h1>Clientes</h1><p>${cs.length} clientes · ${esc(PERIODOS[filtro.periodo])}</p></div>
+      <label class="campo" style="min-width:260px">Buscar<input type="search" id="busca" placeholder="Nome, telefone ou bairro" style="background:#FFF;color:#141414;border-color:#141414"></label></div>
+      <div class="topo">${filtrosHTML()}</div><div class="card" id="listaCli">${tabelaClientes(cs)}</div>`;
+    ligarFiltros(C());
+    $('#busca').addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase().trim(), qd = q.replace(/\D/g, '');
+      $('#listaCli').innerHTML = tabelaClientes(cs.filter((c) => !q || (c.nome || '').toLowerCase().includes(q) || (c.bairro || '').toLowerCase().includes(q) || (qd && c.tel.includes(qd))));
+    });
+  }
+
+  async function telaCliente(tel) {
+    carregando();
+    const c = clientesDe(await carregar('tudo')).find((x) => x.tel === tel);
+    if (!c) { C().innerHTML = '<div class="card"><h2>Cliente não encontrado</h2><a href="#/clientes">← Voltar</a></div>'; return; }
+    const ps = c.pedidos.slice().reverse();
+    const intervalo = c.qtd > 1 ? Math.round((new Date(c.ultimo) - new Date(c.primeiro)) / 864e5 / (c.qtd - 1)) : null;
+    const desde = Math.floor((Date.now() - new Date(c.ultimo)) / 864e5);
+    const its = itensDe(c.pedidos);
+    const pref = (lista) => (lista[0] ? lista[0][0] : '—');
+    const prefs = [
+      ['Dia preferido', pref(contar(c.pedidos, (p) => diaSemana(p.criado_em)))],
+      ['Horário', (() => { const h = pref(contar(c.pedidos, (p) => horaNum(p.criado_em))); return h === '—' ? h : 'por volta das ' + h + 'h'; })()],
+      ['Pagamento', pref(contar(c.pedidos, (p) => p.pagamento))],
+      ['Recebimento', pref(contar(c.pedidos, (p) => p.recebimento))],
+      ['Adicional favorito', pref(contar([].concat(...its.map((it) => it.adicionais || [])), (a) => a))]
+    ];
+    const pers = contar(its.filter((it) => it.obs || !it.completo), (it) => personalizacao(it)).slice(0, 8);
+    const e = c.ultimoEnd;
+    C().innerHTML = `
+      <a href="#/clientes" style="font-weight:800">← Clientes</a>
+      <div class="card" style="background:#141414;color:#FFF;display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px;align-items:center">
+        <div><h1 style="margin:0;font-size:26px">${esc(c.nome || 'Sem nome')}</h1>
+          <p style="margin:4px 0 0;color:#D6D6D6">${esc(telFmt(c.tel))}${e ? ' · ' + esc(endereco(e)) : ''}</p>
+          <p style="margin:4px 0 0;color:#FFAA01;font-size:13px">Cliente desde ${dataBR(c.primeiro)}</p></div>
+        <div class="pilulas">${e ? `<a class="btn" href="${esc(mapa(e))}" target="_blank" rel="noopener">Ver no mapa</a>` : ''}<a class="btn btn--amarelo" href="https://wa.me/55${c.tel}" target="_blank" rel="noopener">Chamar no WhatsApp</a></div>
+      </div>
+      <div class="grade" style="--min:170px">
+        <div class="card"><div class="kpi__nome">Pedidos</div><div class="kpi__valor">${c.qtd}</div></div>
+        <div class="card"><div class="kpi__nome">Total gasto</div><div class="kpi__valor">${brl(c.gasto)}</div></div>
+        <div class="card"><div class="kpi__nome">Ticket médio</div><div class="kpi__valor">${brl(c.gasto / c.qtd)}</div></div>
+        <div class="card"><div class="kpi__nome">Pede a cada</div><div class="kpi__valor">${intervalo == null ? '—' : intervalo + ' dias'}</div></div>
+        <div class="card"><div class="kpi__nome">Último pedido</div><div class="kpi__valor">${desde <= 0 ? 'hoje' : desde === 1 ? 'ontem' : 'há ' + desde + ' dias'}</div></div>
+      </div>
+      <div class="grade" style="--min:300px">
+        <div class="card"><h2>O que mais pede</h2>${barras(c.itens.slice(0, 8), '×')}</div>
+        <div class="card"><h2>Preferências</h2><div class="tabela-box"><table><tbody>${prefs.map(([k, v]) => `<tr><td style="color:#5C4A1F">${k}</td><td class="num"><b>${esc(v)}</b></td></tr>`).join('')}</tbody></table></div></div>
+        <div class="card"><h2>Personalizações</h2>${barras(pers, '×')}</div>
+      </div>
+      <div class="card"><h2>Histórico de pedidos</h2>${tabelaPedidos(ps)}</div>`;
+  }
+
+  function tabelaPedidos(ps) {
+    return `<div class="tabela-box"><table><thead><tr><th>Pedido</th><th>Data</th><th>Itens</th><th>Recebimento</th><th>Pagamento</th><th class="num">Total</th></tr></thead><tbody>` +
+      ps.map((p) => `<tr><td><b>#${esc(p.numero)}</b></td><td style="white-space:nowrap">${dataBR(p.criado_em)} ${horaBR(p.criado_em)}</td><td>${(p.itens || []).map((it) => esc(it.qtd + '× ' + nomeItem(it) + (personalizacao(it) ? ' (' + personalizacao(it) + ')' : ''))).join('<br>')}</td><td>${esc(p.recebimento)}</td><td>${esc(p.pagamento)}</td><td class="num"><b>${brl(p.total)}</b></td></tr>`).join('') +
+      '</tbody></table></div>';
+  }
+
+  async function telaPedidos() {
+    carregando();
+    const ps = porOrigem(await carregar(filtro.periodo));
+    C().innerHTML = `<div class="topo"><div><h1>Pedidos</h1><p>${ps.length} pedidos · ${esc(PERIODOS[filtro.periodo])} · os novos aparecem sozinhos</p></div><a class="btn btn--amarelo" href="#/balcao">+ Pedido do balcão</a></div>
+      <div class="topo">${filtrosHTML()}</div>
+      <div style="display:flex;flex-direction:column;gap:12px">${ps.length ? ps.slice(0, 300).map(cardPedido).join('') : '<p class="vazio">Nenhum pedido no período.</p>'}</div>`;
+    ligarFiltros(C());
+    C().querySelectorAll('[data-imprimir]').forEach((b) => b.addEventListener('click', () => imprimir(ps.find((p) => p.id === b.dataset.imprimir))));
+    C().querySelectorAll('[data-apagar]').forEach((b) => b.addEventListener('click', async () => {
+      if (!b.classList.contains('conf')) { b.classList.add('conf'); b.textContent = 'Confirmar exclusão?'; setTimeout(() => { b.classList.remove('conf'); b.textContent = 'Apagar'; }, 4000); return; }
+      const { error } = await sb.from('pedidos').delete().eq('id', b.dataset.apagar);
+      if (error) return aviso('Não foi possível apagar: ' + error.message);
+      cache = {}; aviso('Pedido apagado.'); telaPedidos();
+    }));
+  }
+  function cardPedido(p) {
+    const tel = chaveTel(p.cliente_tel);
+    return `<article class="pedido"><div class="pedido__topo"><span class="pedido__num">#${esc(p.numero)} <span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span></span><span>${dataBR(p.criado_em)} · ${horaBR(p.criado_em)}</span></div>
+      <div>${p.cliente_nome ? (tel ? `<a href="#/cliente/${tel}"><b>${esc(p.cliente_nome)}</b></a>` : `<b>${esc(p.cliente_nome)}</b>`) : '<b>Cliente não informado</b>'}${tel ? ' · ' + esc(telFmt(tel)) : ''} · ${esc(p.recebimento)}</div>
+      ${p.rua ? `<div>${esc(endereco(p))}${p.sem_complemento ? ' (sem complemento)' : ''}${p.referencia ? ' · Ref.: ' + esc(p.referencia) : ''} · <a href="${esc(mapa(p))}" target="_blank" rel="noopener">mapa</a></div>` : ''}
+      <ul>${(p.itens || []).map((it) => `<li>${esc(it.qtd + '× ' + nomeItem(it))}${it.adicionais && it.adicionais.length ? ' + ' + esc(it.adicionais.join(', ')) : ''}${personalizacao(it) ? ' — <i>' + esc(personalizacao(it)) + '</i>' : ''}</li>`).join('')}</ul>
+      ${p.observacao ? `<div><i>Obs.: ${esc(p.observacao)}</i></div>` : ''}
+      <div class="pedido__topo"><span><b>${brl(p.total)}</b> · ${esc(p.pagamento)}${p.pagamento === 'Dinheiro' && p.valor_pago ? ' · paga com ' + brl(p.valor_pago) + ', troco ' + brl(p.troco) : ''}</span>
+        <span class="pedido__acoes"><button type="button" class="btn btn--preto" data-imprimir="${p.id}">Imprimir</button><button type="button" class="btn btn--perigo" data-apagar="${p.id}">Apagar</button></span></div></article>`;
+  }
+
+  // Comanda para impressora térmica (80 mm)
+  function imprimir(p) {
+    if (!p) return;
+    let el = $('#comanda');
+    if (!el) { el = document.createElement('div'); el.id = 'comanda'; document.body.appendChild(el); }
+    const linhas = (p.itens || []).map((it) => `<p><b>${esc(it.qtd + 'x ' + nomeItem(it))}</b> ${brl(it.subtotal)}</p>` +
+      (it.completo ? '<p>&nbsp; COMPLETO</p>' : '') +
+      (it.adicionais && it.adicionais.length ? `<p>&nbsp; + ${esc(it.adicionais.join(', '))}</p>` : '') +
+      (personalizacao(it) ? `<p>&nbsp; ${esc(personalizacao(it))}</p>` : '')).join('');
+    el.innerHTML = `<h1>LEANDRO'S LANCHES</h1><p style="text-align:center">Pedido #${esc(p.numero)} · ${p.origem === 'balcao' ? 'BALCÃO' : 'SITE'}</p><p style="text-align:center">${dataBR(p.criado_em)} ${horaBR(p.criado_em)}</p><hr>
+      ${p.cliente_nome ? `<p>Cliente: ${esc(p.cliente_nome)}</p>` : ''}${p.cliente_tel ? `<p>Tel: ${esc(telFmt(p.cliente_tel))}</p>` : ''}<p>${esc(p.recebimento).toUpperCase()}</p>
+      ${p.rua ? `<p>${esc(p.rua)}, ${esc(p.numero_end || '')}</p>${p.complemento ? `<p>${esc(p.complemento)}</p>` : ''}<p>${esc(p.bairro || '')}</p>${p.referencia ? `<p>Ref.: ${esc(p.referencia)}</p>` : ''}` : ''}<hr>
+      ${linhas}${p.observacao ? `<hr><p>Obs.: ${esc(p.observacao)}</p>` : ''}<hr>
+      <p><b>TOTAL: ${brl(p.total)}</b></p><p>Pagamento: ${esc(p.pagamento)}</p>${p.pagamento === 'Dinheiro' && p.valor_pago ? `<p>Paga com ${brl(p.valor_pago)} · Troco ${brl(p.troco)}</p>` : ''}`;
+    window.print();
+  }
+
+  // ---------- Pedido do balcão ----------
+  const ITENS_BALCAO = [];
+  CARDAPIO.forEach((s) => s.itens.forEach((it) => {
+    if (it.variantes) it.variantes.forEach((v) => ITENS_BALCAO.push({ chave: it.id + '|' + v.nome, id: it.id, nome: it.nome, variante: v.nome, preco: v.preco, secao: s.titulo }));
+    else ITENS_BALCAO.push({ chave: it.id, id: it.id, nome: it.nome, variante: null, preco: it.preco, secao: s.titulo });
+  }));
+  const B = { q: {}, pag: 'Pix' };
+  function telaBalcao() {
+    const secoes = [...new Set(ITENS_BALCAO.map((i) => i.secao))];
+    C().innerHTML = `<div class="topo"><div><h1>Pedido do balcão</h1><p>Para pedidos feitos na hora, no food truck. Entram nas métricas marcados como Balcão.</p></div></div>
+      <div class="balcao"><div class="balcao__itens">${secoes.map((s) => `<section class="card"><h2>${esc(s)}</h2><div class="tiles">${ITENS_BALCAO.filter((i) => i.secao === s).map((i) => `
+        <div class="tile" data-tile="${esc(i.chave)}"><div><div class="tile__nome">${esc(i.nome)}${i.variante ? ' · ' + esc(i.variante) : ''}</div><div class="tile__preco">${brl(i.preco)}</div></div>
+        <div class="qtd"><button type="button" data-menos="${esc(i.chave)}" aria-label="Tirar um">−</button><span data-q="${esc(i.chave)}">0</span><button type="button" class="mais" data-mais="${esc(i.chave)}" aria-label="Somar um">+</button></div></div>`).join('')}</div></section>`).join('')}</div>
+      <aside class="balcao__resumo" aria-label="Resumo do pedido"><h2>Resumo</h2><div id="bLinhas"></div>
+        <div class="resumo__total"><span>Total</span><strong id="bTotal">R$ 0,00</strong></div>
+        <div class="pags" role="radiogroup" aria-label="Pagamento">${['Pix', 'Dinheiro', 'Débito', 'Crédito'].map((p) => `<button type="button" role="radio" data-bpag="${p}">${p}</button>`).join('')}</div>
+        <label class="campo">Nome do cliente (opcional)<input id="bNome" maxlength="120" placeholder="Para aparecer nas métricas do cliente"></label>
+        <label class="campo">WhatsApp (opcional)<input id="bTel" inputmode="tel" maxlength="16" placeholder="(48) 9 0000-0000"></label>
+        <label class="campo">Observação (opcional)<input id="bObs" maxlength="300" placeholder="Ex.: sem cebola no X Salada"></label>
+        <button type="button" class="btn btn--amarelo" id="bSalvar" style="min-height:54px">Salvar pedido do balcão</button>
+        <button type="button" class="link link--claro" id="bLimpar">Limpar</button></aside></div>`;
+    const render = () => {
+      let tot = 0; const ls = [];
+      ITENS_BALCAO.forEach((i) => { const n = B.q[i.chave] || 0; const t = $(`[data-tile="${CSS.escape(i.chave)}"]`); if (t) t.classList.toggle('tem', !!n); const s = $(`[data-q="${CSS.escape(i.chave)}"]`); if (s) s.textContent = n; if (n) { tot += n * i.preco; ls.push(`<div class="resumo__linha"><span>${n}× ${esc(i.nome)}${i.variante ? ' (' + esc(i.variante) + ')' : ''}</span><span>${brl(n * i.preco)}</span></div>`); } });
+      $('#bLinhas').innerHTML = ls.join('') || '<p style="margin:0;color:#BDBDBD">Toque em + para somar os itens.</p>';
+      $('#bTotal').textContent = brl(tot);
+      C().querySelectorAll('[data-bpag]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.bpag === B.pag)));
+      return tot;
+    };
+    C().querySelectorAll('[data-mais]').forEach((b) => b.addEventListener('click', () => { B.q[b.dataset.mais] = (B.q[b.dataset.mais] || 0) + 1; render(); }));
+    C().querySelectorAll('[data-menos]').forEach((b) => b.addEventListener('click', () => { B.q[b.dataset.menos] = Math.max(0, (B.q[b.dataset.menos] || 0) - 1); render(); }));
+    C().querySelectorAll('[data-bpag]').forEach((b) => b.addEventListener('click', () => { B.pag = b.dataset.bpag; render(); }));
+    $('#bLimpar').addEventListener('click', () => { B.q = {}; ['#bNome', '#bTel', '#bObs'].forEach((s) => { $(s).value = ''; }); render(); });
+    $('#bSalvar').addEventListener('click', async () => {
+      const tot = render();
+      const itens = ITENS_BALCAO.filter((i) => B.q[i.chave]).map((i) => ({ id: i.id, nome: i.nome, variante: i.variante, qtd: B.q[i.chave], preco_unit: i.preco, subtotal: i.preco * B.q[i.chave], completo: true, ingredientes: null, adicionais: [], obs: null }));
+      if (!itens.length) return aviso('Some pelo menos um item.');
+      const d = new Date();
+      const numero = String(d.getDate()).padStart(2, '0') + String(d.getMonth() + 1).padStart(2, '0') + '-B' + String(Math.floor(100 + Math.random() * 900));
+      const btn = $('#bSalvar'); btn.disabled = true;
+      const { error } = await sb.from('pedidos').insert({
+        numero, origem: 'balcao', recebimento: 'Balcão', itens, total: Math.round(tot * 100) / 100, pagamento: B.pag,
+        cliente_nome: $('#bNome').value.trim() || null, cliente_tel: $('#bTel').value.replace(/\D/g, '').slice(0, 13) || null,
+        observacao: $('#bObs').value.trim() || null
+      });
+      btn.disabled = false;
+      if (error) return aviso('Não foi possível salvar: ' + error.message);
+      cache = {}; B.q = {}; ['#bNome', '#bTel', '#bObs'].forEach((s) => { $(s).value = ''; }); render();
+      aviso('Pedido #' + numero + ' salvo como Balcão.');
+    });
+    render();
+  }
+
+  // ---------- Exportar planilha ----------
+  const COLS = [
+    ['Pedido', 'numero', 'Número do pedido', (p) => p.numero],
+    ['Pedido', 'data', 'Data', (p) => dataBR(p.criado_em)],
+    ['Pedido', 'hora', 'Hora', (p) => horaBR(p.criado_em)],
+    ['Pedido', 'origem', 'Origem', (p) => (p.origem === 'balcao' ? 'Balcão' : 'Site')],
+    ['Pedido', 'receb', 'Recebimento', (p) => p.recebimento],
+    ['Cliente', 'nome', 'Nome', (p) => p.cliente_nome || ''],
+    ['Cliente', 'whats', 'WhatsApp', (p) => telFmt(p.cliente_tel)],
+    ['Endereço', 'rua', 'Rua e número', (p) => (p.rua ? p.rua + ', ' + (p.numero_end || '') : '')],
+    ['Endereço', 'comp', 'Complemento', (p) => (p.sem_complemento ? 'não tem' : p.complemento || '')],
+    ['Endereço', 'bairro', 'Bairro', (p) => p.bairro || ''],
+    ['Endereço', 'ref', 'Ponto de referência', (p) => p.referencia || ''],
+    ['Endereço', 'mapa', 'Localização (link do mapa)', (p) => mapa(p)],
+    ['Produtos', 'itens', 'Itens', (p, it) => (it ? nomeItem(it) : (p.itens || []).map((x) => x.qtd + 'x ' + nomeItem(x)).join(' · '))],
+    ['Produtos', 'qtd', 'Quantidade', (p, it) => (it ? it.qtd : (p.itens || []).reduce((a, x) => a + x.qtd, 0))],
+    ['Produtos', 'adic', 'Adicionais', (p, it) => (it ? (it.adicionais || []).join(', ') : [].concat(...(p.itens || []).map((x) => x.adicionais || [])).join(', '))],
+    ['Produtos', 'pers', 'Observações e personalização', (p, it) => (it ? personalizacao(it) : [(p.itens || []).map(personalizacao).filter(Boolean).join(' | '), p.observacao || ''].filter(Boolean).join(' | '))],
+    ['Pagamento', 'total', 'Valor', (p, it) => (it ? n0(it.subtotal) : n0(p.total))],
+    ['Pagamento', 'pag', 'Forma de pagamento', (p) => p.pagamento],
+    ['Pagamento', 'pago', 'Pago com (dinheiro)', (p) => (p.valor_pago ? n0(p.valor_pago) : '')],
+    ['Pagamento', 'troco', 'Troco', (p) => (p.troco ? n0(p.troco) : '')]
+  ];
+  const COLS_CLI = [
+    ['Cliente', 'nome', 'Nome', (c) => c.nome || ''],
+    ['Cliente', 'whats', 'WhatsApp', (c) => telFmt(c.tel)],
+    ['Endereço', 'end', 'Último endereço', (c) => (c.ultimoEnd ? endereco(c.ultimoEnd) : '')],
+    ['Endereço', 'bairro', 'Bairro', (c) => c.bairro || ''],
+    ['Endereço', 'mapa', 'Localização (link do mapa)', (c) => (c.ultimoEnd ? mapa(c.ultimoEnd) : '')],
+    ['Consumo', 'qtd', 'Pedidos', (c) => c.qtd],
+    ['Consumo', 'gasto', 'Total gasto', (c) => Math.round(c.gasto * 100) / 100],
+    ['Consumo', 'ticket', 'Ticket médio', (c) => Math.round(c.gasto / c.qtd * 100) / 100],
+    ['Consumo', 'fav', 'Mais pede', (c) => c.fav],
+    ['Datas', 'primeiro', 'Primeiro pedido', (c) => dataBR(c.primeiro)],
+    ['Datas', 'ultimo', 'Último pedido', (c) => dataBR(c.ultimo)]
+  ];
+  const X = { modo: 'pedido', sel: new Set(['numero', 'data', 'hora', 'nome', 'whats', 'bairro', 'itens', 'total', 'pag']), selCli: new Set(['nome', 'whats', 'bairro', 'qtd', 'gasto', 'fav', 'ultimo']) };
+  const MODELOS = {
+    'Lista de clientes': () => { X.modo = 'cliente'; X.selCli = new Set(COLS_CLI.map((c) => c[1])); },
+    'Entregas': () => { X.modo = 'pedido'; X.sel = new Set(['numero', 'data', 'hora', 'nome', 'whats', 'rua', 'comp', 'bairro', 'ref', 'mapa', 'itens', 'total', 'pag', 'pago', 'troco']); },
+    'Produtos vendidos': () => { X.modo = 'produto'; X.sel = new Set(['data', 'numero', 'itens', 'qtd', 'adic', 'pers', 'total', 'origem']); },
+    'Tudo': () => { if (X.modo === 'cliente') X.selCli = new Set(COLS_CLI.map((c) => c[1])); else X.sel = new Set(COLS.map((c) => c[1])); }
+  };
+  async function linhasExport() {
+    const lista = porOrigem(await carregar(filtro.periodo));
+    if (X.modo === 'cliente') {
+      const cols = COLS_CLI.filter((c) => X.selCli.has(c[1]));
+      return { cols, linhas: clientesDe(lista).map((c) => cols.map((col) => col[3](c))) };
+    }
+    const cols = COLS.filter((c) => X.sel.has(c[1]));
+    if (X.modo === 'produto') return { cols, linhas: [].concat(...lista.map((p) => (p.itens || []).map((it) => cols.map((col) => col[3](p, it))))) };
+    return { cols, linhas: lista.map((p) => cols.map((col) => col[3](p))) };
+  }
+  async function telaExportar() {
+    carregando();
+    const catalogo = X.modo === 'cliente' ? COLS_CLI : COLS, sel = X.modo === 'cliente' ? X.selCli : X.sel;
+    const grupos = [...new Set(catalogo.map((c) => c[0]))];
+    const { cols, linhas } = await linhasExport();
+    C().innerHTML = `<div class="topo"><div><h1>Exportar planilha</h1><p>Escolha o período e as colunas. O arquivo abre no Excel.</p></div></div>
+      <div class="card" style="display:flex;flex-direction:column;gap:12px">${filtrosHTML()}
+        <div class="pilulas" role="group" aria-label="Cada linha é">${[['pedido', 'Uma linha por pedido'], ['cliente', 'Uma linha por cliente'], ['produto', 'Uma linha por produto']].map(([k, v]) => `<button type="button" class="pilula" data-modo="${k}" aria-pressed="${X.modo === k}">${v}</button>`).join('')}</div></div>
+      <div class="card"><div class="topo" style="margin-bottom:12px"><h2 style="margin:0">O que vai na planilha</h2><div class="pilulas">${Object.keys(MODELOS).map((m) => `<button type="button" class="pilula" data-modelo="${m}">${m}</button>`).join('')}<button type="button" class="pilula" data-nenhuma>Limpar</button></div></div>
+        <div class="grupos">${grupos.map((g) => `<fieldset><legend>${g}</legend>${catalogo.filter((c) => c[0] === g).map((c) => `<label class="check"><input type="checkbox" data-col="${c[1]}" ${sel.has(c[1]) ? 'checked' : ''}>${c[2]}</label>`).join('')}</fieldset>`).join('')}</div></div>
+      <div class="card"><div class="topo" style="margin-bottom:12px"><h2 style="margin:0">Prévia · ${cols.length} colunas · ${linhas.length} linhas</h2><button type="button" class="btn btn--preto" id="btnBaixar" ${cols.length && linhas.length ? '' : 'disabled'}>Baixar planilha Excel (.xlsx)</button></div>
+        <div class="tabela-box"><table><thead><tr>${cols.map((c) => `<th>${c[2]}</th>`).join('')}</tr></thead><tbody>${linhas.slice(0, 5).map((l) => `<tr>${l.map((v) => `<td>${esc(typeof v === 'number' ? brlOuNum(v) : v)}</td>`).join('')}</tr>`).join('') || '<tr><td>Nenhum dado no período.</td></tr>'}</tbody></table></div></div>`;
+    ligarFiltros(C());
+    C().querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('click', () => { X.modo = b.dataset.modo; telaExportar(); }));
+    C().querySelectorAll('[data-modelo]').forEach((b) => b.addEventListener('click', () => { MODELOS[b.dataset.modelo](); telaExportar(); }));
+    $('[data-nenhuma]').addEventListener('click', () => { sel.clear(); telaExportar(); });
+    C().querySelectorAll('[data-col]').forEach((i) => i.addEventListener('change', () => { if (i.checked) sel.add(i.dataset.col); else sel.delete(i.dataset.col); telaExportar(); }));
+    $('#btnBaixar').addEventListener('click', async () => {
+      const r = await linhasExport();
+      const ws = XLSX.utils.aoa_to_sheet([r.cols.map((c) => c[2])].concat(r.linhas));
+      ws['!cols'] = r.cols.map((c, i) => ({ wch: Math.min(60, Math.max(c[2].length, ...r.linhas.slice(0, 200).map((l) => String(l[i] == null ? '' : l[i]).length)) + 2) }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, X.modo === 'cliente' ? 'Clientes' : X.modo === 'produto' ? 'Produtos' : 'Pedidos');
+      const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: TZ }).split('/').reverse().join('-');
+      XLSX.writeFile(wb, `leandros-lanches-${X.modo === 'cliente' ? 'clientes' : X.modo === 'produto' ? 'produtos' : 'pedidos'}-${hoje}.xlsx`);
+      aviso('Planilha baixada.');
+    });
+  }
+  const brlOuNum = (v) => (Number.isInteger(v) && v < 1000 ? String(v) : String(v).replace('.', ','));
+
+  // ---------- Rotas ----------
+  function rotear() {
+    if (!sessao) return;
+    const h = location.hash.replace(/^#/, '') || '/';
+    const nome = h.startsWith('/cliente/') ? 'clientes' : (h.slice(1) || 'inicio');
+    document.querySelectorAll('[data-rota]').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));
+    let p;
+    if (h.startsWith('/cliente/')) p = telaCliente(h.split('/')[2]);
+    else if (h === '/pedidos') p = telaPedidos();
+    else if (h === '/balcao') p = telaBalcao();
+    else if (h === '/clientes') p = telaClientes();
+    else if (h === '/exportar') p = telaExportar();
+    else p = telaInicio();
+    Promise.resolve(p).catch(erroTela);
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', rotear);
+})();

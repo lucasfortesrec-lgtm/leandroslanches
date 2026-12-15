@@ -9,10 +9,10 @@ const CONFIG = {
   nomeLoja: "Leandro's Lanches",
   // Cidade acrescentada ao endereço no link do mapa (ex.: 'São José - SC'); vazio = sem cidade
   cidade: '',
-  // Banco de dados do painel (Supabase). A chave "anon" é pública por natureza:
+  // Banco de dados do painel (Supabase). A chave publicável é pública por natureza:
   // com ela o site só consegue gravar pedidos, nunca ler (regras em supabase/schema.sql).
-  supabaseUrl: '',
-  supabaseKey: ''
+  supabaseUrl: 'https://dwbnfzsfemhoiodjwpoo.supabase.co',
+  supabaseKey: 'sb_publishable_E9vDm0tDfO904Yw8pIvEvw_T-Pvz70k'
 };
 
 // Descrição base que se repete em vários lanches
