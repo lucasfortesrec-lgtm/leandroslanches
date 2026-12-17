@@ -430,18 +430,17 @@
   // Formas escolhidas, na ordem da tela
   const formas = () => (E.dividir && E.pags.length > 1 ? ORDEM_PAG.filter((f) => E.pags.includes(f)) : [E.dividir ? (E.pags[0] || 'Pix') : E.pag]);
   const dividido = () => formas().length > 1;
-  // Valor de cada forma: a última recebe o restante
+  // Valor de cada forma: o cliente digita quanto vai em cada uma
   function partes() {
     const fs = formas(), t = r2(total());
     if (fs.length === 1) return [{ forma: fs[0], valor: t }];
-    const res = fs.slice(0, -1).map((f) => ({ forma: f, valor: numero(E.form['v_' + f]) }));
-    res.push({ forma: fs[fs.length - 1], valor: r2(t - res.reduce((a, p) => a + p.valor, 0)), resto: true });
-    return res;
+    return fs.map((f) => ({ forma: f, valor: numero(E.form['v_' + f]) })); // cada forma com o valor que o cliente digitou
   }
   const parteDe = (f) => (partes().find((p) => p.forma === f) || { valor: 0 }).valor;
   const temDinheiro = () => formas().includes('Dinheiro');
   // Dividido com valor digitado em dinheiro: o cliente entrega exatamente esse valor (um campo só, sem troco)
-  const dinSoValor = () => dividido() && !(partes().find((x) => x.forma === 'Dinheiro') || {}).resto;
+  const dinSoValor = () => dividido();
+  const somaPartes = () => r2(partes().reduce((a, p) => a + p.valor, 0));
   const valorPago = () => (dinSoValor() ? parteDe('Dinheiro') : numero(E.form.troco));
   const troco = () => r2(valorPago() - parteDe('Dinheiro'));
   const nomeForma = (f) => (f === 'Pix' ? 'Pix' : f === 'Dinheiro' ? 'dinheiro' : 'cartão de ' + f.toLowerCase());
@@ -461,11 +460,13 @@
     const dv = $('#divisao');
     dv.hidden = !div;
     if (div) {
-      const ok = ps.every((p) => p.valor > 0);
+      const t = r2(total()), soma = somaPartes(), dif = r2(t - soma);
+      const ok = ps.every((p) => p.valor > 0) && dif === 0;
       dv.classList.toggle('erro', !ok);
-      dv.textContent = ok ? ps.map((p) => `${p.forma} ${dinheiro(p.valor)}`).join(' + ') + ` = ${dinheiro(total())} ✓`
-        : ps.every((p) => p.resto || p.valor > 0) ? `Os valores passam do total do pedido (${dinheiro(total())}).`
-        : `Digite quanto vai em ${fs.slice(0, -1).map(nomeForma).join(' e ')}. O restante vai no ${nomeForma(fs[fs.length - 1])}.`;
+      dv.textContent = ok ? ps.map((p) => `${p.forma} ${dinheiro(p.valor)}`).join(' + ') + ` = ${dinheiro(t)} ✓`
+        : dif < 0 ? `Os valores passam ${dinheiro(-dif)} do total do pedido (${dinheiro(t)}).`
+        : soma > 0 ? `Faltam ${dinheiro(dif)} para fechar o total do pedido (${dinheiro(t)}).`
+        : `Digite quanto vai em cada forma. Total do pedido: ${dinheiro(t)}.`;
     }
     const din = temDinheiro();
     $('#blocoTroco').hidden = !din;
@@ -514,9 +515,8 @@
     if (E.dividir && E.pags.length < 2) falta.push('escolher as formas de pagamento (pelo menos duas para dividir)');
     if (E.carrinho.length && dividido()) {
       const ps = partes();
-      ps.filter((p) => !p.resto && p.valor <= 0).forEach((p) => { falta.push('valor no ' + nomeForma(p.forma)); campos.push('v_' + p.forma); });
-      const ult = ps[ps.length - 1];
-      if (ps.every((p) => p.resto || p.valor > 0) && ult.valor <= 0) { falta.push('ajustar a divisão (os valores passam do total)'); campos.push('v_' + ps[0].forma); }
+      ps.filter((p) => p.valor <= 0).forEach((p) => { falta.push('valor no ' + nomeForma(p.forma)); campos.push('v_' + p.forma); });
+      if (ps.every((p) => p.valor > 0) && somaPartes() !== r2(total())) { falta.push(`ajustar a divisão (a soma tem que dar ${dinheiro(total())})`); campos.push('v_' + ps[0].forma); }
     }
     if (temDinheiro() && E.carrinho.length && parteDe('Dinheiro') > 0 && (!valorPago() || troco() < 0)) {
       falta.push(valorPago() ? `completar o valor em dinheiro (faltam ${dinheiro(-troco())})` : 'com quanto vai pagar em dinheiro'); campos.push('troco');
