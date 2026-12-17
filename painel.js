@@ -115,7 +115,7 @@
   // ---------- Dados ----------
   let cache = {};
   const PERIODOS = { hoje: 'Hoje', '7': '7 dias', '30': '30 dias', mes: 'Este mês', tudo: 'Tudo' };
-  const filtro = { periodo: '30', origem: 'todos' };
+  const filtro = { periodo: '30', origem: 'todos', busca: '' };
   function inicioPeriodo(per) {
     const agora = new Date();
     const hojeBR = new Date(agora.toLocaleString('en-US', { timeZone: TZ }));
@@ -334,20 +334,49 @@
       '</tbody></table></div>';
   }
 
+  // Busca: nº do pedido, nome, telefone, endereço ou item (sem diferenciar acentos/maiúsculas)
+  const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function casaBusca(p, termo) {
+    const t = semAcento(termo).trim();
+    if (!t) return true;
+    const dig = t.replace(/\D/g, '');
+    const texto = semAcento([p.numero, p.cliente_nome, p.rua, p.numero_end, p.complemento, p.bairro, p.referencia, p.pagamento,
+      (p.itens || []).map((it) => nomeItem(it)).join(' ')].join(' '));
+    return t.split(/\s+/).every((w) => texto.includes(w.replace(/^#/, ''))) ||
+      (dig.length >= 3 && (String(p.cliente_tel || '').includes(dig) || String(p.numero || '').replace(/\D/g, '') === dig));
+  }
   async function telaPedidos() {
     carregando();
-    const ps = porOrigem(await carregar(filtro.periodo));
-    C().innerHTML = `<div class="topo"><div><h1>Pedidos</h1><p>${ps.length} pedidos · ${esc(PERIODOS[filtro.periodo])} · os novos aparecem sozinhos</p></div><a class="btn btn--amarelo" href="#/balcao">+ Pedido do balcão</a></div>
+    const todos = porOrigem(await carregar(filtro.periodo));
+    C().innerHTML = `<div class="topo"><div><h1>Pedidos</h1><p id="pedResumo"></p></div><a class="btn btn--amarelo" href="#/balcao">+ Pedido do balcão</a></div>
+      <label class="busca"><span class="sr">Pesquisar pedido</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" id="buscaPedido" placeholder="Pesquisar pedido: nº, nome, telefone, bairro ou item" autocomplete="off" value="${esc(filtro.busca || '')}"><button type="button" class="busca__limpar" id="buscaLimpar" aria-label="Limpar pesquisa" hidden>✕</button></label>
       <div class="topo">${filtrosHTML()}</div>
-      <div style="display:flex;flex-direction:column;gap:12px">${ps.length ? ps.slice(0, 300).map(cardPedido).join('') : '<p class="vazio">Nenhum pedido no período.</p>'}</div>`;
+      <div id="listaPedidos" style="display:flex;flex-direction:column;gap:12px"></div>`;
     ligarFiltros(C());
-    C().querySelectorAll('[data-imprimir]').forEach((b) => b.addEventListener('click', () => imprimir(ps.find((p) => p.id === b.dataset.imprimir))));
-    C().querySelectorAll('[data-apagar]').forEach((b) => b.addEventListener('click', async () => {
-      if (!b.classList.contains('conf')) { b.classList.add('conf'); b.textContent = 'Confirmar exclusão?'; setTimeout(() => { b.classList.remove('conf'); b.textContent = 'Apagar'; }, 4000); return; }
-      const { error } = await sb.from('pedidos').delete().eq('id', b.dataset.apagar);
-      if (error) return aviso('Não foi possível apagar: ' + error.message);
-      cache = {}; aviso('Pedido apagado.'); telaPedidos();
-    }));
+    let ps = [];
+    function desenhar() {
+      const termo = filtro.busca || '';
+      ps = todos.filter((p) => casaBusca(p, termo));
+      $('#buscaLimpar').hidden = !termo;
+      $('#pedResumo').textContent = termo
+        ? `${ps.length} ${ps.length === 1 ? 'pedido encontrado' : 'pedidos encontrados'} para "${termo}" · ${PERIODOS[filtro.periodo]}`
+        : `${todos.length} pedidos · ${PERIODOS[filtro.periodo]} · os novos aparecem sozinhos`;
+      $('#listaPedidos').innerHTML = ps.length ? ps.slice(0, 300).map(cardPedido).join('')
+        : termo ? `<p class="vazio">Nenhum pedido encontrado para "${esc(termo)}" em ${esc(PERIODOS[filtro.periodo].toLowerCase())}.${filtro.periodo !== 'tudo' ? ' Tente o período "Tudo".' : ''}</p>`
+        : '<p class="vazio">Nenhum pedido no período.</p>';
+      $('#listaPedidos').querySelectorAll('[data-imprimir]').forEach((b) => b.addEventListener('click', () => imprimir(ps.find((p) => p.id === b.dataset.imprimir))));
+      $('#listaPedidos').querySelectorAll('[data-apagar]').forEach((b) => b.addEventListener('click', async () => {
+        if (!b.classList.contains('conf')) { b.classList.add('conf'); b.textContent = 'Confirmar exclusão?'; setTimeout(() => { b.classList.remove('conf'); b.textContent = 'Apagar'; }, 4000); return; }
+        const { error } = await sb.from('pedidos').delete().eq('id', b.dataset.apagar);
+        if (error) return aviso('Não foi possível apagar: ' + error.message);
+        cache = {}; aviso('Pedido apagado.'); telaPedidos();
+      }));
+    }
+    const campo = $('#buscaPedido');
+    let t;
+    campo.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { filtro.busca = campo.value; desenhar(); }, 150); });
+    $('#buscaLimpar').addEventListener('click', () => { campo.value = ''; filtro.busca = ''; desenhar(); campo.focus(); });
+    desenhar();
   }
   function cardPedido(p) {
     const tel = chaveTel(p.cliente_tel);
