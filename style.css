@@ -474,8 +474,12 @@ label.molho:has(input:checked)::after { border-color: var(--amarelo); background
 /* Modo balcão (site aberto dentro do painel): só o cardápio e o fechamento do pedido */
 .modo-balcao #btnEnvio1 svg { display: none; }
 .modo-balcao .topo, .modo-balcao .horario-wrap, .modo-balcao .rodape, .modo-balcao .cats__dica { display: none !important; }
-.modo-balcao body { background: var(--amarelo); }
-.modo-balcao .cats-wrap { padding-top: 14px; }
+.modo-balcao body { background: #FFF6E0; } /* mesmo creme do painel */
+.modo-balcao .cats-wrap { max-width: 760px; margin: 0 auto; padding-top: 14px; background: #FFF6E0; }
+.modo-balcao .cats { border-radius: 24px 24px 0 0; }
+.modo-balcao .layout { padding-top: 4px; }
+.modo-balcao .finalizar { max-width: 760px; margin: 0 auto; border-radius: 0 0 24px 24px; }
+.modo-balcao .finalizar__in { padding-bottom: 130px; }
 
 /* CEP */
 .cep__res { margin: 6px 0 0; font-size: 13px; font-weight: 700; color: #A3A3A3; }

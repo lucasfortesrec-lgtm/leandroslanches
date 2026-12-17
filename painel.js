@@ -776,7 +776,12 @@
     document.querySelectorAll('[data-rota]').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));
     document.body.classList.toggle('tela-balcao', nome === 'balcao');
     const ativo = document.querySelector('[data-rota].ativo'), faixa = document.querySelector('.menu__links');
-    if (ativo && faixa.scrollWidth > faixa.clientWidth) faixa.scrollLeft = ativo.offsetLeft - (faixa.clientWidth - ativo.offsetWidth) / 2;
+    // Menu em faixa (celular): só rola se a opção ativa estiver fora da tela, deixando o começo alinhado
+    if (ativo && faixa.scrollWidth > faixa.clientWidth) {
+      const ini = ativo.offsetLeft - faixa.offsetLeft, fim = ini + ativo.offsetWidth;
+      if (fim > faixa.scrollLeft + faixa.clientWidth - 12) faixa.scrollLeft = fim - faixa.clientWidth + 12;
+      else if (ini < faixa.scrollLeft + 12) faixa.scrollLeft = Math.max(0, ini - 12);
+    }
     let p;
     if (h.startsWith('/cliente/')) p = telaCliente(h.split('/')[2]);
     else if (h === '/pedidos') p = telaPedidos();
