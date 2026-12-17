@@ -87,7 +87,7 @@ const CARDAPIO = [
         variantes: [{ nome: 'Pêssego', preco: 8 }, { nome: 'Uva', preco: 8 }, { nome: 'Goiaba', preco: 8 }, { nome: 'Maracujá', preco: 8 }] },
       { id: 'suconatural', fotos: [{ src: 'foto-suco-laranja.webp?v=2', w: 132, h: 340, alt: 'Suco Citrovida de laranja' }, { src: 'foto-suco-goiaba.webp', w: 140, h: 340, alt: 'Suco Citrovida de goiaba' }, { src: 'foto-suco-uva.webp?v=2', w: 126, h: 340, alt: 'Suco Citrovida de uva' }], nome: 'Suco integral Citrovida 300ml', preco: 8, bebida: true,
         variantes: [{ nome: 'Laranja', preco: 8 }, { nome: 'Uva', preco: 8 }, { nome: 'Goiaba', preco: 8 }] },
-      { id: 'agua', fotos: [{ src: 'foto-agua-1.webp?v=3', w: 108, h: 380, alt: 'Água mineral 500ml' }], nome: 'Água mineral 500ml', preco: 5, bebida: true, escolha: 'Com ou sem gás?',
+      { id: 'agua', fotos: [{ src: 'foto-agua-1.webp?v=3', w: 108, h: 380, alt: 'Água sem gás (rótulo azul)' }, { src: 'foto-agua-2.webp?v=3', w: 108, h: 380, alt: 'Água com gás (rótulo branco)' }], nome: 'Água mineral 500ml', preco: 5, bebida: true, escolha: 'Com ou sem gás?',
         variantes: [{ nome: 'Com gás', preco: 5 }, { nome: 'Sem gás', preco: 5 }] },
       { id: 'brahma', fotos: [{ src: 'foto-brahma.webp', w: 180, h: 328, alt: 'Brahma lata' }], nome: 'Brahma 350ml', preco: 8 },
       { id: 'original', fotos: [{ src: 'foto-original.webp', w: 180, h: 328, alt: 'Original lata' }], nome: 'Original 350ml', preco: 10 },
