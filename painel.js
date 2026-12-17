@@ -396,7 +396,7 @@
   const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 12.5px/1.3 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .8mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 2mm 0; } .comanda .c-loja { text-align: center; font-size: 13px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 22px; font-weight: 900; background: #000; color: #fff; padding: 1.2mm 0; margin: 1mm 0; } .comanda .c-modo { text-align: center; font-size: 18px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 11.5px; } .comanda .c-cli { font-size: 15px; font-weight: 900; } .comanda .c-end { font-size: 13.5px; } .comanda .c-tit { font-size: 11.5px; letter-spacing: 1px; margin-bottom: 1.2mm; } .comanda .c-item { margin-bottom: 2mm; } .comanda .c-nome { font-size: 14.5px; font-weight: 900; } .comanda .c-qtd { font-size: 16px; } .comanda .c-sub { font-size: 12.5px; padding-left: 3mm; } .comanda .c-sem { background: #000; color: #fff; padding: .4mm 1mm; margin-left: 3mm; } .comanda .c-obs { font-style: italic; } .comanda .c-preco { text-align: right; font-size: 12px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 20px; font-weight: 900; margin: 1mm 0 2mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 13.5px; } .comanda .c-troco { text-align: center; font-size: 15px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; margin-top: 1.5mm; } .comanda .c-fim { text-align: center; font-size: 11.5px; margin-top: 4mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin-top: 15mm; } `;
   // Imprime só a comanda, numa página do tamanho exato do conteúdo (+ margem para cortar o papel)
   let filaImpressao = Promise.resolve();
-  function imprimir(p) {
+  function imprimirJanela(p) {
     if (!p) return filaImpressao;
     filaImpressao = filaImpressao.then(() => new Promise((ok) => {
       const fr = document.createElement('iframe');
@@ -423,6 +423,105 @@
     return filaImpressao;
   }
 
+  // ---------- Impressora USB escolhida no próprio painel (WebUSB, sem janela do Chrome) ----------
+  let usbDev = null, usbOut = null;
+  const temUSB = () => !!(navigator.usb && window.isSecureContext);
+  async function abrirUSB(dev) {
+    if (!dev.opened) await dev.open();
+    if (dev.configuration === null) await dev.selectConfiguration(1);
+    for (const itf of dev.configuration.interfaces) {
+      for (const alt of itf.alternates) {
+        const ep = alt.endpoints.find((e) => e.direction === 'out' && e.type === 'bulk');
+        if (ep) { await dev.claimInterface(itf.interfaceNumber); usbDev = dev; usbOut = ep.endpointNumber; return; }
+      }
+    }
+    throw new Error('sem saída');
+  }
+  const nomeUSB = (d) => ((d.manufacturerName || '') + ' ' + (d.productName || '')).trim() || 'Impressora USB';
+  function renderImpressora(msg, erro) {
+    const st = $('#impStatus');
+    st.textContent = msg || (usbDev ? '✓ ' + nomeUSB(usbDev) : 'Nenhuma impressora escolhida');
+    st.classList.toggle('erro', !!erro);
+    $('#impTeste').hidden = !usbDev;
+    $('#impEscolher').textContent = usbDev ? 'Trocar impressora' : 'Selecionar impressora';
+    renderAuto();
+  }
+  async function escolherImpressora() {
+    if (!temUSB()) { renderImpressora('Use o Google Chrome ou o Edge no computador para escolher a impressora.', true); return; }
+    try {
+      const dev = await navigator.usb.requestDevice({ filters: [] });
+      await abrirUSB(dev);
+      renderImpressora();
+      aviso('Impressora conectada: ' + nomeUSB(dev));
+    } catch (e) {
+      if (e && e.name === 'NotFoundError') return; // fechou a lista sem escolher
+      usbDev = null;
+      renderImpressora('Não consegui usar essa impressora pelo navegador. Os pedidos vão abrir a janela de impressão do Chrome.', true);
+    }
+  }
+  async function reconectarUSB() {
+    if (!temUSB()) return renderImpressora();
+    try { const ds = await navigator.usb.getDevices(); if (ds[0]) await abrirUSB(ds[0]); } catch (e) { usbDev = null; }
+    renderImpressora();
+  }
+  if (temUSB()) {
+    navigator.usb.addEventListener('disconnect', (e) => { if (e.device === usbDev) { usbDev = null; renderImpressora('Impressora desligada ou desconectada.', true); } });
+    navigator.usb.addEventListener('connect', () => { if (!usbDev) reconectarUSB(); });
+  }
+
+  // Desenha a comanda (mesmo layout aprovado) numa imagem de 384 pontos = 48 mm a 203 dpi
+  async function comandaImagem(p) {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:-9999px;top:0;background:#fff';
+    box.innerHTML = `<style>${COMANDA_CSS}</style><div class="comanda" xmlns="http://www.w3.org/1999/xhtml">${comandaHtml(p)}</div>`;
+    document.body.appendChild(box);
+    const el = box.querySelector('.comanda'), w = el.offsetWidth, h = el.offsetHeight;
+    const xml = new XMLSerializer().serializeToString(box.querySelector('.comanda'));
+    box.remove();
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml"><style>${COMANDA_CSS}</style>${xml}</div></foreignObject></svg>`;
+    const img = new Image();
+    await new Promise((ok, falha) => { img.onload = ok; img.onerror = falha; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+    const L = 384, A = Math.ceil(h * L / w);
+    const cv = document.createElement('canvas'); cv.width = L; cv.height = A;
+    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, L, A); cx.drawImage(img, 0, 0, L, A);
+    return cx.getImageData(0, 0, L, A);
+  }
+  // Converte em comandos ESC/POS (imagem em faixas) + avanço de papel para cortar
+  function escpos(im) {
+    const bpl = im.width / 8, partes = [new Uint8Array([0x1B, 0x40])];
+    for (let y0 = 0; y0 < im.height; y0 += 24) {
+      const hh = Math.min(24, im.height - y0), buf = new Uint8Array(8 + bpl * hh);
+      buf.set([0x1D, 0x76, 0x30, 0, bpl & 255, bpl >> 8, hh & 255, hh >> 8]);
+      for (let y = 0; y < hh; y++) for (let x = 0; x < im.width; x++) {
+        const i = ((y0 + y) * im.width + x) * 4;
+        if (im.data[i] * .3 + im.data[i + 1] * .59 + im.data[i + 2] * .11 < 150) buf[8 + y * bpl + (x >> 3)] |= 0x80 >> (x & 7);
+      }
+      partes.push(buf);
+    }
+    partes.push(new Uint8Array([0x1B, 0x4A, 120])); // +15 mm de papel no fim para rasgar com segurança
+    return partes;
+  }
+  async function imprimirUSB(p) {
+    const partes = escpos(await comandaImagem(p));
+    for (const b of partes) await usbDev.transferOut(usbOut, b);
+  }
+  function imprimir(p) {
+    if (!p) return filaImpressao;
+    if (!usbDev) return imprimirJanela(p);
+    filaImpressao = filaImpressao.then(() => imprimirUSB(p)).catch(() => {
+      usbDev = null; renderImpressora('Falha ao imprimir na impressora USB. Imprimindo pela janela do Chrome.', true);
+      return imprimirJanela(p);
+    });
+    return filaImpressao;
+  }
+  $('#impEscolher').addEventListener('click', escolherImpressora);
+  $('#impTeste').addEventListener('click', () => imprimir({
+    id: 'teste', numero: 'TESTE', origem: 'balcao', recebimento: 'Retirada', criado_em: new Date().toISOString(), cliente_nome: 'Teste de impressão',
+    itens: [{ qtd: 1, nome: 'X Salada', completo: false, sem: ['Tomate'], adicionais: ['Bacon'], obs: 'carne ao ponto', subtotal: 30 }],
+    molhos: [], total: 30, pagamento: 'Pix', pagamentos: [{ forma: 'Pix', valor: 30 }]
+  }));
+  reconectarUSB();
+
   // ---------- Impressão automática dos pedidos novos (liga/desliga por computador) ----------
   const AUTO_KEY = 'll_impressao_auto', IMPRESSOS_KEY = 'll_impressos';
   const autoLigada = () => { try { return localStorage.getItem(AUTO_KEY) === '1'; } catch (e) { return false; } };
@@ -437,7 +536,7 @@
   function renderAuto() {
     const on = autoLigada();
     $('#autoImp').checked = on;
-    $('#autoImpDica').hidden = !on;
+    $('#autoImpDica').hidden = !on || !!usbDev;
   }
   $('#autoImp').addEventListener('change', (e) => {
     try { localStorage.setItem(AUTO_KEY, e.target.checked ? '1' : '0'); } catch (er) { /* */ }

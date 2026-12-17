@@ -134,6 +134,12 @@ legend { padding: 0 6px; font-weight: 900; }
 .auto-imp__chave input:checked + .auto-imp__trilho { background: var(--amarelo); }
 .auto-imp__chave input:checked + .auto-imp__trilho::after { transform: translateX(18px); }
 .auto-imp__chave input:focus-visible + .auto-imp__trilho { outline: 3px solid var(--amarelo); outline-offset: 2px; }
+.auto-imp { gap: 8px; }
+.auto-imp__tit { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--amarelo); }
+.auto-imp__status { margin: 0; font-size: 13px; font-weight: 700; color: #F5F5F5; word-break: normal; }
+.auto-imp__status.erro { color: #FF9C9C; font-weight: 600; font-size: 12px; }
+.auto-imp__botoes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.btn--peq { min-height: 36px; padding: 0 12px; font-size: 13px; }
 .auto-imp__dica { margin: 0; font-size: 12px; color: #BDBDBD; }
 .btn--perigo.conf { background: #B3261E; color: #FFF; border-color: #B3261E; }
 
