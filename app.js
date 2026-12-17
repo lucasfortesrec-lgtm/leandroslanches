@@ -332,18 +332,46 @@
   });
 
   // ---------- Recebimento, dados e pagamento ----------
-  const CAMPOS = ['nome', 'tel', 'rua', 'numero', 'bairro', 'comp', 'ref', 'troco'];
+  const CAMPOS = ['nome', 'tel', 'cep', 'rua', 'numero', 'bairro', 'comp', 'ref', 'troco'];
   CAMPOS.forEach((c) => {
     const el = $('#' + c);
     el.value = E.form[c] || '';
     el.addEventListener('input', () => {
       if (c === 'tel') el.value = mascaraTel(el.value);
       if (c === 'troco') el.value = el.value.replace(/[^\d,.]/g, '');
+      if (c === 'cep') { const d = el.value.replace(/\D/g, '').slice(0, 8); el.value = d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d; }
       E.form[c] = el.value; el.classList.remove('erro');
       mudou(true);
       if (c === 'troco') renderTroco();
+      if (c === 'cep') buscarCep();
     });
   });
+  // CEP: busca rua, bairro e cidade no ViaCEP (gratuito, sem chave) e preenche o endereço
+  let cepFeito = '';
+  async function buscarCep() {
+    const d = ($('#cep').value || '').replace(/\D/g, ''), res = $('#cepRes');
+    if (d.length < 8) { res.hidden = true; cepFeito = ''; return; }
+    if (d === cepFeito) return;
+    cepFeito = d;
+    res.hidden = false; res.className = 'cep__res'; res.textContent = 'Buscando endereço…';
+    try {
+      const r = await fetch('https://viacep.com.br/ws/' + d + '/json/');
+      const j = await r.json();
+      if (cepFeito !== d) return;
+      if (!r.ok || j.erro) throw new Error('nao');
+      const por = (id, v) => { if (v) { $('#' + id).value = v; E.form[id] = v; $('#' + id).classList.remove('erro'); } };
+      por('rua', j.logradouro); por('bairro', j.bairro);
+      E.form.cidade = [j.localidade, j.uf].filter(Boolean).join('/');
+      mudou(true);
+      res.className = 'cep__res cep__res--ok';
+      res.textContent = '✓ ' + [j.logradouro, j.bairro, E.form.cidade].filter(Boolean).join(' · ') + (j.logradouro ? '' : ' — complete a rua abaixo');
+      $(j.logradouro ? '#numero' : '#rua').focus();
+    } catch (e) {
+      if (cepFeito !== d) return;
+      res.className = 'cep__res cep__res--erro';
+      res.textContent = 'Não encontramos esse CEP. Confira os números ou preencha o endereço abaixo.';
+    }
+  }
   // Complemento: obrigatório na entrega, a menos que o cliente marque "Não tenho complemento"
   const semComp = $('#semComp');
   function renderSemComp() {
@@ -539,7 +567,8 @@
   }
   function enderecoMapa() {
     const f = E.form;
-    return [f.rua.trim() + ' ' + f.numero.trim(), f.bairro.trim(), CONFIG.cidade].filter(Boolean).join(', ');
+    const cep = (f.cep || '').replace(/\D/g, '').length === 8 ? f.cep : '';
+    return [f.rua.trim() + ' ' + f.numero.trim(), f.bairro.trim(), (f.cep && f.cidade) || CONFIG.cidade, cep].filter(Boolean).join(', ');
   }
   function mensagemPedido() {
     const f = E.form, entrega = E.modo === 'Entrega';
@@ -566,6 +595,7 @@
       `*Endereço:* ${end}` +
       (f.semComp ? '\n*Complemento:* não tem' : (f.comp || '').trim() ? `\n*Complemento:* ${f.comp.trim()}` : '') +
       ((f.ref || '').trim() ? `\n*Referência:* ${f.ref.trim()}` : '') +
+      ((f.cep || '').replace(/\D/g, '').length === 8 ? `\n*CEP:* ${f.cep}` : '') +
       `\n*Mapa:* https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(enderecoMapa())}\n\n` +
       `*Valor:* ${dinheiro(total())}\n*Pagamento:* ${cobrar}`;
   }

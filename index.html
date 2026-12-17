@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,600;0,700;0,800;0,900;1,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=80">
+  <link rel="stylesheet" href="style.css?v=81">
 </head>
 <body>
   <header class="topo">
@@ -98,6 +98,8 @@
           <div id="blocoEndereco">
             <h3>4. Endereço de entrega</h3>
             <div class="campos">
+              <div class="campo campo--full campo--cep"><label for="cep">CEP <small>(preenche a rua e o bairro sozinho)</small></label><input id="cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000">
+                <p class="cep__res" id="cepRes" aria-live="polite" hidden></p></div>
               <label class="campo campo--rua">Rua<input id="rua" autocomplete="address-line1" placeholder="Rua / avenida"></label>
               <label class="campo campo--num">Número<input id="numero" inputmode="numeric" placeholder="Nº"></label>
               <div class="campo campo--full"><label for="comp">Complemento</label><input id="comp" placeholder="Apto, bloco, casa dos fundos…">
@@ -203,6 +205,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="cardapio.js?v=74"></script>
-  <script src="app.js?v=79"></script>
+  <script src="app.js?v=80"></script>
 </body>
 </html>
