@@ -365,35 +365,33 @@
   function comandaHtml(p) {
     const itens = (p.itens || []).map((it) => {
       const sub = [];
-      if (it.completo) sub.push('<p class="c-sub">COMPLETO</p>');
-      else if (it.sem && it.sem.length) sub.push(`<p class="c-sub c-sem">SEM: ${esc(it.sem.join(', ').toUpperCase())}</p>`);
-      else if (it.ingredientes) sub.push(`<p class="c-sub">SÓ COM: ${esc(it.ingredientes.join(', '))}</p>`);
-      if (it.adicionais && it.adicionais.length) it.adicionais.forEach((a) => sub.push(`<p class="c-sub">+ ${esc(a)}</p>`));
+      if (!it.completo && it.sem && it.sem.length) sub.push(`<p class="c-sub c-sem">SEM: ${esc(it.sem.join(', ').toUpperCase())}</p>`);
+      else if (!it.completo && it.ingredientes) sub.push(`<p class="c-sub">SÓ COM: ${esc(it.ingredientes.join(', '))}</p>`);
+      if (it.adicionais && it.adicionais.length) sub.push(`<p class="c-sub">+ ${esc(it.adicionais.join(', '))}</p>`);
       if (it.obs) sub.push(`<p class="c-sub c-obs">Preparo: ${esc(it.obs)}</p>`);
-      return `<div class="c-item"><p class="c-nome"><span class="c-qtd">${esc(it.qtd)}x</span> ${esc(nomeItem(it).toUpperCase())}</p>${sub.join('')}<p class="c-preco">${brl(it.subtotal)}</p></div>`;
+      return `<div class="c-item"><p class="c-nome"><span><span class="c-qtd">${esc(it.qtd)}x</span> ${esc(nomeItem(it).toUpperCase())}</span><span class="c-preco">${brl(it.subtotal).replace('R$ ', '')}</span></p>${sub.join('')}</div>`;
     }).join('');
     const entrega = p.recebimento === 'Entrega';
-    const pags = Array.isArray(p.pagamentos) && p.pagamentos.length > 1
-      ? p.pagamentos.map((x) => `<p class="c-linha"><span>${esc(x.forma)}</span><b>${brl(x.valor)}</b></p>`).join('')
-      : `<p class="c-linha"><span>${esc(p.pagamento)}</span><b>${brl(p.total)}</b></p>`;
+    const dividido = Array.isArray(p.pagamentos) && p.pagamentos.length > 1;
+    const pags = dividido
+      ? p.pagamentos.map((x) => `<p class="c-linha"><span>${esc(x.forma)}</span><span>${brl(x.valor)}</span></p>`).join('')
+      : `<p class="c-linha"><span>${esc(p.pagamento)}</span><span>${brl(p.total)}</span></p>`;
     const din = formasDe(p).includes('Dinheiro') && p.valor_pago;
-    return `<p class="c-loja">LEANDRO'S LANCHES</p>
-      <p class="c-num">PEDIDO #${esc(p.numero)}</p>
-      <p class="c-modo">${entrega ? 'ENTREGA' : 'RETIRADA'}</p>
-      <p class="c-data">${dataBR(p.criado_em)} às ${horaBR(p.criado_em)} · ${p.origem === 'balcao' ? 'Balcão' : 'Site'}</p>
+    const end = entrega && p.rua ? [`${esc(p.rua)}, ${esc(p.numero_end || '')}${p.complemento ? ' - ' + esc(p.complemento) : ''}`, esc(p.bairro || '')].filter(Boolean) : [];
+    return `<p class="c-loja">LEANDRO'S LANCHES · ${dataBR(p.criado_em).slice(0, 5)} ${horaBR(p.criado_em)} · ${p.origem === 'balcao' ? 'Balcão' : 'Site'}</p>
+      <p class="c-topo"><span class="c-num">#${esc(p.numero)}</span><span class="c-modo">${entrega ? 'ENTREGA' : 'RETIRADA'}</span></p>
       <hr>
-      ${p.cliente_nome ? `<p class="c-cli">${esc(p.cliente_nome)}</p>` : ''}${p.cliente_tel ? `<p>${esc(telFmt(p.cliente_tel))}</p>` : ''}
-      ${entrega && p.rua ? `<p class="c-end">${esc(p.rua)}, ${esc(p.numero_end || '')}</p>${p.complemento ? `<p class="c-end">${esc(p.complemento)}</p>` : ''}<p class="c-end">${esc(p.bairro || '')}</p>${p.referencia ? `<p>Ref.: ${esc(p.referencia)}</p>` : ''}` : ''}
-      <hr><p class="c-tit">ITENS</p>${itens}
-      ${p.molhos && p.molhos.length ? `<hr><p class="c-tit">MOLHOS</p><p class="c-sub">${esc(molhosTxt(p))}</p>` : ''}
-      ${p.observacao ? `<hr><p class="c-tit">OBSERVAÇÃO</p><p>${esc(p.observacao)}</p>` : ''}
+      ${p.cliente_nome ? `<p class="c-cli">${esc(p.cliente_nome)}${p.cliente_tel ? ` <span class="c-tel">${esc(telFmt(p.cliente_tel))}</span>` : ''}</p>` : (p.cliente_tel ? `<p>${esc(telFmt(p.cliente_tel))}</p>` : '')}
+      ${end.map((l) => `<p class="c-end">${l}</p>`).join('')}${entrega && p.referencia ? `<p class="c-ref">Ref.: ${esc(p.referencia)}</p>` : ''}
+      <hr>${itens}
+      ${p.molhos && p.molhos.length ? `<p class="c-molhos"><b>MOLHOS:</b> ${esc(molhosTxt(p))}</p>` : ''}
+      ${p.observacao ? `<p class="c-molhos"><b>OBS.:</b> ${esc(p.observacao)}</p>` : ''}
       <hr><p class="c-total"><span>TOTAL</span><span>${brl(p.total)}</span></p>
-      ${Array.isArray(p.pagamentos) && p.pagamentos.length > 1 ? '<p class="c-tit">PAGAMENTO DIVIDIDO</p>' : '<p class="c-tit">PAGAMENTO</p>'}${pags}
-      ${din ? `<p class="c-linha"><span>Paga com</span><b>${brl(p.valor_pago)}</b></p><p class="c-troco">${p.troco > 0 ? 'LEVAR TROCO: ' + brl(p.troco) : 'SEM TROCO'}</p>` : ''}
-      <p class="c-fim">Obrigado pela preferência!</p>
+      ${dividido ? '<p class="c-tit">PAGAMENTO DIVIDIDO</p>' : ''}${pags}
+      ${din ? `<p class="c-linha"><span>Paga com</span><span>${brl(p.valor_pago)}</span></p><p class="c-troco">${p.troco > 0 ? 'LEVAR TROCO: ' + brl(p.troco) : 'SEM TROCO'}</p>` : ''}
       <p class="c-corte">- - - - - corte aqui - - - - -</p>`;
   }
-  const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 12.5px/1.3 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .8mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 2mm 0; } .comanda .c-loja { text-align: center; font-size: 13px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 22px; font-weight: 900; background: #000; color: #fff; padding: 1.2mm 0; margin: 1mm 0; } .comanda .c-modo { text-align: center; font-size: 18px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 11.5px; } .comanda .c-cli { font-size: 15px; font-weight: 900; } .comanda .c-end { font-size: 13.5px; } .comanda .c-tit { font-size: 11.5px; letter-spacing: 1px; margin-bottom: 1.2mm; } .comanda .c-item { margin-bottom: 2mm; } .comanda .c-nome { font-size: 14.5px; font-weight: 900; } .comanda .c-qtd { font-size: 16px; } .comanda .c-sub { font-size: 12.5px; padding-left: 3mm; } .comanda .c-sem { background: #000; color: #fff; padding: .4mm 1mm; margin-left: 3mm; } .comanda .c-obs { font-style: italic; } .comanda .c-preco { text-align: right; font-size: 12px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 20px; font-weight: 900; margin: 1mm 0 2mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 13.5px; } .comanda .c-troco { text-align: center; font-size: 15px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; margin-top: 1.5mm; } .comanda .c-fim { text-align: center; font-size: 11.5px; margin-top: 4mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin-top: 15mm; } `;
+  const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 12.5px/1.22 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .5mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 1.3mm 0; } .comanda .c-loja { text-align: center; font-size: 10.5px; } .comanda .c-topo { display: flex; align-items: center; justify-content: space-between; gap: 1.5mm; margin: .8mm 0 0; } .comanda .c-num { font-size: 24px; font-weight: 900; line-height: 1; } .comanda .c-modo { font-size: 14px; font-weight: 900; border: 2px solid #000; padding: .6mm 1.5mm; } .comanda .c-cli { font-size: 14.5px; font-weight: 900; } .comanda .c-tel { font-size: 12px; font-weight: 700; white-space: nowrap; } .comanda .c-end { font-size: 13px; } .comanda .c-ref { font-size: 11.5px; } .comanda .c-item { margin-bottom: 1.3mm; } .comanda .c-nome { display: flex; justify-content: space-between; align-items: baseline; gap: 1.5mm; font-size: 14px; font-weight: 900; } .comanda .c-qtd { font-size: 15.5px; } .comanda .c-preco { flex: none; font-size: 12px; font-weight: 700; } .comanda .c-sub { font-size: 12.5px; padding-left: 3mm; } .comanda .c-sem { border: 2px solid #000; padding: .2mm 1mm; margin-left: 3mm; font-weight: 900; } .comanda .c-obs { font-style: italic; } .comanda .c-molhos { font-size: 12.5px; margin-top: 1mm; } .comanda .c-tit { font-size: 11px; letter-spacing: 1px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 19px; font-weight: 900; margin-bottom: 1mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 13px; } .comanda .c-troco { text-align: center; font-size: 14.5px; font-weight: 900; border: 2px solid #000; padding: .5mm 0; margin-top: 1mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin-top: 7mm; }`;
   // Imprime só a comanda, numa página do tamanho exato do conteúdo (+ margem para cortar o papel)
   let filaImpressao = Promise.resolve();
   function imprimirJanela(p) {
