@@ -471,5 +471,8 @@ label.molho:has(input:checked)::after { border-color: var(--amarelo); background
 .modal__obs .modal__obs-dica { display: block; margin: 2px 0 6px; font-size: 13px; font-weight: 600; color: #3A2E10; line-height: 1.35; }
 .modal__obs-dica b { font-weight: 900; }
 
-/* Modo balcão (site aberto dentro do painel) */
+/* Modo balcão (site aberto dentro do painel): só o cardápio e o fechamento do pedido */
 .modo-balcao #btnEnvio1 svg { display: none; }
+.modo-balcao .topo, .modo-balcao .horario-wrap, .modo-balcao .rodape, .modo-balcao .cats__dica { display: none !important; }
+.modo-balcao body { background: var(--amarelo); }
+.modo-balcao .cats-wrap { padding-top: 14px; }
