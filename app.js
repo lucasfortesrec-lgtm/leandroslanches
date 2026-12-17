@@ -388,13 +388,13 @@
   document.querySelectorAll('.pag').forEach((b) => b.addEventListener('click', () => {
     const f = b.dataset.pag;
     if (!E.dividir) E.pag = f;
-    else if (E.pags.includes(f)) { if (E.pags.length > 1) E.pags = E.pags.filter((x) => x !== f); }
+    else if (E.pags.includes(f)) E.pags = E.pags.filter((x) => x !== f);
     else E.pags = ORDEM_PAG.filter((x) => x === f || E.pags.includes(x));
     mudou();
   }));
   $('#dividir').addEventListener('change', (e) => {
     E.dividir = e.target.checked;
-    if (E.dividir) E.pags = [E.pag];
+    if (E.dividir) E.pags = []; // ao dividir, desmarca tudo: o cliente escolhe as formas
     else E.pag = E.pags[0] || 'Pix';
     mudou();
   });
@@ -413,7 +413,7 @@
     $('#dividir').checked = !!E.dividir;
     $('.pagamentos').classList.toggle('pagamentos--dividir', !!E.dividir);
     $('.pagamentos').setAttribute('role', E.dividir ? 'group' : 'radiogroup');
-    document.querySelectorAll('.pag').forEach((b) => { b.setAttribute('role', E.dividir ? 'checkbox' : 'radio'); b.setAttribute('aria-checked', String(fs.includes(b.dataset.pag))); });
+    document.querySelectorAll('.pag').forEach((b) => { b.setAttribute('role', E.dividir ? 'checkbox' : 'radio'); b.setAttribute('aria-checked', String((E.dividir ? E.pags : fs).includes(b.dataset.pag))); });
     $('#blocoEndereco').hidden = !entrega;
     $('#tituloPagamento').textContent = (entrega ? '5' : '4') + '. Forma de pagamento';
     document.querySelectorAll('[data-pag="Débito"] small, [data-pag="Crédito"] small').forEach((s) => { s.textContent = entrega ? 'Na entrega, na maquininha' : 'Na retirada, na maquininha'; });
@@ -506,6 +506,7 @@
       if (campos.some((c) => ['rua', 'numero', 'bairro'].includes(c))) falta.push('endereço (rua, número e bairro)');
       if (!f.semComp && !(f.comp || '').trim()) { falta.push('complemento (ou marque "Não tenho complemento")'); campos.push('comp'); }
     }
+    if (E.dividir && E.pags.length < 2) falta.push('escolher as formas de pagamento (pelo menos duas para dividir)');
     if (E.carrinho.length && dividido()) {
       const ps = partes();
       ps.filter((p) => !p.resto && p.valor <= 0).forEach((p) => { falta.push('valor no ' + nomeForma(p.forma)); campos.push('v_' + p.forma); });
