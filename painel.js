@@ -230,7 +230,7 @@
 
     C().innerHTML = `
       <div class="topo"><div><h1>Visão geral</h1><p>${lista.length} pedidos · ${esc(PERIODOS[filtro.periodo])}</p></div>
-        <div class="pilulas"><a class="btn btn--amarelo" href="#/balcao">+ Pedido do balcão</a></div></div>
+        <div class="pilulas"><a class="btn btn--amarelo" href="#/balcao">Fazer Pedido</a></div></div>
       <div class="topo">${filtrosHTML()}</div>
       <div class="grade grade--kpi" style="--min:190px">
         <div class="card"><div class="kpi__nome">Pedidos</div><div class="kpi__valor">${lista.length}</div></div>
@@ -352,7 +352,7 @@
   async function telaPedidos() {
     carregando();
     const todos = porOrigem(await carregar(filtro.periodo));
-    C().innerHTML = `<div class="topo"><div><h1>Pedidos</h1><p id="pedResumo"></p></div><a class="btn btn--amarelo" href="#/balcao">+ Pedido do balcão</a></div>
+    C().innerHTML = `<div class="topo"><div><h1>Pedidos</h1><p id="pedResumo"></p></div><a class="btn btn--amarelo" href="#/balcao">Fazer Pedido</a></div>
       <label class="busca"><span class="sr">Pesquisar pedido</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" id="buscaPedido" placeholder="Pesquisar pedido: nº, nome, telefone, bairro ou item" autocomplete="off" value="${esc(filtro.busca || '')}"><button type="button" class="busca__limpar" id="buscaLimpar" aria-label="Limpar pesquisa" hidden>✕</button></label>
       <div class="topo">${filtrosHTML()}</div>
       <div id="listaPedidos" style="display:flex;flex-direction:column;gap:12px"></div>`;
@@ -586,8 +586,8 @@
   }));
   // ---------- Pedido do balcão: o próprio site do cliente, aberto dentro do painel ----------
   function telaBalcao() {
-    C().innerHTML = `<div class="topo"><div><h1>Pedido do balcão</h1><p>A mesma tela que o cliente vê no site. Ao final, toque em <b>Registrar pedido do balcão</b>: ele entra no painel marcado como Balcão.</p></div></div>
-      <iframe class="balcao-site" id="balcaoSite" src="index.html?balcao=1&v=${Date.now().toString(36)}" title="Pedido do balcão"></iframe>`;
+    C().innerHTML = `<div class="topo"><div><h1>Fazer Pedido</h1><p>A mesma tela que o cliente vê no site. Ao final, toque em <b>Registrar pedido do balcão</b>: ele entra no painel marcado como Balcão.</p></div></div>
+      <iframe class="balcao-site" id="balcaoSite" src="index.html?balcao=1&v=${Date.now().toString(36)}" title="Fazer Pedido"></iframe>`;
   }
   window.addEventListener('message', async (ev) => {
     const fr = $('#balcaoSite');
