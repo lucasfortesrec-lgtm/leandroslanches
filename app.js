@@ -13,11 +13,14 @@
   CARDAPIO.forEach((s) => s.itens.forEach((it) => { ITENS[it.id] = it; }));
 
   // ---------- Estado (fica salvo no aparelho, para não perder ao voltar do WhatsApp) ----------
-  const padrao = { carrinho: [], modo: 'Entrega', pag: 'Pix', form: {}, molhos: [], numero: null, passo: 0 };
+  const padrao = { carrinho: [], modo: 'Entrega', pag: 'Pix', dividir: false, pags: ['Pix'], form: {}, molhos: [], maio: 0, numero: null, passo: 0 };
   let E;
   try { E = Object.assign({}, padrao, JSON.parse(localStorage.getItem(CHAVE) || '{}')); } catch (e) { E = Object.assign({}, padrao); }
   E.carrinho = (E.carrinho || []).filter((l) => ITENS[l.id]);
-  E.pag = 'Pix'; // Pix sempre vem marcado ao abrir o site
+  E.pag = 'Pix'; E.dividir = false; E.pags = ['Pix']; // Pix sempre vem marcado ao abrir o site
+  // Maionese agora tem quantidade (versões anteriores guardavam só se estava marcada)
+  E.molhos = (E.molhos || []).filter((m) => { if (m === 'Maionese caseira') { if (!E.maio) E.maio = 1; return false; } return true; });
+  E.maio = Math.max(0, parseInt(E.maio, 10) || 0);
   const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(E)); } catch (e) { /* sem armazenamento */ } };
 
   // ---------- Cálculos ----------
@@ -33,7 +36,13 @@
       .map((t) => (/^\(.*\/.*\)$/.test(t) ? (it.variantes && v >= 0 ? it.variantes[v].nome : '') : t))
       .filter(Boolean).map((t) => t.charAt(0).toUpperCase() + t.slice(1));
   }
-  const total = () => E.carrinho.reduce((a, l) => a + precoUnit(l) * l.q, 0);
+  // Maionese caseira: 1 grátis por lanche; cada unidade a mais custa MAIO_EXTRA
+  const MAIO_EXTRA = 3;
+  const lanchesQtd = () => E.carrinho.reduce((a, l) => a + (ITENS[l.id].bebida ? 0 : l.q), 0);
+  const maioExtraQtd = () => Math.max(0, E.maio - lanchesQtd());
+  const maioExtraValor = () => maioExtraQtd() * MAIO_EXTRA;
+  const totalItens = () => E.carrinho.reduce((a, l) => a + precoUnit(l) * l.q, 0);
+  const total = () => totalItens() + maioExtraValor();
   const qtdTotal = () => E.carrinho.reduce((a, l) => a + l.q, 0);
 
   // ---------- Cardápio ----------
@@ -250,6 +259,7 @@
   function renderCarrinho() {
     const vazio = '<p class="carrinho__vazio">Seu pedido está vazio. Escolha um lanche no cardápio. 🍔</p>';
     $('#carrinho').innerHTML = E.carrinho.length ? E.carrinho.map((l, i) => linhaHTML(l, i)).join('') : vazio;
+    renderMolhos();
     const t = dinheiro(total());
     $('#carrinhoTotal').textContent = t;
     $('#barraTotal').textContent = t;
@@ -294,14 +304,28 @@
     renderSemComp(); mudou(true);
   });
   renderSemComp();
-  // Molhos: maionese caseira, ketchup e mostarda (sem custo)
+  // Molhos: ketchup e mostarda (sem custo, quantidade padrão por lanche) e maionese caseira com quantidade
   const molhosInputs = [...document.querySelectorAll('#molhos input')];
-  function renderMolhos() { molhosInputs.forEach((i) => { i.checked = (E.molhos || []).includes(i.value); }); }
+  function renderMolhos() {
+    molhosInputs.forEach((i) => { i.checked = (E.molhos || []).includes(i.value); });
+    const n = E.maio, lanches = lanchesQtd(), extra = maioExtraQtd();
+    $('#maioQtd').textContent = n;
+    $('#maioMenos').disabled = !n;
+    $('#maioBox').classList.toggle('molho--on', n > 0);
+    $('#maioDica').textContent = lanches ? '1 grátis por lanche' : `${dinheiro(MAIO_EXTRA)} cada`;
+    const ex = $('#maioExtra');
+    ex.hidden = !extra;
+    if (extra) ex.textContent = `+ ${dinheiro(maioExtraValor())} de maionese extra (${extra} × ${dinheiro(MAIO_EXTRA)})` +
+      (lanches ? ` — ${lanches} ${lanches === 1 ? 'grátis' : 'grátis'} pelo${lanches === 1 ? '' : 's'} ${lanches} lanche${lanches === 1 ? '' : 's'}` : '');
+  }
   molhosInputs.forEach((i) => i.addEventListener('change', () => {
     E.molhos = molhosInputs.filter((x) => x.checked).map((x) => x.value);
     salvar();
   }));
+  $('#maioMais').addEventListener('click', () => { if (E.maio < 20) { E.maio++; mudou(); } });
+  $('#maioMenos').addEventListener('click', () => { if (E.maio > 0) { E.maio--; mudou(); } });
   renderMolhos();
+  const molhosTexto = () => [E.maio ? `Maionese caseira (${E.maio})` : null, ...(E.molhos || [])].filter(Boolean).join(', ');
   function mascaraTel(v) {
     const d = v.replace(/\D/g, '').slice(0, 11);
     if (d.length <= 2) return d ? '(' + d : '';
@@ -310,41 +334,110 @@
     return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
   }
   document.querySelectorAll('.aba').forEach((b) => b.addEventListener('click', () => { E.modo = b.dataset.modo; mudou(); }));
-  document.querySelectorAll('.pag').forEach((b) => b.addEventListener('click', () => { E.pag = b.dataset.pag; mudou(); }));
+  const ORDEM_PAG = ['Pix', 'Dinheiro', 'Débito', 'Crédito'];
+  document.querySelectorAll('.pag').forEach((b) => b.addEventListener('click', () => {
+    const f = b.dataset.pag;
+    if (!E.dividir) E.pag = f;
+    else if (E.pags.includes(f)) { if (E.pags.length > 1) E.pags = E.pags.filter((x) => x !== f); }
+    else E.pags = ORDEM_PAG.filter((x) => x === f || E.pags.includes(x));
+    mudou();
+  }));
+  $('#dividir').addEventListener('change', (e) => {
+    E.dividir = e.target.checked;
+    if (E.dividir) E.pags = [E.pag];
+    else E.pag = E.pags[0] || 'Pix';
+    mudou();
+  });
+  document.querySelectorAll('[data-valor]').forEach((el) => {
+    el.addEventListener('input', () => {
+      el.value = el.value.replace(/[^\d,.]/g, '');
+      E.form['v_' + el.dataset.valor] = el.value; el.classList.remove('erro');
+      salvar(); renderTroco(); $('#falta').hidden = true;
+    });
+  });
 
   function renderOpcoes() {
     const entrega = E.modo === 'Entrega';
     document.querySelectorAll('.aba').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.modo === E.modo)));
-    document.querySelectorAll('.pag').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.pag === E.pag)));
+    const fs = formas();
+    $('#dividir').checked = !!E.dividir;
+    $('.pagamentos').classList.toggle('pagamentos--dividir', !!E.dividir);
+    $('.pagamentos').setAttribute('role', E.dividir ? 'group' : 'radiogroup');
+    document.querySelectorAll('.pag').forEach((b) => { b.setAttribute('role', E.dividir ? 'checkbox' : 'radio'); b.setAttribute('aria-checked', String(fs.includes(b.dataset.pag))); });
     $('#blocoEndereco').hidden = !entrega;
     $('#tituloPagamento').textContent = (entrega ? '5' : '4') + '. Forma de pagamento';
     document.querySelectorAll('[data-pag="Débito"] small, [data-pag="Crédito"] small').forEach((s) => { s.textContent = entrega ? 'Na entrega, na maquininha' : 'Na retirada, na maquininha'; });
     renderTroco();
   }
 
-  // ---------- Dinheiro: valor entregue e troco ----------
-  const valorPago = () => {
-    const v = (E.form.troco || '').trim().replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
+  // ---------- Pagamento: uma forma ou dividido; dinheiro com troco ----------
+  const numero = (t) => {
+    const v = (t || '').trim().replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
     const n = parseFloat(v);
     return isFinite(n) ? Math.round(n * 100) / 100 : 0;
   };
-  const troco = () => Math.round((valorPago() - total()) * 100) / 100;
+  const r2 = (v) => Math.round(v * 100) / 100;
+  // Formas escolhidas, na ordem da tela
+  const formas = () => (E.dividir && E.pags.length > 1 ? ORDEM_PAG.filter((f) => E.pags.includes(f)) : [E.dividir ? (E.pags[0] || 'Pix') : E.pag]);
+  const dividido = () => formas().length > 1;
+  // Valor de cada forma: a última recebe o restante
+  function partes() {
+    const fs = formas(), t = r2(total());
+    if (fs.length === 1) return [{ forma: fs[0], valor: t }];
+    const res = fs.slice(0, -1).map((f) => ({ forma: f, valor: numero(E.form['v_' + f]) }));
+    res.push({ forma: fs[fs.length - 1], valor: r2(t - res.reduce((a, p) => a + p.valor, 0)), resto: true });
+    return res;
+  }
+  const parteDe = (f) => (partes().find((p) => p.forma === f) || { valor: 0 }).valor;
+  const temDinheiro = () => formas().includes('Dinheiro');
+  const valorPago = () => numero(E.form.troco);
+  const troco = () => r2(valorPago() - parteDe('Dinheiro'));
+  const nomeForma = (f) => (f === 'Pix' ? 'Pix' : f === 'Dinheiro' ? 'dinheiro' : 'cartão de ' + f.toLowerCase());
   function renderTroco() {
-    const din = E.pag === 'Dinheiro';
+    const fs = formas(), div = dividido(), ps = partes();
+    document.querySelectorAll('.parte').forEach((el) => {
+      const f = el.dataset.parte, p = ps.find((x) => x.forma === f);
+      el.hidden = !(div && p);
+      if (el.hidden) return;
+      const inp = el.querySelector('input'), resto = el.querySelector('.parte__resto');
+      el.querySelector('.parte__campo').hidden = !!p.resto;
+      if (!p.resto && document.activeElement !== inp) inp.value = E.form['v_' + f] || '';
+      resto.hidden = !p.resto;
+      resto.classList.toggle('erro', p.resto && p.valor <= 0);
+      if (p.resto) resto.textContent = p.valor > 0 ? `Restante no ${nomeForma(f)}: ${dinheiro(p.valor)}` : `Os valores acima já passam do total. Diminua para sobrar algo no ${nomeForma(f)}.`;
+    });
+    const dv = $('#divisao');
+    dv.hidden = !div;
+    if (div) {
+      const ok = ps.every((p) => p.valor > 0);
+      dv.classList.toggle('erro', !ok);
+      dv.textContent = ok ? ps.map((p) => `${p.forma} ${dinheiro(p.valor)}`).join(' + ') + ` = ${dinheiro(total())} ✓`
+        : ps.every((p) => p.resto || p.valor > 0) ? `Os valores passam do total do pedido (${dinheiro(total())}).`
+        : `Digite quanto vai em ${fs.slice(0, -1).map(nomeForma).join(' e ')}. O restante vai no ${nomeForma(fs[fs.length - 1])}.`;
+    }
+    const din = temDinheiro();
     $('#blocoTroco').hidden = !din;
     if (!din) return;
+    const parte = parteDe('Dinheiro');
+    $('#blocoTroco label').firstChild.textContent = div ? `Vai pagar os ${dinheiro(Math.max(0, parte))} em dinheiro com quanto?` : 'Vai pagar com quanto?';
     const res = $('#trocoRes'), pago = valorPago();
     res.classList.remove('erro');
-    if (!pago) res.textContent = `Total do pedido: ${dinheiro(total())}. Digite o valor que vai entregar.`;
-    else if (troco() < 0) { res.textContent = `Faltam ${dinheiro(-troco())} para completar o total do pedido (${dinheiro(total())}).`; res.classList.add('erro'); }
+    if (div && parte <= 0) res.textContent = '';
+    else if (!pago) res.textContent = div ? 'Digite o valor que vai entregar em dinheiro.' : `Total do pedido: ${dinheiro(total())}. Digite o valor que vai entregar.`;
+    else if (troco() < 0) { res.textContent = `Faltam ${dinheiro(-troco())} para completar ${div ? 'a parte em dinheiro' : 'o total do pedido'} (${dinheiro(parte)}).`; res.classList.add('erro'); }
     else if (troco() === 0) res.textContent = 'Valor exato: sem troco.';
     else res.textContent = `Seu troco: ${dinheiro(troco())}`;
   }
-  const pagamentoTexto = () => {
-    if (E.pag === 'Pix') return 'PIX';
-    if (E.pag === 'Dinheiro') return `Dinheiro — paga com ${dinheiro(valorPago())}, ${troco() > 0 ? 'troco de ' + dinheiro(troco()) : 'sem troco'}`;
-    return 'Cartão de ' + E.pag.toLowerCase() + ' (levar maquininha)';
+  const textoForma = (p, motoboy) => {
+    const v = dividido() ? ' — ' + dinheiro(p.valor) : '';
+    if (p.forma === 'Pix') return (motoboy ? 'Pix' : 'PIX') + v + (motoboy ? ' (confirmar se já foi pago)' : '');
+    const din = `${motoboy ? 'cliente ' : ''}paga com ${dinheiro(valorPago())}, ${troco() > 0 ? (motoboy ? 'levar troco de ' : 'troco de ') + dinheiro(troco()) : 'sem troco'}`;
+    if (p.forma === 'Dinheiro') return dividido() ? `Dinheiro${v} (${din})` : `Dinheiro — ${din}`;
+    return `Cartão de ${p.forma.toLowerCase()}${v} (levar maquininha)`;
   };
+  const pagamentoTexto = (motoboy) => (dividido()
+    ? 'dividido em ' + formas().length + '\n' + partes().map((p) => '     • ' + textoForma(p, motoboy)).join('\n')
+    : textoForma(partes()[0], motoboy));
 
   // ---------- Envio do pedido ----------
   function faltando() {
@@ -357,8 +450,14 @@
       if (campos.some((c) => ['rua', 'numero', 'bairro'].includes(c))) falta.push('endereço (rua, número e bairro)');
       if (!f.semComp && !(f.comp || '').trim()) { falta.push('complemento (ou marque "Não tenho complemento")'); campos.push('comp'); }
     }
-    if (E.pag === 'Dinheiro' && E.carrinho.length && (!valorPago() || troco() < 0)) {
-      falta.push(valorPago() ? `completar o valor em dinheiro (faltam ${dinheiro(-troco())})` : 'valor em dinheiro (igual ou maior que o total)'); campos.push('troco');
+    if (E.carrinho.length && dividido()) {
+      const ps = partes();
+      ps.filter((p) => !p.resto && p.valor <= 0).forEach((p) => { falta.push('valor no ' + nomeForma(p.forma)); campos.push('v_' + p.forma); });
+      const ult = ps[ps.length - 1];
+      if (ps.every((p) => p.resto || p.valor > 0) && ult.valor <= 0) { falta.push('ajustar a divisão (os valores passam do total)'); campos.push('v_' + ps[0].forma); }
+    }
+    if (temDinheiro() && E.carrinho.length && parteDe('Dinheiro') > 0 && (!valorPago() || troco() < 0)) {
+      falta.push(valorPago() ? `completar o valor em dinheiro (faltam ${dinheiro(-troco())})` : 'com quanto vai pagar em dinheiro'); campos.push('troco');
     }
     return { falta, campos };
   }
@@ -381,21 +480,19 @@
       (l.ing && l.ing.length ? `\n     Só com: ${ingTexto(l)}` : '') +
       (l.ad.length ? `\n     + ${adTexto(l)}` : '') +
       (l.obs ? `\n     _Obs.: ${l.obs}_` : '')
-    ).join('\n');
+    ).join('\n') + (maioExtraQtd() ? `\n• *${maioExtraQtd()}x Maionese caseira extra* — ${dinheiro(maioExtraValor())}` : '');
     return `*NOVO PEDIDO #${E.numero}*\n${CONFIG.nomeLoja}\n\n` +
       `*Cliente:* ${f.nome.trim()}\n*Telefone:* ${f.tel}\n\n` +
       `*ITENS*\n${itens}\n\n` +
-      `*Molhos:* ${(E.molhos || []).length ? E.molhos.join(', ') : 'nenhum'}\n\n` +
+      `*Molhos:* ${molhosTexto() || 'nenhum'}\n\n` +
       `*TOTAL: ${dinheiro(total())}*\n` +
-      `*Pagamento:* ${pagamentoTexto()}\n` +
+      `*Pagamento:* ${pagamentoTexto(false)}\n` +
       `*Recebimento:* ${entrega ? 'Entrega' : 'Retirada no food truck'}`;
   }
   function mensagemEntrega() {
     const f = E.form;
     const end = enderecoTexto();
-    const cobrar = E.pag === 'Pix' ? 'Pix (confirmar se já foi pago)'
-      : E.pag === 'Dinheiro' ? `Dinheiro — cliente paga com ${dinheiro(valorPago())}, ${troco() > 0 ? 'levar troco de ' + dinheiro(troco()) : 'sem troco'}`
-      : `Cartão de ${E.pag.toLowerCase()} — levar maquininha`;
+    const cobrar = pagamentoTexto(true);
     return `*ENTREGA — PEDIDO #${E.numero}*\n\n` +
       `*Cliente:* ${f.nome.trim()}\n*Telefone:* ${f.tel}\n\n` +
       `*Endereço:* ${end}` +
@@ -411,11 +508,11 @@
   }
   function verificar() {
     const { falta, campos } = faltando();
-    document.querySelectorAll('.campo input').forEach((i) => i.classList.toggle('erro', campos.includes(i.id)));
+    document.querySelectorAll('.campo input').forEach((i) => i.classList.toggle('erro', campos.includes(i.id) || campos.includes('v_' + i.dataset.valor)));
     if (falta.length) {
       $('#falta').textContent = 'Para enviar, falta: ' + falta.join(', ') + '.';
       $('#falta').hidden = false;
-      const primeiro = campos[0] ? $('#' + campos[0]) : null;
+      const primeiro = campos[0] ? (campos[0].startsWith('v_') ? document.querySelector(`[data-valor="${campos[0].slice(2)}"]`) : $('#' + campos[0])) : null;
       if (primeiro) { primeiro.scrollIntoView({ block: 'center', behavior: 'smooth' }); primeiro.focus({ preventScroll: true }); }
       else $('#finalizar').scrollIntoView({ behavior: 'smooth' });
       return false;
@@ -435,7 +532,7 @@
 
   // ---------- Registro do pedido no painel (Supabase) ----------
   function registroPedido() {
-    const f = E.form, entrega = E.modo === 'Entrega', din = E.pag === 'Dinheiro';
+    const f = E.form, entrega = E.modo === 'Entrega', din = temDinheiro(), ps = partes();
     const limpa = (t, n) => ((t || '').trim().slice(0, n) || null);
     return {
       numero: E.numero, origem: 'site', recebimento: entrega ? 'Entrega' : 'Retirada',
@@ -451,9 +548,12 @@
           completo: !!l.c, ingredientes: l.ing && l.ing.length ? l.ing : null,
           adicionais: l.ad.map((i) => ADICIONAIS[i].nome), obs: l.obs || null
         };
-      }),
-      molhos: (E.molhos || []).filter((m) => ['Maionese caseira', 'Ketchup', 'Mostarda'].includes(m)),
-      total: Math.round(total() * 100) / 100, pagamento: E.pag,
+      }).concat(maioExtraQtd() ? [{ id: 'maionese_extra', nome: 'Maionese caseira extra', variante: null, qtd: maioExtraQtd(),
+        preco_unit: MAIO_EXTRA, subtotal: maioExtraValor(), completo: true, ingredientes: null, adicionais: [], obs: null }] : []),
+      molhos: (E.maio ? ['Maionese caseira'] : []).concat((E.molhos || []).filter((m) => ['Ketchup', 'Mostarda'].includes(m))),
+      maionese_qtd: E.maio,
+      total: Math.round(total() * 100) / 100, pagamento: ps.map((p) => p.forma).join(' + '),
+      pagamentos: ps.map((p) => ({ forma: p.forma, valor: p.valor })),
       valor_pago: din ? valorPago() : null, troco: din ? Math.max(0, troco()) : null
     };
   }

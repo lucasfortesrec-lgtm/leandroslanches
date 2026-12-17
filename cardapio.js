@@ -84,7 +84,7 @@ const CARDAPIO = [
         variantes: [{ nome: 'Coca-Cola', preco: 18 }, { nome: 'Coca-Cola Zero', preco: 18 }, { nome: 'Guaraná Antarctica', preco: 18 }] },
       { id: 'sucolata', nome: 'Suco Del Valle lata', preco: 8, bebida: true,
         variantes: [{ nome: 'Pêssego', preco: 8 }, { nome: 'Uva', preco: 8 }, { nome: 'Goiaba', preco: 8 }, { nome: 'Maracujá', preco: 8 }] },
-      { id: 'suconatural', nome: 'Suco integral 300ml', preco: 8, bebida: true,
+      { id: 'suconatural', nome: 'Suco integral Citrovida 300ml', preco: 8, bebida: true,
         variantes: [{ nome: 'Laranja', preco: 8 }, { nome: 'Uva', preco: 8 }, { nome: 'Goiaba', preco: 8 }] },
       { id: 'agua', nome: 'Água mineral 500ml', preco: 5, bebida: true, escolha: 'Com ou sem gás?',
         variantes: [{ nome: 'Com gás', preco: 5 }, { nome: 'Sem gás', preco: 5 }] },

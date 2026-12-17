@@ -21,6 +21,11 @@
   const nomeItem = (it) => it.nome + (it.variante ? ' (' + it.variante + ')' : '');
   const endereco = (p) => [p.rua && (p.rua + (p.numero_end ? ', ' + p.numero_end : '')), p.complemento, p.bairro].filter(Boolean).join(' — ');
   const mapa = (p) => (p.rua ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([p.rua + ' ' + (p.numero_end || ''), p.bairro, CONFIG.cidade].filter(Boolean).join(', ')) : '');
+  // Molhos com a quantidade de maionese; pagamento com a divisão por forma
+  const molhosTxt = (p) => (p.molhos || []).map((m) => (m === 'Maionese caseira' && p.maionese_qtd > 1 ? m + ' (' + p.maionese_qtd + ')' : m)).join(', ');
+  const formasDe = (p) => (Array.isArray(p.pagamentos) && p.pagamentos.length ? p.pagamentos.map((x) => x.forma) : String(p.pagamento || '').split(' + ').filter(Boolean));
+  const pagTxt = (p) => (Array.isArray(p.pagamentos) && p.pagamentos.length > 1
+    ? p.pagamentos.map((x) => x.forma + ' ' + brl(x.valor)).join(' + ') : (p.pagamento || ''));
   const personalizacao = (it) => [it.completo ? '' : (it.ingredientes ? 'Só com: ' + it.ingredientes.join(', ').toLowerCase() : ''), it.obs ? 'Obs.: ' + it.obs : ''].filter(Boolean).join(' · ');
 
   function aviso(t) {
@@ -214,7 +219,7 @@
     const diasPares = ordemDias.map((d) => [d.charAt(0).toUpperCase() + d.slice(1), (dias.find((x) => x[0] === d) || [0, 0])[1]]);
     const horasCont = contar(lista, (p) => horaNum(p.criado_em));
     const horas = [19, 20, 21, 22, 23, 0].map((h) => [h + 'h', (horasCont.find((x) => x[0] === h) || [0, 0])[1]]);
-    const pags = contar(lista, (p) => p.pagamento).map(([k, v]) => [k, Math.round(v / (lista.length || 1) * 100)]);
+    const pags = contar([].concat(...lista.map(formasDe)), (f) => f).map(([k, v]) => [k, Math.round(v / (lista.length || 1) * 100)]);
     const bairros = contar(lista.filter((p) => p.bairro), (p) => p.bairro.trim()).slice(0, 8);
     const receb = contar(lista, (p) => p.recebimento).map(([k, v]) => [k, Math.round(v / (lista.length || 1) * 100)]);
     const origens = contar(lista, (p) => (p.origem === 'balcao' ? 'Feito no balcão' : 'Feito pelo site')).map(([k, v]) => [k, Math.round(v / (lista.length || 1) * 100)]);
@@ -292,7 +297,7 @@
     const prefs = [
       ['Dia preferido', pref(contar(c.pedidos, (p) => diaSemana(p.criado_em)))],
       ['Horário', (() => { const h = pref(contar(c.pedidos, (p) => horaNum(p.criado_em))); return h === '—' ? h : 'por volta das ' + h + 'h'; })()],
-      ['Pagamento', pref(contar(c.pedidos, (p) => p.pagamento))],
+      ['Pagamento', pref(contar([].concat(...c.pedidos.map(formasDe)), (f) => f))],
       ['Recebimento', pref(contar(c.pedidos, (p) => p.recebimento))],
       ['Molhos', pref(contar([].concat(...c.pedidos.map((p) => p.molhos || [])), (m) => m))],
       ['Adicional favorito', pref(contar([].concat(...its.map((it) => it.adicionais || [])), (a) => a))]
@@ -324,7 +329,7 @@
 
   function tabelaPedidos(ps) {
     return `<div class="tabela-box"><table><thead><tr><th>Pedido</th><th>Data</th><th>Itens</th><th>Recebimento</th><th>Pagamento</th><th class="num">Total</th></tr></thead><tbody>` +
-      ps.map((p) => `<tr><td><b>#${esc(p.numero)}</b></td><td style="white-space:nowrap">${dataBR(p.criado_em)} ${horaBR(p.criado_em)}</td><td>${(p.itens || []).map((it) => esc(it.qtd + '× ' + nomeItem(it) + (personalizacao(it) ? ' (' + personalizacao(it) + ')' : ''))).join('<br>')}</td><td>${esc(p.recebimento)}</td><td>${esc(p.pagamento)}</td><td class="num"><b>${brl(p.total)}</b></td></tr>`).join('') +
+      ps.map((p) => `<tr><td><b>#${esc(p.numero)}</b></td><td style="white-space:nowrap">${dataBR(p.criado_em)} ${horaBR(p.criado_em)}</td><td>${(p.itens || []).map((it) => esc(it.qtd + '× ' + nomeItem(it) + (personalizacao(it) ? ' (' + personalizacao(it) + ')' : ''))).join('<br>')}</td><td>${esc(p.recebimento)}</td><td>${esc(pagTxt(p))}</td><td class="num"><b>${brl(p.total)}</b></td></tr>`).join('') +
       '</tbody></table></div>';
   }
 
@@ -349,9 +354,9 @@
       <div>${p.cliente_nome ? (tel ? `<a href="#/cliente/${tel}"><b>${esc(p.cliente_nome)}</b></a>` : `<b>${esc(p.cliente_nome)}</b>`) : '<b>Cliente não informado</b>'}${tel ? ' · ' + esc(telFmt(tel)) : ''} · ${esc(p.recebimento)}</div>
       ${p.rua ? `<div>${esc(endereco(p))}${p.sem_complemento ? ' (sem complemento)' : ''}${p.referencia ? ' · Ref.: ' + esc(p.referencia) : ''} · <a href="${esc(mapa(p))}" target="_blank" rel="noopener">mapa</a></div>` : ''}
       <ul>${(p.itens || []).map((it) => `<li>${esc(it.qtd + '× ' + nomeItem(it))}${it.adicionais && it.adicionais.length ? ' + ' + esc(it.adicionais.join(', ')) : ''}${personalizacao(it) ? ' — <i>' + esc(personalizacao(it)) + '</i>' : ''}</li>`).join('')}</ul>
-      ${p.molhos && p.molhos.length ? `<div><b>Molhos:</b> ${esc(p.molhos.join(', '))}</div>` : ''}
+      ${p.molhos && p.molhos.length ? `<div><b>Molhos:</b> ${esc(molhosTxt(p))}</div>` : ''}
       ${p.observacao ? `<div><i>Obs.: ${esc(p.observacao)}</i></div>` : ''}
-      <div class="pedido__topo"><span><b>${brl(p.total)}</b> · ${esc(p.pagamento)}${p.pagamento === 'Dinheiro' && p.valor_pago ? ' · paga com ' + brl(p.valor_pago) + ', troco ' + brl(p.troco) : ''}</span>
+      <div class="pedido__topo"><span><b>${brl(p.total)}</b> · ${esc(pagTxt(p))}${formasDe(p).includes('Dinheiro') && p.valor_pago ? ' · paga com ' + brl(p.valor_pago) + ', troco ' + brl(p.troco) : ''}</span>
         <span class="pedido__acoes"><button type="button" class="btn btn--preto" data-imprimir="${p.id}">Imprimir</button><button type="button" class="btn btn--perigo" data-apagar="${p.id}">Apagar</button></span></div></article>`;
   }
 
@@ -367,8 +372,8 @@
     el.innerHTML = `<h1>LEANDRO'S LANCHES</h1><p style="text-align:center">Pedido #${esc(p.numero)} · ${p.origem === 'balcao' ? 'BALCÃO' : 'SITE'}</p><p style="text-align:center">${dataBR(p.criado_em)} ${horaBR(p.criado_em)}</p><hr>
       ${p.cliente_nome ? `<p>Cliente: ${esc(p.cliente_nome)}</p>` : ''}${p.cliente_tel ? `<p>Tel: ${esc(telFmt(p.cliente_tel))}</p>` : ''}<p>${esc(p.recebimento).toUpperCase()}</p>
       ${p.rua ? `<p>${esc(p.rua)}, ${esc(p.numero_end || '')}</p>${p.complemento ? `<p>${esc(p.complemento)}</p>` : ''}<p>${esc(p.bairro || '')}</p>${p.referencia ? `<p>Ref.: ${esc(p.referencia)}</p>` : ''}` : ''}<hr>
-      ${linhas}${p.molhos && p.molhos.length ? `<hr><p><b>MOLHOS:</b> ${esc(p.molhos.join(', '))}</p>` : ''}${p.observacao ? `<hr><p>Obs.: ${esc(p.observacao)}</p>` : ''}<hr>
-      <p><b>TOTAL: ${brl(p.total)}</b></p><p>Pagamento: ${esc(p.pagamento)}</p>${p.pagamento === 'Dinheiro' && p.valor_pago ? `<p>Paga com ${brl(p.valor_pago)} · Troco ${brl(p.troco)}</p>` : ''}`;
+      ${linhas}${p.molhos && p.molhos.length ? `<hr><p><b>MOLHOS:</b> ${esc(molhosTxt(p))}</p>` : ''}${p.observacao ? `<hr><p>Obs.: ${esc(p.observacao)}</p>` : ''}<hr>
+      <p><b>TOTAL: ${brl(p.total)}</b></p>${Array.isArray(p.pagamentos) && p.pagamentos.length > 1 ? '<p>Pagamento dividido:</p>' + p.pagamentos.map((x) => `<p>&nbsp; ${esc(x.forma)}: ${brl(x.valor)}</p>`).join('') : `<p>Pagamento: ${esc(p.pagamento)}</p>`}${formasDe(p).includes('Dinheiro') && p.valor_pago ? `<p>Paga com ${brl(p.valor_pago)} · Troco ${brl(p.troco)}</p>` : ''}`;
     window.print();
   }
 
@@ -447,10 +452,11 @@
     ['Produtos', 'itens', 'Itens', (p, it) => (it ? nomeItem(it) : (p.itens || []).map((x) => x.qtd + 'x ' + nomeItem(x)).join(' · '))],
     ['Produtos', 'qtd', 'Quantidade', (p, it) => (it ? it.qtd : (p.itens || []).reduce((a, x) => a + x.qtd, 0))],
     ['Produtos', 'adic', 'Adicionais', (p, it) => (it ? (it.adicionais || []).join(', ') : [].concat(...(p.itens || []).map((x) => x.adicionais || [])).join(', '))],
-    ['Produtos', 'molhos', 'Molhos', (p) => (p.molhos || []).join(', ')],
+    ['Produtos', 'molhos', 'Molhos', (p) => molhosTxt(p)],
     ['Produtos', 'pers', 'Observações e personalização', (p, it) => (it ? personalizacao(it) : [(p.itens || []).map(personalizacao).filter(Boolean).join(' | '), p.observacao || ''].filter(Boolean).join(' | '))],
     ['Pagamento', 'total', 'Valor', (p, it) => (it ? n0(it.subtotal) : n0(p.total))],
     ['Pagamento', 'pag', 'Forma de pagamento', (p) => p.pagamento],
+    ['Pagamento', 'divisao', 'Divisão do pagamento', (p) => (Array.isArray(p.pagamentos) && p.pagamentos.length > 1 ? pagTxt(p) : '')],
     ['Pagamento', 'pago', 'Pago com (dinheiro)', (p) => (p.valor_pago ? n0(p.valor_pago) : '')],
     ['Pagamento', 'troco', 'Troco', (p) => (p.troco ? n0(p.troco) : '')]
   ];
