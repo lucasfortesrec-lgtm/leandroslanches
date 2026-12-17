@@ -230,7 +230,7 @@
 
     C().innerHTML = `
       <div class="topo"><div><h1>Visão geral</h1><p>${lista.length} pedidos · ${esc(PERIODOS[filtro.periodo])}</p></div>
-        <div class="pilulas"><a class="btn btn--amarelo" href="#/balcao">+ Pedido do balcão</a><a class="btn" href="#/exportar">Baixar Excel</a></div></div>
+        <div class="pilulas"><a class="btn btn--amarelo" href="#/balcao">+ Pedido do balcão</a></div></div>
       <div class="topo">${filtrosHTML()}</div>
       <div class="grade grade--kpi" style="--min:190px">
         <div class="card"><div class="kpi__nome">Pedidos</div><div class="kpi__valor">${lista.length}</div></div>
@@ -584,57 +584,23 @@
     if (it.variantes) it.variantes.forEach((v) => ITENS_BALCAO.push({ chave: it.id + '|' + v.nome, id: it.id, nome: it.nome, variante: v.nome, preco: v.preco, secao: s.titulo }));
     else ITENS_BALCAO.push({ chave: it.id, id: it.id, nome: it.nome, variante: null, preco: it.preco, secao: s.titulo });
   }));
-  const B = { q: {}, pag: 'Pix' };
+  // ---------- Pedido do balcão: o próprio site do cliente, aberto dentro do painel ----------
   function telaBalcao() {
-    const secoes = [...new Set(ITENS_BALCAO.map((i) => i.secao))];
-    C().innerHTML = `<div class="topo"><div><h1>Pedido do balcão</h1><p>Para pedidos feitos na hora, no food truck. Entram nas métricas marcados como Balcão.</p></div></div>
-      <div class="balcao"><div class="balcao__itens">${secoes.map((s) => `<section class="card"><h2>${esc(s)}</h2><div class="tiles">${ITENS_BALCAO.filter((i) => i.secao === s).map((i) => `
-        <div class="tile" data-tile="${esc(i.chave)}"><div><div class="tile__nome">${esc(i.nome)}${i.variante ? ' · ' + esc(i.variante) : ''}</div><div class="tile__preco">${brl(i.preco)}</div></div>
-        <div class="qtd"><button type="button" data-menos="${esc(i.chave)}" aria-label="Tirar um">−</button><span data-q="${esc(i.chave)}">0</span><button type="button" class="mais" data-mais="${esc(i.chave)}" aria-label="Somar um">+</button></div></div>`).join('')}</div></section>`).join('')}</div>
-      <aside class="balcao__resumo" aria-label="Resumo do pedido"><h2>Resumo</h2><div id="bLinhas"></div>
-        <div class="resumo__total"><span>Total</span><strong id="bTotal">R$ 0,00</strong></div>
-        <div class="pags" role="radiogroup" aria-label="Pagamento">${['Pix', 'Dinheiro', 'Débito', 'Crédito'].map((p) => `<button type="button" role="radio" data-bpag="${p}">${p}</button>`).join('')}</div>
-        <label class="campo">Nome do cliente (opcional)<input id="bNome" maxlength="120" placeholder="Para aparecer nas métricas do cliente"></label>
-        <label class="campo">WhatsApp (opcional)<input id="bTel" inputmode="tel" maxlength="16" placeholder="(48) 9 0000-0000"></label>
-        <label class="campo">Observação (opcional)<input id="bObs" maxlength="300" placeholder="Ex.: sem cebola no X Salada"></label>
-        <button type="button" class="btn btn--amarelo" id="bSalvar" style="min-height:54px">Salvar pedido do balcão</button>
-        <button type="button" class="link link--claro" id="bLimpar">Limpar</button></aside></div>
-      <div class="balcao__barra"><span><small id="bQtd2">Nenhum item</small><b id="bTotal2">R$ 0,00</b></span><button type="button" class="btn btn--amarelo" id="bVerResumo">Fechar pedido</button></div>`;
-    const render = () => {
-      let tot = 0; const ls = [];
-      ITENS_BALCAO.forEach((i) => { const n = B.q[i.chave] || 0; const t = $(`[data-tile="${CSS.escape(i.chave)}"]`); if (t) t.classList.toggle('tem', !!n); const s = $(`[data-q="${CSS.escape(i.chave)}"]`); if (s) s.textContent = n; if (n) { tot += n * i.preco; ls.push(`<div class="resumo__linha"><span>${n}× ${esc(i.nome)}${i.variante ? ' (' + esc(i.variante) + ')' : ''}</span><span>${brl(n * i.preco)}</span></div>`); } });
-      $('#bLinhas').innerHTML = ls.join('') || '<p style="margin:0;color:#BDBDBD">Toque em + para somar os itens.</p>';
-      $('#bTotal').textContent = brl(tot);
-      $('#bTotal2').textContent = brl(tot);
-      const nItens = Object.values(B.q).reduce((a, n) => a + n, 0);
-      $('#bQtd2').textContent = nItens ? nItens + (nItens === 1 ? ' item' : ' itens') : 'Nenhum item';
-      C().querySelectorAll('[data-bpag]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.bpag === B.pag)));
-      return tot;
-    };
-    C().querySelectorAll('[data-mais]').forEach((b) => b.addEventListener('click', () => { B.q[b.dataset.mais] = (B.q[b.dataset.mais] || 0) + 1; render(); }));
-    C().querySelectorAll('[data-menos]').forEach((b) => b.addEventListener('click', () => { B.q[b.dataset.menos] = Math.max(0, (B.q[b.dataset.menos] || 0) - 1); render(); }));
-    C().querySelectorAll('[data-bpag]').forEach((b) => b.addEventListener('click', () => { B.pag = b.dataset.bpag; render(); }));
-    $('#bVerResumo').addEventListener('click', () => $('.balcao__resumo').scrollIntoView({ behavior: 'smooth', block: 'start' }));
-    $('#bLimpar').addEventListener('click', () => { B.q = {}; ['#bNome', '#bTel', '#bObs'].forEach((s) => { $(s).value = ''; }); render(); });
-    $('#bSalvar').addEventListener('click', async () => {
-      const tot = render();
-      const itens = ITENS_BALCAO.filter((i) => B.q[i.chave]).map((i) => ({ id: i.id, nome: i.nome, variante: i.variante, qtd: B.q[i.chave], preco_unit: i.preco, subtotal: i.preco * B.q[i.chave], completo: true, ingredientes: null, adicionais: [], obs: null }));
-      if (!itens.length) return aviso('Some pelo menos um item.');
-      const d = new Date();
-      const numero = String(d.getDate()).padStart(2, '0') + String(d.getMonth() + 1).padStart(2, '0') + '-B' + String(Math.floor(100 + Math.random() * 900));
-      const btn = $('#bSalvar'); btn.disabled = true;
-      const { error } = await sb.from('pedidos').insert({
-        numero, origem: 'balcao', recebimento: 'Balcão', itens, total: Math.round(tot * 100) / 100, pagamento: B.pag,
-        cliente_nome: $('#bNome').value.trim() || null, cliente_tel: $('#bTel').value.replace(/\D/g, '').slice(0, 13) || null,
-        observacao: $('#bObs').value.trim() || null
-      });
-      btn.disabled = false;
-      if (error) return aviso('Não foi possível salvar: ' + error.message);
-      cache = {}; B.q = {}; ['#bNome', '#bTel', '#bObs'].forEach((s) => { $(s).value = ''; }); render();
-      aviso('Pedido #' + numero + ' salvo como Balcão.');
-    });
-    render();
+    C().innerHTML = `<div class="topo"><div><h1>Pedido do balcão</h1><p>A mesma tela que o cliente vê no site. Ao final, toque em <b>Registrar pedido do balcão</b>: ele entra no painel marcado como Balcão.</p></div></div>
+      <iframe class="balcao-site" id="balcaoSite" src="index.html?balcao=1&v=${Date.now().toString(36)}" title="Pedido do balcão"></iframe>`;
   }
+  window.addEventListener('message', async (ev) => {
+    const fr = $('#balcaoSite');
+    if (!fr || ev.source !== fr.contentWindow || ev.origin !== location.origin) return;
+    const d = ev.data || {};
+    if (d.tipo !== 'balcao-pedido' || !d.pedido) return;
+    const p = Object.assign({}, d.pedido, { origem: 'balcao' });
+    const { error } = await sb.from('pedidos').insert(p);
+    fr.contentWindow.postMessage({ tipo: 'balcao-resposta', numero: p.numero, ok: !error, erro: error ? error.message : null }, location.origin);
+    if (error) return aviso('Não foi possível salvar: ' + error.message);
+    cache = {};
+    aviso('Pedido #' + p.numero + ' registrado como Balcão.');
+  });
 
   // ---------- Exportar planilha ----------
   const COLS = [

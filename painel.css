@@ -236,3 +236,7 @@ legend { padding: 0 6px; font-weight: 900; }
 .busca__limpar { position: absolute; right: 6px; width: 38px; height: 38px; border: 0; border-radius: 10px; background: none; font-size: 18px; font-weight: 900; color: var(--preto); cursor: pointer; }
 .busca__limpar:hover { background: #F2E6C8; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Pedido do balcão: site do cliente dentro do painel */
+.balcao-site { width: 100%; height: calc(100vh - 150px); min-height: 520px; border: 2px solid var(--preto); border-radius: 16px; background: #141414; }
+@media (max-width: 700px) { .balcao-site { height: calc(100vh - 210px); border-radius: 12px; } }

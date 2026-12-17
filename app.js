@@ -3,7 +3,10 @@
   'use strict';
 
   const $ = (s) => document.querySelector(s);
-  const CHAVE = 'leandros_pedido_v1';
+  // Modo balcão: o mesmo site aberto dentro do Painel (quem atende vê exatamente o que o cliente vê)
+  const BALCAO = new URLSearchParams(location.search).has('balcao') && window.parent !== window;
+  const CHAVE = BALCAO ? 'leandros_balcao_v1' : 'leandros_pedido_v1';
+  if (BALCAO) document.documentElement.classList.add('modo-balcao');
   const dinheiro = (v) => 'R$ ' + v.toFixed(2).replace('.', ',');
   const curto = (v) => (v % 1 ? v.toFixed(2).replace('.', ',') : String(v));
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,7 +16,7 @@
   CARDAPIO.forEach((s) => s.itens.forEach((it) => { ITENS[it.id] = it; }));
 
   // ---------- Estado (fica salvo no aparelho, para não perder ao voltar do WhatsApp) ----------
-  const padrao = { carrinho: [], modo: 'Entrega', pag: '', dividir: false, pags: [], form: {}, molhos: [], maio: 0, numero: null, passo: 0 };
+  const padrao = { carrinho: [], modo: BALCAO ? 'Retirada' : 'Entrega', pag: '', dividir: false, pags: [], form: {}, molhos: [], maio: 0, numero: null, passo: 0 };
   let E;
   try { E = Object.assign({}, padrao, JSON.parse(localStorage.getItem(CHAVE) || '{}')); } catch (e) { E = Object.assign({}, padrao); }
   E.carrinho = (E.carrinho || []).filter((l) => ITENS[l.id]);
@@ -506,8 +509,9 @@
   function faltando() {
     const f = E.form, falta = [], campos = [];
     if (!E.carrinho.length) falta.push('escolher pelo menos um item');
-    if (!(f.nome || '').trim()) { falta.push('nome'); campos.push('nome'); }
-    if ((f.tel || '').replace(/\D/g, '').length < 10) { falta.push('telefone'); campos.push('tel'); }
+    if (!BALCAO && !(f.nome || '').trim()) { falta.push('nome'); campos.push('nome'); }
+    const nTel = (f.tel || '').replace(/\D/g, '').length;
+    if (BALCAO ? (nTel > 0 && nTel < 10) : nTel < 10) { falta.push('telefone'); campos.push('tel'); }
     if (E.modo === 'Entrega') {
       ['rua', 'numero', 'bairro'].forEach((c) => { if (!(f[c] || '').trim()) campos.push(c); });
       if (campos.some((c) => ['rua', 'numero', 'bairro'].includes(c))) falta.push('endereço (rua, número e bairro)');
@@ -632,8 +636,31 @@
     } catch (e) { /* o pedido segue pelo WhatsApp mesmo sem o registro */ }
   }
 
+  // Balcão: o pedido é registrado pelo Painel (sem WhatsApp)
+  let esperando = null;
+  window.addEventListener('message', (ev) => {
+    if (!BALCAO || ev.source !== window.parent || ev.origin !== location.origin || !esperando) return;
+    const d = ev.data || {};
+    if (d.tipo !== 'balcao-resposta' || d.numero !== esperando) return;
+    esperando = null;
+    const b = $('#btnEnvio1'); b.disabled = false;
+    if (!d.ok) { $('#falta').textContent = 'Não foi possível registrar: ' + (d.erro || 'tente de novo.'); $('#falta').hidden = false; return; }
+    ultimoEnviado = d.numero;
+    zerarPedido();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
   $('#btnEnvio1').addEventListener('click', () => {
     if (!verificar()) return;
+    if (BALCAO) {
+      if (esperando) return;
+      const d = new Date();
+      E.numero = String(d.getDate()).padStart(2, '0') + String(d.getMonth() + 1).padStart(2, '0') + '-B' + String(Math.floor(100 + Math.random() * 900));
+      const reg = registroPedido(); reg.origem = 'balcao';
+      esperando = E.numero; $('#btnEnvio1').disabled = true;
+      window.parent.postMessage({ tipo: 'balcao-pedido', pedido: reg }, location.origin);
+      setTimeout(() => { if (esperando === reg.numero) { esperando = null; $('#btnEnvio1').disabled = false; $('#falta').textContent = 'O painel não respondeu. Tente de novo.'; $('#falta').hidden = false; } }, 15000);
+      return;
+    }
     E.numero = novoNumero();
     gravarNoPainel(registroPedido());
     let texto = mensagemPedido();
@@ -664,7 +691,7 @@
   });
 
   function renderEnvio() {
-    $('#envioInfo').textContent = 'O pedido abre no WhatsApp do Leandro\'s já escrito. É só tocar em enviar.';
+    $('#envioInfo').textContent = BALCAO ? 'O pedido é registrado no painel como Balcão (sem WhatsApp).' : 'O pedido abre no WhatsApp do Leandro\'s já escrito. É só tocar em enviar.';
     $('#envioOk').hidden = !(ultimoEnviado && !E.carrinho.length);
     $('#okNumero').textContent = ultimoEnviado ? '#' + ultimoEnviado : '';
     $('#btnNovo').hidden = !E.carrinho.length && !Object.values(E.form).some((v) => (v || '').trim());
@@ -675,6 +702,12 @@
     salvar();
     if (soForm) { renderEnvio(); $('#falta').hidden = true; return; }
     renderTudo();
+  }
+  if (BALCAO) {
+    $('#btnEnvio1 span').textContent = 'Registrar pedido do balcão';
+    const ok = $('#envioOk');
+    ok.querySelector('strong').innerHTML = 'Pedido <b id="okNumero"></b> registrado! ✓';
+    ok.querySelector('span').textContent = 'Já está no painel como Balcão. Pode começar o próximo pedido.';
   }
   function renderTudo() { renderCarrinho(); renderOpcoes(); renderEnvio(); }
 
