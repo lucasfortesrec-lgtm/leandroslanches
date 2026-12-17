@@ -475,3 +475,5 @@ label.molho:has(input:checked)::after { border-color: var(--amarelo); background
 .ingredientes .opcao--check { position: relative; }
 .ingredientes .opcao--check[aria-checked="false"]::after { position: absolute; top: -9px; right: 10px; margin: 0; padding: 2px 9px; border: 2px solid #E3170A; box-shadow: 0 2px 6px rgba(20,20,20,.2); }
 @media (max-width: 360px) { .opcoes--duas .opcao { font-size: 13px; gap: 6px; padding: 8px; } }
+.modal__obs .modal__obs-dica { display: block; margin: 2px 0 6px; font-size: 13px; font-weight: 600; color: #3A2E10; line-height: 1.35; }
+.modal__obs-dica b { font-weight: 900; }
