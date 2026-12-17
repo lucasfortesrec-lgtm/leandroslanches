@@ -488,3 +488,16 @@ label.molho:has(input:checked)::after { border-color: var(--amarelo); background
 .cep__res { margin: 6px 0 0; font-size: 13px; font-weight: 700; color: #A3A3A3; }
 .cep__res--ok { color: #7EE2A0; }
 .cep__res--erro { color: #FF9C9C; }
+
+/* Forma de pagamento escolhida + campo de valor num contorno único */
+.pagamentos .pag[aria-checked="true"]:has(+ .parte:not([hidden])),
+.pagamentos .pag[aria-checked="true"]:has(+ .troco:not([hidden])) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom-color: transparent; }
+.pagamentos .pag[aria-checked="true"] + .parte:not([hidden]),
+.pagamentos .pag[aria-checked="true"] + .troco:not([hidden]) {
+  margin: -10px 0 0; padding: 0 14px 14px; background: #1F1F1F; border: 2px solid var(--amarelo); border-top: 0; border-radius: 0 0 14px 14px;
+}
+.pagamentos .pag[aria-checked="true"] + .troco.troco--dividido:not([hidden]) { padding: 0 14px 14px; }
+.pagamentos .pag[aria-checked="true"] + .parte .parte__campo,
+.pagamentos .pag[aria-checked="true"] + .troco .campo { padding-top: 2px; }
+.pagamentos .pag[aria-checked="true"] + .parte .parte__campo input,
+.pagamentos .pag[aria-checked="true"] + .troco .campo input { background: #2A2A2A; }
