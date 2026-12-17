@@ -227,7 +227,6 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .pag--pix { min-height: 76px; border-color: var(--amarelo); background: #2A2208; }
 .pag--pix .pag__txt strong { font-size: 20px; }
 .pag--pix[aria-checked="true"] { background: var(--amarelo); color: var(--preto); }
-.pag--pix:not([aria-checked="true"]) 
 .envio { margin-top: 22px; display: flex; flex-direction: column; gap: 10px; }
 .envio__falta { margin: 0; padding: 10px 12px; border-radius: 10px; background: #3A1A1A; color: #FFB4B4; font-weight: 700; font-size: 13px; }
 .envio__info { margin: 0; font-size: 13px; font-weight: 600; color: #D4D4D4; line-height: 1.45; }
@@ -421,7 +420,10 @@ label.molho:has(input:checked)::after { border-color: var(--amarelo); background
 .divisao { margin: 4px 0 0; padding: 10px 12px; border-radius: 10px; background: #262626; font-weight: 800; font-size: 14px; color: #C9F5DA; }
 .pagamentos--dividir .pag[aria-checked="true"] .pag__radio { background: currentColor; }
 .pagamentos--dividir .pag[aria-checked="true"] .pag__radio::after { content: '✓'; width: auto; height: auto; border-radius: 0; background: none; color: var(--preto); font-weight: 900; font-size: 14px; line-height: 1; }
-.pagamentos--dividir .pag--pix[aria-checked="true"] .pag__radio::after { color: var(--amarelo); }
+/* Ao dividir, o Pix fica igual às demais formas (sem destaque) */
+.pagamentos--dividir .pag--pix { min-height: 60px; border-color: #3A3A3A; background: #1F1F1F; color: var(--branco); }
+.pagamentos--dividir .pag--pix .pag__txt strong { font-size: 16px; }
+.pagamentos--dividir .pag--pix[aria-checked="true"] { border-color: var(--amarelo); }
 
 .troco__grade { display: grid; grid-template-columns: 1fr; gap: 10px; }
 .troco--dividido .troco__grade { grid-template-columns: 1fr 1fr; align-items: end; }
