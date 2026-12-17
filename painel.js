@@ -586,8 +586,7 @@
   }));
   // ---------- Pedido do balcão: o próprio site do cliente, aberto dentro do painel ----------
   function telaBalcao() {
-    C().innerHTML = `<div class="topo"><div><h1>Fazer Pedido</h1><p>A mesma tela que o cliente vê no site. Ao final, toque em <b>Registrar pedido do balcão</b>: ele entra no painel marcado como Balcão.</p></div></div>
-      <iframe class="balcao-site" id="balcaoSite" src="index.html?balcao=1&v=${Date.now().toString(36)}" title="Fazer Pedido"></iframe>`;
+    C().innerHTML = `<iframe class="balcao-site" id="balcaoSite" src="index.html?balcao=1&v=${Date.now().toString(36)}" title="Fazer Pedido"></iframe>`;
   }
   window.addEventListener('message', async (ev) => {
     const fr = $('#balcaoSite');
@@ -775,6 +774,7 @@
     const h = location.hash.replace(/^#/, '') || '/';
     const nome = h.startsWith('/cliente/') ? 'clientes' : (h.slice(1) || 'inicio');
     document.querySelectorAll('[data-rota]').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));
+    document.body.classList.toggle('tela-balcao', nome === 'balcao');
     const ativo = document.querySelector('[data-rota].ativo'), faixa = document.querySelector('.menu__links');
     if (ativo && faixa.scrollWidth > faixa.clientWidth) faixa.scrollLeft = ativo.offsetLeft - (faixa.clientWidth - ativo.offsetWidth) / 2;
     let p;
