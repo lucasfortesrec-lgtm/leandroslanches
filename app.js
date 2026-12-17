@@ -453,8 +453,10 @@
     $('.pagamentos').classList.toggle('pagamentos--dividir', !!E.dividir);
     $('.pagamentos').setAttribute('role', E.dividir ? 'group' : 'radiogroup');
     document.querySelectorAll('.pag').forEach((b) => { b.setAttribute('role', E.dividir ? 'checkbox' : 'radio'); b.setAttribute('aria-checked', String((E.dividir ? E.pags : fs).includes(b.dataset.pag))); });
-    $('#blocoEndereco').hidden = !entrega;
-    $('#tituloPagamento').textContent = (entrega ? '5' : '4') + '. Forma de pagamento';
+    const comEnd = entrega || BALCAO; // no painel o endereço aparece também na retirada
+    $('#blocoEndereco').hidden = !comEnd;
+    $('#tituloEndereco').textContent = '4. ' + (entrega ? 'Endereço de entrega' : 'Endereço do cliente') + (BALCAO ? ' (opcional)' : '');
+    $('#tituloPagamento').textContent = (comEnd ? '5' : '4') + '. Forma de pagamento';
     document.querySelectorAll('[data-pag="Débito"] small, [data-pag="Crédito"] small').forEach((s) => { s.textContent = entrega ? 'Na entrega, na maquininha' : 'Na retirada, na maquininha'; });
     renderTroco();
   }
@@ -548,7 +550,7 @@
     if (!BALCAO && !(f.nome || '').trim()) { falta.push('nome'); campos.push('nome'); }
     const nTel = (f.tel || '').replace(/\D/g, '').length;
     if (BALCAO ? (nTel > 0 && nTel < 10) : nTel < 10) { falta.push('telefone'); campos.push('tel'); }
-    if (E.modo === 'Entrega') {
+    if (E.modo === 'Entrega' && !BALCAO) { // no painel (balcão) o endereço é opcional
       ['rua', 'numero', 'bairro'].forEach((c) => { if (!(f[c] || '').trim()) campos.push(c); });
       if (campos.some((c) => ['rua', 'numero', 'bairro'].includes(c))) falta.push('endereço (rua, número e bairro)');
       if (!f.semComp && !(f.comp || '').trim()) { falta.push('complemento (ou marque "Não tenho complemento")'); campos.push('comp'); }
@@ -639,13 +641,14 @@
   // ---------- Registro do pedido no painel (Supabase) ----------
   function registroPedido() {
     const f = E.form, entrega = E.modo === 'Entrega', din = temDinheiro(), ps = partes();
+    const comEndereco = entrega || BALCAO;
     const limpa = (t, n) => ((t || '').trim().slice(0, n) || null);
     return {
       numero: E.numero, origem: 'site', recebimento: entrega ? 'Entrega' : 'Retirada',
       cliente_nome: limpa(f.nome, 120), cliente_tel: (f.tel || '').replace(/\D/g, '').slice(0, 13) || null,
-      rua: entrega ? limpa(f.rua, 200) : null, numero_end: entrega ? limpa(f.numero, 20) : null,
-      complemento: entrega && !f.semComp ? limpa(f.comp, 120) : null, sem_complemento: !!(entrega && f.semComp),
-      bairro: entrega ? limpa(f.bairro, 120) : null, referencia: entrega ? limpa(f.ref, 200) : null,
+      rua: comEndereco ? limpa(f.rua, 200) : null, numero_end: comEndereco ? limpa(f.numero, 20) : null,
+      complemento: comEndereco && !f.semComp ? limpa(f.comp, 120) : null, sem_complemento: !!(comEndereco && f.semComp && (f.rua || '').trim()),
+      bairro: comEndereco ? limpa(f.bairro, 120) : null, referencia: comEndereco ? limpa(f.ref, 200) : null,
       itens: E.carrinho.map((l) => {
         const it = ITENS[l.id];
         return {
