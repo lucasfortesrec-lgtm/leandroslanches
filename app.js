@@ -419,7 +419,13 @@
     $('#blocoTroco').hidden = !din;
     if (!din) return;
     const parte = parteDe('Dinheiro');
-    $('#blocoTroco label').firstChild.textContent = div ? `Vai pagar os ${dinheiro(Math.max(0, parte))} em dinheiro com quanto?` : 'Vai pagar com quanto?';
+    const pDin = ps.find((x) => x.forma === 'Dinheiro');
+    $('#blocoTroco').classList.toggle('troco--dividido', div);
+    $('#dinParte').hidden = !div || !!pDin.resto;
+    $('#dinResto').hidden = !div || !pDin.resto;
+    if (div && pDin.resto) $('#dinRestoValor').textContent = pDin.valor > 0 ? dinheiro(pDin.valor) : '—';
+    if (div && !pDin.resto && document.activeElement !== $('[data-valor="Dinheiro"]')) $('[data-valor="Dinheiro"]').value = E.form.v_Dinheiro || '';
+    $('#trocoRotulo').textContent = div ? 'Vai entregar quanto?' : 'Vai pagar com quanto?';
     const res = $('#trocoRes'), pago = valorPago();
     res.classList.remove('erro');
     if (div && parte <= 0) res.textContent = '';

@@ -421,3 +421,11 @@ label.molho:has(input:checked)::after { border-color: var(--amarelo); background
 .pagamentos--dividir .pag[aria-checked="true"] .pag__radio { background: currentColor; }
 .pagamentos--dividir .pag[aria-checked="true"] .pag__radio::after { content: '✓'; width: auto; height: auto; border-radius: 0; background: none; color: var(--preto); font-weight: 900; font-size: 14px; line-height: 1; }
 .pagamentos--dividir .pag--pix[aria-checked="true"] .pag__radio::after { color: var(--amarelo); }
+
+.troco__grade { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.troco--dividido .troco__grade { grid-template-columns: 1fr 1fr; align-items: end; }
+.troco--dividido { padding: 12px; border-radius: 14px; background: #1B1B1B; border: 2px solid #2E2E2E; }
+.troco__resto { display: flex; flex-direction: column; gap: 4px; padding-bottom: 6px; font-weight: 700; font-size: 13px; color: #E5E5E5; }
+.troco__resto strong { font-size: 22px; font-weight: 900; color: var(--amarelo); }
+.troco--dividido .troco__res { margin-top: 10px; }
+@media (max-width: 360px) { .troco--dividido .troco__grade { grid-template-columns: 1fr; } }

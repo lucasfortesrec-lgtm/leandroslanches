@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,600;0,700;0,800;0,900;1,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=66">
+  <link rel="stylesheet" href="style.css?v=67">
 </head>
 <body>
   <header class="topo">
@@ -123,12 +123,12 @@
             <button type="button" class="pag" data-pag="Dinheiro" role="radio">
               <span class="pag__radio"></span><span class="pag__txt"><strong>Dinheiro</strong><small>Pagamento em espécie, com troco</small></span>
             </button>
-            <div class="parte" data-parte="Dinheiro" hidden>
-              <label class="campo campo--full parte__campo">Quanto em dinheiro?<input data-valor="Dinheiro" inputmode="decimal" autocomplete="off" placeholder="Ex.: 30,00"></label>
-              <p class="parte__resto" aria-live="polite"></p>
-            </div>
             <div class="troco" id="blocoTroco" hidden>
-              <label class="campo campo--full">Vai pagar com quanto?<input id="troco" inputmode="decimal" autocomplete="off" placeholder="Ex.: 100,00"></label>
+              <div class="troco__grade">
+                <label class="campo parte__campo" id="dinParte">Valor em dinheiro<input data-valor="Dinheiro" inputmode="decimal" autocomplete="off" placeholder="Ex.: 30,00"></label>
+                <div class="troco__resto" id="dinResto" hidden><span>Em dinheiro</span><strong id="dinRestoValor"></strong></div>
+                <label class="campo" id="dinEntrega"><span id="trocoRotulo">Vai pagar com quanto?</span><input id="troco" inputmode="decimal" autocomplete="off" placeholder="Ex.: 100,00"></label>
+              </div>
               <p class="troco__res" id="trocoRes" aria-live="polite"></p>
             </div>
             <button type="button" class="pag" data-pag="Débito" role="radio">
@@ -202,6 +202,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="cardapio.js?v=65"></script>
-  <script src="app.js?v=66"></script>
+  <script src="app.js?v=67"></script>
 </body>
 </html>
