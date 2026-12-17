@@ -276,14 +276,18 @@
   async function telaClientes() {
     carregando();
     const cs = clientesDe(porOrigem(await carregar(filtro.periodo)));
-    C().innerHTML = `<div class="topo"><div><h1>Clientes</h1><p>${cs.length} clientes · ${esc(PERIODOS[filtro.periodo])}</p></div>
-      <label class="campo" style="min-width:260px">Buscar<input type="search" id="busca" placeholder="Nome, telefone ou bairro" style="background:#FFF;color:#141414;border-color:#141414"></label></div>
+    C().innerHTML = `<div class="topo"><div><h1>Clientes</h1><p>${cs.length} clientes · ${esc(PERIODOS[filtro.periodo])}</p></div></div>
+      <label class="busca"><span class="sr">Pesquisar cliente</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" id="busca" placeholder="Pesquisar cliente: nome, telefone ou bairro" autocomplete="off"><button type="button" class="busca__limpar" id="buscaCliLimpar" aria-label="Limpar pesquisa" hidden>✕</button></label>
       <div class="topo">${filtrosHTML()}</div><div class="card" id="listaCli">${tabelaClientes(cs)}</div>`;
     ligarFiltros(C());
-    $('#busca').addEventListener('input', (e) => {
-      const q = e.target.value.toLowerCase().trim(), qd = q.replace(/\D/g, '');
-      $('#listaCli').innerHTML = tabelaClientes(cs.filter((c) => !q || (c.nome || '').toLowerCase().includes(q) || (c.bairro || '').toLowerCase().includes(q) || (qd && c.tel.includes(qd))));
-    });
+    const campo = $('#busca');
+    const filtrar = () => {
+      const q = semAcento(campo.value).trim(), qd = q.replace(/\D/g, '');
+      $('#buscaCliLimpar').hidden = !q;
+      $('#listaCli').innerHTML = tabelaClientes(cs.filter((c) => !q || semAcento(c.nome).includes(q) || semAcento(c.bairro).includes(q) || (qd && c.tel.includes(qd))));
+    };
+    campo.addEventListener('input', filtrar);
+    $('#buscaCliLimpar').addEventListener('click', () => { campo.value = ''; filtrar(); campo.focus(); });
   }
 
   async function telaCliente(tel) {
