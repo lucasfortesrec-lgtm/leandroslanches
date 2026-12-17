@@ -440,7 +440,9 @@
   }
   const parteDe = (f) => (partes().find((p) => p.forma === f) || { valor: 0 }).valor;
   const temDinheiro = () => formas().includes('Dinheiro');
-  const valorPago = () => numero(E.form.troco);
+  // Dividido com valor digitado em dinheiro: o cliente entrega exatamente esse valor (um campo só, sem troco)
+  const dinSoValor = () => dividido() && !(partes().find((x) => x.forma === 'Dinheiro') || {}).resto;
+  const valorPago = () => (dinSoValor() ? parteDe('Dinheiro') : numero(E.form.troco));
   const troco = () => r2(valorPago() - parteDe('Dinheiro'));
   const nomeForma = (f) => (f === 'Pix' ? 'Pix' : f === 'Dinheiro' ? 'dinheiro' : 'cartão de ' + f.toLowerCase());
   function renderTroco() {
@@ -472,14 +474,17 @@
     const pDin = ps.find((x) => x.forma === 'Dinheiro');
     $('#blocoTroco').classList.toggle('troco--dividido', div);
     $('#dinParte').hidden = !div || !!pDin.resto;
-    $('#dinResto').hidden = !div || !pDin.resto;
+    $('#dinResto').hidden = true; // um campo só: o valor da parte em dinheiro aparece na mensagem abaixo
     if (div && pDin.resto) $('#dinRestoValor').textContent = pDin.valor > 0 ? dinheiro(pDin.valor) : '—';
     if (div && !pDin.resto && document.activeElement !== $('[data-valor="Dinheiro"]')) $('[data-valor="Dinheiro"]').value = E.form.v_Dinheiro || '';
     $('#trocoRotulo').textContent = div ? 'Vai entregar quanto?' : 'Vai pagar com quanto?';
+    const soValor = div && !pDin.resto;
+    $('#dinEntrega').hidden = soValor;
+    $('#blocoTroco').classList.toggle('troco--um', div);
     const res = $('#trocoRes'), pago = valorPago();
     res.classList.remove('erro');
-    if (div && parte <= 0) res.textContent = '';
-    else if (!pago) res.textContent = div ? 'Digite o valor que vai entregar em dinheiro.' : `Total do pedido: ${dinheiro(total())}. Digite o valor que vai entregar.`;
+    if ((div && parte <= 0) || soValor) res.textContent = '';
+    else if (!pago) res.textContent = div ? `Parte em dinheiro: ${dinheiro(parte)}. Digite o valor que vai entregar.` : `Total do pedido: ${dinheiro(total())}. Digite o valor que vai entregar.`;
     else if (troco() < 0) { res.textContent = `Faltam ${dinheiro(-troco())} para completar ${div ? 'a parte em dinheiro' : 'o total do pedido'} (${dinheiro(parte)}).`; res.classList.add('erro'); }
     else if (troco() === 0) res.textContent = 'Valor exato: sem troco.';
     else res.textContent = `Seu troco: ${dinheiro(troco())}`;

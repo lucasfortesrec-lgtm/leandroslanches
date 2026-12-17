@@ -429,6 +429,8 @@ label.molho:has(input:checked)::after { border-color: var(--amarelo); background
 .troco__resto { display: flex; flex-direction: column; gap: 4px; padding-bottom: 6px; font-weight: 700; font-size: 13px; color: #E5E5E5; }
 .troco__resto strong { font-size: 22px; font-weight: 900; color: var(--amarelo); }
 .troco--dividido .troco__res { margin-top: 10px; }
+.troco--um .troco__grade { grid-template-columns: 1fr; }
+.troco--um .troco__res:empty { display: none; }
 @media (max-width: 360px) { .troco--dividido .troco__grade { grid-template-columns: 1fr; } }
 
 /* ---------- Fotos dos produtos (câmera no lugar do "+") ---------- */
