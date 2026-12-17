@@ -462,18 +462,18 @@ label.molho:has(input:checked)::after { border-color: var(--amarelo); background
 
 /* Personalizado: tudo vem marcado; o que o cliente tira fica riscado em vermelho */
 .ingredientes .opcao--check { transition: background-color .2s ease, color .2s ease, border-color .2s ease; }
-.ingredientes .opcao--check[aria-checked="false"] { background: #E3170A; border-color: #E3170A; color: #FFFFFF; box-shadow: 0 4px 14px rgba(227, 23, 10, .35); }
+.ingredientes .opcao--check[aria-checked="false"] { background: #B5160C; border-color: #B5160C; color: #FFFFFF; box-shadow: 0 4px 14px rgba(181, 22, 12, .35); }
 .ingredientes .opcao--check[aria-checked="false"] .opcao__nome { flex: 1; text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: #FFFFFF; }
 .ingredientes .opcao--check[aria-checked="false"] .opcao__marca { background: #FFFFFF; border-color: #FFFFFF; }
-.ingredientes .opcao--check[aria-checked="false"] .opcao__marca::after { content: '✕'; color: #E3170A; font-weight: 900; }
-.ingredientes .opcao--check[aria-checked="false"]::after { content: 'SEM'; margin-left: auto; padding: 3px 8px; border-radius: 999px; background: #FFFFFF; color: #E3170A; font-size: 11px; font-weight: 900; letter-spacing: .04em; }
+.ingredientes .opcao--check[aria-checked="false"] .opcao__marca::after { content: '✕'; color: #B5160C; font-weight: 900; }
+.ingredientes .opcao--check[aria-checked="false"]::after { content: 'SEM'; margin-left: auto; padding: 3px 8px; border-radius: 999px; background: #FFFFFF; color: #B5160C; font-size: 11px; font-weight: 900; letter-spacing: .04em; }
 .linha__extra s { text-decoration-thickness: 2px; text-decoration-color: #FF3B30; color: #FF6B60; }
-.ingredientes h3 small.tirados { background: #E3170A; color: #FFFFFF; }
+.ingredientes h3 small.tirados { background: #B5160C; color: #FFFFFF; }
 .opcoes--duas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .opcoes--duas .opcao { min-width: 0; }
 .opcoes--duas .opcao__nome { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
 .ingredientes .opcao--check { position: relative; }
-.ingredientes .opcao--check[aria-checked="false"]::after { position: absolute; top: -9px; right: 10px; margin: 0; padding: 2px 9px; border: 2px solid #E3170A; box-shadow: 0 2px 6px rgba(20,20,20,.2); }
+.ingredientes .opcao--check[aria-checked="false"]::after { position: absolute; top: -9px; right: 10px; margin: 0; padding: 2px 9px; border: 2px solid #B5160C; box-shadow: 0 2px 6px rgba(20,20,20,.2); }
 @media (max-width: 360px) { .opcoes--duas .opcao { font-size: 13px; gap: 6px; padding: 8px; } }
 .modal__obs .modal__obs-dica { display: block; margin: 2px 0 6px; font-size: 13px; font-weight: 600; color: #3A2E10; line-height: 1.35; }
 .modal__obs-dica b { font-weight: 900; }
