@@ -42,32 +42,32 @@ const ADICIONAIS = [
 const CARDAPIO = [
   {
     id: 'xis', titulo: 'Xis Prensado', itens: [
-      { id: 'xsimples', nome: 'X Simples', preco: 23, desc: 'Pão, hambúrguer, ovo, queijo, apresuntado, maionese, ketchup e mostarda', adicionais: true },
-      { id: 'xsalada', nome: 'X Salada', preco: 27, desc: 'Pão, hambúrguer, ovo, tomate, alface, milho, ervilha, queijo, apresuntado, maionese, ketchup e mostarda', adicionais: true },
-      { id: 'xgalinha', nome: 'X Galinha', preco: 27, desc: 'Pão, frango, ovo, ' + BASE, adicionais: true,
+      { id: 'xsimples', fixos: ['Hambúrguer'], nome: 'X Simples', preco: 23, desc: 'Pão, hambúrguer, ovo, queijo, apresuntado, maionese, ketchup e mostarda', adicionais: true },
+      { id: 'xsalada', fixos: ['Hambúrguer'], nome: 'X Salada', preco: 27, desc: 'Pão, hambúrguer, ovo, tomate, alface, milho, ervilha, queijo, apresuntado, maionese, ketchup e mostarda', adicionais: true },
+      { id: 'xgalinha', fixos: ['Frango'], nome: 'X Galinha', preco: 27, desc: 'Pão, frango, ovo, ' + BASE, adicionais: true,
         variantes: [{ nome: 'Desfiado', preco: 27 }, { nome: 'Bife', preco: 29 }] },
-      { id: 'xbacon', nome: 'X Bacon', preco: 35, desc: 'Pão, hambúrguer, bacon picado, ovo, ' + BASE, adicionais: true },
-      { id: 'xcalabresa', nome: 'X Calabresa', preco: 27, desc: 'Pão, calabresa, ovo, ' + BASE, adicionais: true },
-      { id: 'xlombinho', nome: 'X Lombinho', preco: 29, desc: 'Pão, lombo suíno, ovo, ' + BASE, adicionais: true },
-      { id: 'xcoracao', nome: 'X Coração', preco: 38, desc: 'Pão, coração de frango, ovo, ' + BASE, adicionais: true },
-      { id: 'xcarne', nome: 'X Carne', preco: 38, desc: 'Pão, carne (contra filé), ovo, ' + BASE, adicionais: true },
-      { id: 'xfile', nome: 'X Filé Mignon', preco: 45, desc: 'Pão, filé mignon, ovo, ' + BASE, adicionais: true },
+      { id: 'xbacon', fixos: ['Hambúrguer', 'Bacon picado'], nome: 'X Bacon', preco: 35, desc: 'Pão, hambúrguer, bacon picado, ovo, ' + BASE, adicionais: true },
+      { id: 'xcalabresa', fixos: ['Calabresa'], nome: 'X Calabresa', preco: 27, desc: 'Pão, calabresa, ovo, ' + BASE, adicionais: true },
+      { id: 'xlombinho', fixos: ['Lombo suíno'], nome: 'X Lombinho', preco: 29, desc: 'Pão, lombo suíno, ovo, ' + BASE, adicionais: true },
+      { id: 'xcoracao', fixos: ['Coração de frango'], nome: 'X Coração', preco: 38, desc: 'Pão, coração de frango, ovo, ' + BASE, adicionais: true },
+      { id: 'xcarne', fixos: ['Carne (contra filé)'], nome: 'X Carne', preco: 38, desc: 'Pão, carne (contra filé), ovo, ' + BASE, adicionais: true },
+      { id: 'xfile', fixos: ['Filé mignon'], nome: 'X Filé Mignon', preco: 45, desc: 'Pão, filé mignon, ovo, ' + BASE, adicionais: true },
       { id: 'xcasa', nome: 'X da Casa', preco: 52, desc: 'Pão, hambúrguer, filé mignon, frango, coração, calabresa, bacon, ovo, milho, ervilha, alface, tomate, queijo, apresuntado, maionese, ketchup e mostarda', adicionais: true },
       { id: 'xcalifornia', nome: 'X Califórnia', preco: 37, desc: 'Pão, hambúrguer, figo, abacaxi, pêssego, ovo, ' + BASE, adicionais: true,
-        fixos: ['Figo', 'Abacaxi', 'Pêssego'] },
-      { id: 'xvegetariano', nome: 'X Vegetariano', preco: 33, desc: 'Pão, hambúrguer vegetariano, ' + BASE, adicionais: true }
+        fixos: ['Hambúrguer', 'Figo', 'Abacaxi', 'Pêssego'] },
+      { id: 'xvegetariano', fixos: ['Hambúrguer vegetariano'], nome: 'X Vegetariano', preco: 33, desc: 'Pão, hambúrguer vegetariano, ' + BASE, adicionais: true }
     ]
   },
   {
     id: 'cachorro', titulo: 'Cachorro Quente', info: 'Prensado na chapa', itens: [
-      { id: 'cachorrao', nome: 'Cachorrão', preco: 24, desc: 'Pão, 2 salsichas, ' + BASE, adicionais: true },
-      { id: 'cachorraocal', nome: 'Cachorrão Calabresa', preco: 26, desc: 'Pão, 2 calabresas, ' + BASE, adicionais: true }
+      { id: 'cachorrao', fixos: ['2 salsichas'], nome: 'Cachorrão', preco: 24, desc: 'Pão, 2 salsichas, ' + BASE, adicionais: true },
+      { id: 'cachorraocal', fixos: ['2 calabresas'], nome: 'Cachorrão Calabresa', preco: 26, desc: 'Pão, 2 calabresas, ' + BASE, adicionais: true }
     ]
   },
   {
     id: 'torradas', titulo: 'Torradas', info: 'Prensado na chapa', itens: [
       { id: 'tsimples', nome: 'Torrada Simples', preco: 10, desc: 'Pão de forma (2 fatias), queijo, apresuntado, maionese', adicionais: true },
-      { id: 'tovo', nome: 'Torrada Simples com Ovo', preco: 12, desc: 'Pão de forma (2 fatias), ovo, queijo, apresuntado, maionese', adicionais: true },
+      { id: 'tovo', fixos: ['Ovo'], nome: 'Torrada Simples com Ovo', preco: 12, desc: 'Pão de forma (2 fatias), ovo, queijo, apresuntado, maionese', adicionais: true },
       { id: 'tespecial', nome: 'Torrada Especial', preco: 21, desc: 'Pão de forma (3 fatias), (frango / calabresa / hambúrguer), ovo, queijo, apresuntado, milho, ervilha, alface, tomate, maionese, ketchup e mostarda', adicionais: true,
         variantes: [{ nome: 'Frango', preco: 21 }, { nome: 'Calabresa', preco: 21 }, { nome: 'Hambúrguer', preco: 21 }] },
       { id: 'tfile', nome: 'Torrada do Chefe', preco: 24, desc: 'Pão de forma (3 fatias), (filé mignon / coração / contra filé), ovo, queijo, apresuntado, milho, ervilha, alface, tomate, maionese, ketchup e mostarda', adicionais: true,

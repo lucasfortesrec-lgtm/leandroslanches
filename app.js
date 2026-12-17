@@ -221,12 +221,14 @@
     const caixa = $('#mIngredientes');
     if (caixa) {
       const lista = ingredientes(ITENS[M.id], M.v);
-      const fixos = ITENS[M.id].fixos || [];
+      // Itens principais não saem: os fixos do cardápio e a opção escolhida (ex.: o frango da Torrada Especial)
+      const itM = ITENS[M.id], variante = itM.variantes && M.v >= 0 && /\(.*\/.*\)/.test(itM.desc || '') ? itM.variantes[M.v].nome : null;
+      const fixos = (itM.fixos || []).concat(variante ? [variante.charAt(0).toUpperCase() + variante.slice(1)] : []);
       M.sem = M.sem.filter((n) => lista.includes(n) && !fixos.includes(n));
       caixa.firstElementChild.innerHTML = `
         <h3>Tire o que não quiser <small${M.sem.length ? ' class="tirados"' : ''}>${M.sem.length ? M.sem.length + (M.sem.length === 1 ? ' tirado' : ' tirados') : 'Tudo incluído'}</small></h3>
         ${lista.length ? `<div class="opcoes opcoes--duas">${lista.map((n) => fixos.includes(n)
-          ? `<div class="opcao opcao--check opcao--fixo" role="checkbox" aria-checked="true" aria-disabled="true"><span class="opcao__marca"></span><span class="opcao__nome">${esc(n)}<small>sempre vai</small></span></div>`
+          ? `<div class="opcao opcao--check opcao--fixo" role="checkbox" aria-checked="true" aria-disabled="true"><span class="opcao__marca"></span><span class="opcao__nome">${esc(n)}<small>item principal</small></span></div>`
           : `<button type="button" class="opcao opcao--check" role="checkbox" aria-checked="${!M.sem.includes(n)}" aria-label="${esc(n)}${M.sem.includes(n) ? ' (tirado)' : ''}" data-ing="${esc(n)}"><span class="opcao__marca"></span><span class="opcao__nome">${esc(n)}</span></button>`).join('')}</div>`
           : '<p class="ingredientes__nota">Escreva nas observações como quer o lanche.</p>'}`;
       caixa.classList.toggle('aberto', !M.c);
