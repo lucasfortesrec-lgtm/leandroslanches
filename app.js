@@ -46,6 +46,21 @@
   const qtdTotal = () => E.carrinho.reduce((a, l) => a + l.q, 0);
 
   // ---------- Cardápio ----------
+  function alternarFotos(cam) {
+    const caixa = document.getElementById(cam.getAttribute('aria-controls'));
+    const abrir = cam.getAttribute('aria-expanded') !== 'true';
+    if (abrir) {
+      // As imagens só carregam na primeira vez que a câmera é tocada; se uma falhar, some sem afetar o pedido
+      caixa.querySelectorAll('img[data-src]').forEach((img) => {
+        img.addEventListener('error', () => { img.remove(); if (!caixa.querySelector('img')) fecharFotos(cam, caixa); }, { once: true });
+        img.src = img.dataset.src; img.removeAttribute('data-src');
+      });
+    }
+    cam.setAttribute('aria-expanded', String(abrir));
+    cam.setAttribute('aria-label', (abrir ? 'Fechar foto de ' : 'Ver foto de ') + ITENS[cam.dataset.cam].nome);
+    caixa.classList.toggle('aberto', abrir);
+  }
+  function fecharFotos(cam, caixa) { cam.setAttribute('aria-expanded', 'false'); caixa.classList.remove('aberto'); }
   function montarCardapio() {
     $('#cats').innerHTML = CARDAPIO.map((s) => `<a href="#sec-${s.id}" data-sec="${s.id}">${esc(s.titulo)}</a>`).join('');
     $('#cardapio').innerHTML = CARDAPIO.map((s) => `
@@ -55,7 +70,8 @@
         ${s.itens.map((it) => {
           const varia = it.variantes && it.variantes.some((v) => v.preco !== it.variantes[0].preco);
           const p = it.variantes ? Math.min(...it.variantes.map((v) => v.preco)) : it.preco;
-          return `
+          const fotos = it.fotos && it.fotos.length;
+          const botao = `
           <button type="button" class="item" data-id="${it.id}" aria-label="${esc(it.nome)}, ${varia ? 'a partir de ' : ''}${dinheiro(p)}. Toque para adicionar">
             <span class="item__corpo">
               <span class="item__linha">
@@ -65,12 +81,32 @@
               </span>
               ${it.desc ? `<span class="item__desc" style="display:block">${esc(it.desc)}</span>` : ''}
             </span>
-            <span class="item__add" aria-hidden="true">+<span class="item__badge" data-badge="${it.id}" hidden></span></span>
+            <span class="item__add${fotos ? ' item__add--vaga' : ''}" aria-hidden="true">+${fotos ? '' : `<span class="item__badge" data-badge="${it.id}" hidden></span>`}</span>
           </button>`;
+          if (!fotos) return botao;
+          // Produto com fotos: a câmera (no lugar do "+") abre as fotos abaixo do card, sem mexer no pedido
+          const larg = it.fotos.reduce((a, f) => a + f.w, 0) / it.fotos.length;
+          return `
+          <div class="item-foto">
+            <div class="item-foto__linha">${botao}
+              <button type="button" class="item__add item__cam" data-cam="${it.id}" aria-expanded="false" aria-controls="fotos-${it.id}" aria-label="Ver foto de ${esc(it.nome)}">
+                <svg class="item__cam-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.3-1.9c.2-.3.5-.4.8-.4h3.6c.3 0 .6.1.8.4L15.9 6h1.6A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12.5" r="3.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                <span class="item__badge" data-badge="${it.id}" hidden></span>
+              </button>
+            </div>
+            <div class="item__fotos" id="fotos-${it.id}" data-fotos="${it.id}">
+              <div class="item__fotos-dentro"><div class="item__fotos-fila" style="--gw:${Math.round(larg)}">
+                ${it.fotos.map((f) => `<img data-src="${esc(f.src)}" alt="${esc(f.alt)}" width="${f.w}" height="${f.h}" style="--h:${f.h}" decoding="async">`).join('')}
+              </div></div>
+            </div>
+          </div>`;
         }).join('')}
       </section>`).join('');
 
     $('#cardapio').addEventListener('click', (e) => {
+      // Câmera ou a própria foto: abre/fecha as fotos (nunca mexe no pedido)
+      const cam = e.target.closest('[data-cam]') || (e.target.closest('.item__fotos') && e.target.closest('.item-foto').querySelector('[data-cam]'));
+      if (cam) return alternarFotos(cam);
       const b = e.target.closest('.item');
       if (!b) return;
       const it = ITENS[b.dataset.id];

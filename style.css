@@ -429,3 +429,32 @@ label.molho:has(input:checked)::after { border-color: var(--amarelo); background
 .troco__resto strong { font-size: 22px; font-weight: 900; color: var(--amarelo); }
 .troco--dividido .troco__res { margin-top: 10px; }
 @media (max-width: 360px) { .troco--dividido .troco__grade { grid-template-columns: 1fr; } }
+
+/* ---------- Fotos dos produtos (câmera no lugar do "+") ---------- */
+.item-foto__linha { position: relative; }
+.item__add--vaga { visibility: hidden; }
+.item__cam { position: absolute; right: 0; top: 50%; transform: translateY(-50%); border: 0; padding: 0; cursor: pointer; transition: transform .25s ease, box-shadow .2s ease; }
+.item__cam-ico { width: 22px; height: 22px; transition: transform .25s ease; }
+.item__cam[aria-expanded="true"] { box-shadow: 0 0 0 3px var(--branco); }
+.item__cam[aria-expanded="true"] .item__cam-ico { transform: rotate(90deg); }
+.item__cam:focus-visible { outline: 3px solid var(--preto); outline-offset: 3px; }
+@media (hover: hover) {
+  .item-foto__linha:hover .item::before { opacity: 1; transform: none; }
+  .item-foto__linha:hover .item__corpo { transform: translateX(6px); }
+  .item-foto__linha:hover .item__cam { transform: translateY(-50%) scale(1.12); }
+  .item-foto__linha:hover .item__cam-ico { transform: rotate(90deg); }
+}
+.item__cam:active { transform: translateY(-50%) scale(.94); }
+.item__fotos { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s ease; }
+.item__fotos.aberto { grid-template-rows: 1fr; }
+.item__fotos-dentro { overflow: hidden; min-height: 0; }
+.item__fotos-fila {
+  --k: .5; display: flex; justify-content: center; align-items: flex-end; flex-wrap: nowrap;
+  gap: calc(var(--gw) * var(--k) * .13 * 1px); padding: 6px 0 18px; cursor: zoom-out;
+  opacity: 0; transform: translateY(-10px); transition: opacity .4s ease, transform .4s ease;
+}
+.item__fotos.aberto .item__fotos-fila { opacity: 1; transform: none; }
+.item__fotos img { display: block; flex: none; width: auto; max-width: none; height: calc(var(--h) * var(--k) * 1px); }
+@media (max-width: 767px) { .item__fotos-fila { --k: .42; } }
+@media (max-width: 340px) { .item__fotos-fila { --k: .38; } }
+@media (prefers-reduced-motion: reduce) { .item__fotos, .item__fotos-fila, .item__cam, .item__cam-ico { transition: none; } }

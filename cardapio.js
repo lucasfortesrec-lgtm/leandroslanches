@@ -38,6 +38,7 @@ const ADICIONAIS = [
 // variantes: o cliente escolhe uma (ex.: desfiado ou bife)
 // adicionais: true = mostra a lista de adicionais na tela do produto
 // fixos: ingredientes que não podem ser tirados no lanche personalizado
+// fotos: imagens do produto (WebP, fundo transparente) mostradas ao tocar na câmera; sem fotos, o botão é o "+"
 const CARDAPIO = [
   {
     id: 'xis', titulo: 'Xis Prensado', itens: [
@@ -76,21 +77,21 @@ const CARDAPIO = [
   },
   {
     id: 'bebidas', titulo: 'Bebidas', itens: [
-      { id: 'refrilata', nome: 'Refri lata 350ml', preco: 8, bebida: true,
+      { id: 'refrilata', fotos: [{ src: 'foto-lata-coca.webp', w: 170, h: 334, alt: 'Coca-Cola lata' }, { src: 'foto-lata-guarana.webp', w: 164, h: 338, alt: 'Guaraná Antarctica lata' }, { src: 'foto-lata-fanta.webp', w: 163, h: 333, alt: 'Fanta Laranja lata' }], nome: 'Refri lata 350ml', preco: 8, bebida: true,
         variantes: [{ nome: 'Coca-Cola', preco: 8 }, { nome: 'Coca-Cola Zero', preco: 8 }, { nome: 'Guaraná', preco: 8 }, { nome: 'Fanta Laranja', preco: 8 }, { nome: 'Fanta Uva', preco: 8 }, { nome: 'Sprite', preco: 8 }] },
-      { id: 'refri600', nome: 'Refri 600ml', preco: 11, bebida: true,
+      { id: 'refri600', fotos: [{ src: 'foto-600-coca.webp', w: 104, h: 329, alt: 'Coca-Cola 600ml' }], nome: 'Refri 600ml', preco: 11, bebida: true,
         variantes: [{ nome: 'Coca-Cola', preco: 11 }, { nome: 'Coca-Cola Zero', preco: 11 }, { nome: 'Guaraná Antarctica', preco: 11 }, { nome: 'Guaraná Pureza', preco: 11 }] },
-      { id: 'refri15', nome: 'Refri 1,5L', preco: 18, bebida: true,
+      { id: 'refri15', fotos: [{ src: 'foto-15-coca.webp', w: 111, h: 337, alt: 'Coca-Cola 1,5L' }, { src: 'foto-15-guarana.webp', w: 114, h: 336, alt: 'Guaraná Antarctica 1,5L' }], nome: 'Refri 1,5L', preco: 18, bebida: true,
         variantes: [{ nome: 'Coca-Cola', preco: 18 }, { nome: 'Coca-Cola Zero', preco: 18 }, { nome: 'Guaraná Antarctica', preco: 18 }] },
       { id: 'sucolata', nome: 'Suco Del Valle lata', preco: 8, bebida: true,
         variantes: [{ nome: 'Pêssego', preco: 8 }, { nome: 'Uva', preco: 8 }, { nome: 'Goiaba', preco: 8 }, { nome: 'Maracujá', preco: 8 }] },
-      { id: 'suconatural', nome: 'Suco integral Citrovida 300ml', preco: 8, bebida: true,
+      { id: 'suconatural', fotos: [{ src: 'foto-suco-laranja.webp', w: 202, h: 302, alt: 'Copo de suco de laranja' }, { src: 'foto-suco-uva.webp', w: 200, h: 302, alt: 'Copo de suco de uva' }], nome: 'Suco integral Citrovida 300ml', preco: 8, bebida: true,
         variantes: [{ nome: 'Laranja', preco: 8 }, { nome: 'Uva', preco: 8 }, { nome: 'Goiaba', preco: 8 }] },
-      { id: 'agua', nome: 'Água mineral 500ml', preco: 5, bebida: true, escolha: 'Com ou sem gás?',
+      { id: 'agua', fotos: [{ src: 'foto-agua-1.webp', w: 112, h: 254, alt: 'Água mineral 500ml' }, { src: 'foto-agua-2.webp', w: 112, h: 254, alt: 'Água mineral 500ml' }], nome: 'Água mineral 500ml', preco: 5, bebida: true, escolha: 'Com ou sem gás?',
         variantes: [{ nome: 'Com gás', preco: 5 }, { nome: 'Sem gás', preco: 5 }] },
-      { id: 'brahma', nome: 'Brahma 350ml', preco: 8 },
-      { id: 'original', nome: 'Original 350ml', preco: 10 },
-      { id: 'heineken', nome: 'Heineken 350ml', preco: 11 }
+      { id: 'brahma', fotos: [{ src: 'foto-brahma.webp', w: 180, h: 328, alt: 'Brahma lata' }], nome: 'Brahma 350ml', preco: 8 },
+      { id: 'original', fotos: [{ src: 'foto-original.webp', w: 180, h: 328, alt: 'Original lata' }], nome: 'Original 350ml', preco: 10 },
+      { id: 'heineken', fotos: [{ src: 'foto-heineken.webp', w: 181, h: 328, alt: 'Heineken lata' }], nome: 'Heineken 350ml', preco: 11 }
     ]
   }
 ];
