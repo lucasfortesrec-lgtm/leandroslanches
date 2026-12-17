@@ -234,7 +234,7 @@
         .concat(variante ? [variante.charAt(0).toUpperCase() + variante.slice(1)] : []);
       M.sem = M.sem.filter((n) => lista.includes(n) && !fixos.includes(n));
       caixa.firstElementChild.innerHTML = `
-        <h3>Tire o que não quiser <small${M.sem.length ? ' class="tirados"' : ''}>${M.sem.length ? M.sem.length + (M.sem.length === 1 ? ' tirado' : ' tirados') : 'Tudo incluído'}</small></h3>
+        <h3>Tire o que não quiser <small${M.sem.length ? ' class="tirados"' : ''}>${M.sem.length ? M.sem.length + (M.sem.length === 1 ? ' retirado' : ' retirados') : 'Tudo incluído'}</small></h3>
         ${lista.length ? `<div class="opcoes opcoes--duas">${lista.map((n) => fixos.includes(n)
           ? `<div class="opcao opcao--check opcao--fixo" role="checkbox" aria-checked="true" aria-disabled="true"><span class="opcao__marca"></span><span class="opcao__nome">${esc(n)}<small>item principal</small></span></div>`
           : `<button type="button" class="opcao opcao--check" role="checkbox" aria-checked="${!M.sem.includes(n)}" aria-label="${esc(n)}${M.sem.includes(n) ? ' (tirado)' : ''}" data-ing="${esc(n)}"><span class="opcao__marca"></span><span class="opcao__nome">${esc(n)}</span></button>`).join('')}</div>`
