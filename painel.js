@@ -701,18 +701,24 @@
     carregando();
     const { usuarios } = await fnUsuarios({ acao: 'listar' });
     const dataHora = (iso) => (iso ? dataBR(iso) + ' ' + horaBR(iso) : '');
-    C().innerHTML = `<div class="topo"><div><h1>Usuários</h1><p>Quem pode entrar no painel. Cada pessoa recebe um convite por e-mail e cria a própria senha.</p></div></div>
+    C().innerHTML = `<div class="topo"><div><h1>Usuários</h1><p>Quem pode entrar no painel. Crie o acesso com uma senha ou envie um convite por e-mail.</p></div></div>
       <form class="card" id="formConvite" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end">
-        <h2 style="grid-column:1/-1;margin:0">Convidar pessoa</h2>
+        <h2 style="grid-column:1/-1;margin:0">Criar novo usuário</h2>
+        <div class="pilulas" role="radiogroup" aria-label="Como criar" style="grid-column:1/-1">
+          <button type="button" class="pilula" role="radio" data-umodo="senha" aria-checked="true">Criar com senha</button>
+          <button type="button" class="pilula" role="radio" data-umodo="convite" aria-checked="false">Enviar convite por e-mail</button>
+        </div>
+        <p id="uDica" style="grid-column:1/-1;margin:0;color:#5C4A1F;font-size:13px"></p>
         <label class="campo">Nome<input id="uNome" maxlength="80" required placeholder="Ex.: Leandro"></label>
-        <label class="campo">E-mail<input id="uEmail" type="email" maxlength="120" required placeholder="nome@email.com"></label>
+        <label class="campo">E-mail<input id="uEmail" type="email" maxlength="120" required placeholder="nome@email.com" autocomplete="off"></label>
+        <label class="campo" id="uSenhaBox" for="uSenha">Senha (mínimo 8 caracteres)<span class="senha"><input type="password" id="uSenha" minlength="8" maxlength="72" autocomplete="new-password" placeholder="Senha de acesso"><button type="button" class="olho" data-olho aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.1 1.5 12c1.2 2.9 5 7 10.5 7s9.3-4.1 10.5-7C21.3 9.1 17.5 5 12 5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path class="olho__risco" d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></span></label>
         <label class="check"><input type="checkbox" id="uAdmin">Administrador (pode gerenciar usuários)</label>
-        <button class="btn btn--amarelo" id="uEnviar" style="min-height:46px">Enviar convite</button>
+        <button class="btn btn--amarelo" id="uEnviar" style="min-height:46px">Criar usuário</button>
       </form>
       <div class="card"><h2>Equipe (${usuarios.length})</h2><div class="tabela-box"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Tipo</th><th>Situação</th><th></th></tr></thead><tbody>
       ${usuarios.map((u) => `<tr><td><b>${esc(u.nome)}</b>${u.eu ? ' <span class="tag">você</span>' : ''}</td><td>${esc(u.email)}</td>
         <td><label class="check" style="min-height:0"><input type="checkbox" data-uadmin="${u.user_id}" ${u.admin ? 'checked' : ''} ${u.eu ? 'disabled' : ''}>Admin</label></td>
-        <td>${u.ativo ? 'Último acesso ' + dataHora(u.ultimo_acesso) : '<i>Convite enviado, ainda não entrou</i>'}</td>
+        <td>${u.ativo ? 'Último acesso ' + dataHora(u.ultimo_acesso) : '<i>Ainda não entrou</i>'}</td>
         <td class="num" style="white-space:nowrap"><button type="button" class="btn" data-ulink="${u.user_id}">${u.ativo ? 'Enviar link de nova senha' : 'Reenviar convite'}</button>
         ${u.eu ? '' : `<button type="button" class="btn btn--perigo" data-urem="${u.user_id}">Remover</button>`}</td></tr>`).join('')}
       </tbody></table></div></div>
@@ -731,14 +737,38 @@
       if (error) { b.disabled = false; return aviso('Não foi possível apagar: ' + error.message); }
       cache = {}; aviso('Dados de simulação apagados.'); telaUsuarios();
     });
+    let modo = 'senha';
+    const renderModo = () => {
+      C().querySelectorAll('[data-umodo]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.umodo === modo)));
+      $('#uSenhaBox').hidden = modo !== 'senha';
+      $('#uSenha').required = modo === 'senha';
+      $('#uEnviar').textContent = modo === 'senha' ? 'Criar usuário' : 'Enviar convite';
+      $('#uDica').textContent = modo === 'senha'
+        ? 'O usuário já entra no painel com este e-mail e a senha que você definir. Passe a senha para ele pessoalmente.'
+        : 'A pessoa recebe um e-mail e cria a própria senha.';
+    };
+    C().querySelectorAll('[data-umodo]').forEach((b) => b.addEventListener('click', () => { modo = b.dataset.umodo; renderModo(); }));
+    C().querySelectorAll('#formConvite [data-olho]').forEach((b) => b.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      const i = b.parentElement.querySelector('input'), ver = i.type === 'password';
+      i.type = ver ? 'text' : 'password';
+      b.setAttribute('aria-pressed', String(ver)); b.setAttribute('aria-label', ver ? 'Ocultar senha' : 'Mostrar senha');
+    }));
+    renderModo();
     $('#formConvite').addEventListener('submit', async (ev) => {
       ev.preventDefault();
-      const b = $('#uEnviar'); b.disabled = true; b.textContent = 'Enviando…';
+      const b = $('#uEnviar'), txt = b.textContent; b.disabled = true; b.textContent = modo === 'senha' ? 'Criando…' : 'Enviando…';
       try {
-        await fnUsuarios({ acao: 'convidar', nome: $('#uNome').value, email: $('#uEmail').value, admin: $('#uAdmin').checked });
-        aviso('Convite enviado para ' + $('#uEmail').value.trim() + '.');
+        const email = $('#uEmail').value.trim();
+        if (modo === 'senha') {
+          await fnUsuarios({ acao: 'criar', nome: $('#uNome').value, email, senha: $('#uSenha').value, admin: $('#uAdmin').checked });
+          aviso('Usuário ' + email + ' criado. Já pode entrar no painel.');
+        } else {
+          await fnUsuarios({ acao: 'convidar', nome: $('#uNome').value, email, admin: $('#uAdmin').checked });
+          aviso('Convite enviado para ' + email + '.');
+        }
         telaUsuarios();
-      } catch (e) { aviso(e.message); b.disabled = false; b.textContent = 'Enviar convite'; }
+      } catch (e) { aviso(e.message); b.disabled = false; b.textContent = txt; }
     });
     C().querySelectorAll('[data-uadmin]').forEach((i) => i.addEventListener('change', async () => {
       try { await fnUsuarios({ acao: 'alterar', user_id: i.dataset.uadmin, admin: i.checked }); aviso('Permissão atualizada.'); }
