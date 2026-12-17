@@ -83,7 +83,7 @@ const CARDAPIO = [
         variantes: [{ nome: 'Coca-Cola', preco: 11 }, { nome: 'Coca-Cola Zero', preco: 11 }, { nome: 'Guaraná Antarctica', preco: 11 }, { nome: 'Guaraná Pureza', preco: 11 }] },
       { id: 'refri15', fotos: [{ src: 'foto-15-coca.webp', w: 111, h: 337, alt: 'Coca-Cola 1,5L' }, { src: 'foto-15-guarana.webp', w: 114, h: 336, alt: 'Guaraná Antarctica 1,5L' }], nome: 'Refri 1,5L', preco: 18, bebida: true,
         variantes: [{ nome: 'Coca-Cola', preco: 18 }, { nome: 'Coca-Cola Zero', preco: 18 }, { nome: 'Guaraná Antarctica', preco: 18 }] },
-      { id: 'sucolata', fotos: [{ src: 'foto-delvalle.webp', w: 142, h: 340, alt: 'Suco Del Valle lata' }], nome: 'Suco Del Valle lata', preco: 8, bebida: true,
+      { id: 'sucolata', fotos: [{ src: 'foto-delvalle.webp?v=2', w: 142, h: 340, alt: 'Del Valle pêssego' }, { src: 'foto-delvalle-uva.webp', w: 142, h: 340, alt: 'Del Valle uva' }, { src: 'foto-delvalle-goiaba.webp', w: 142, h: 340, alt: 'Del Valle goiaba' }, { src: 'foto-delvalle-maracuja.webp', w: 142, h: 340, alt: 'Del Valle maracujá' }], nome: 'Suco Del Valle lata', preco: 8, bebida: true,
         variantes: [{ nome: 'Pêssego', preco: 8 }, { nome: 'Uva', preco: 8 }, { nome: 'Goiaba', preco: 8 }, { nome: 'Maracujá', preco: 8 }] },
       { id: 'suconatural', fotos: [{ src: 'foto-suco-laranja.webp?v=2', w: 132, h: 340, alt: 'Suco Citrovida de laranja' }, { src: 'foto-suco-goiaba.webp', w: 140, h: 340, alt: 'Suco Citrovida de goiaba' }, { src: 'foto-suco-uva.webp?v=2', w: 126, h: 340, alt: 'Suco Citrovida de uva' }], nome: 'Suco integral Citrovida 300ml', preco: 8, bebida: true,
         variantes: [{ nome: 'Laranja', preco: 8 }, { nome: 'Uva', preco: 8 }, { nome: 'Goiaba', preco: 8 }] },
