@@ -34,7 +34,7 @@ button { font: inherit; }
 /* Estrutura */
 .app { min-height: 100vh; display: flex; flex-wrap: wrap; }
 .menu { flex: 1 1 230px; max-width: 100%; background: var(--preto); color: #F5F5F5; padding: 24px 18px; display: flex; flex-direction: column; gap: 24px; }
-.menu__logo { width: 140px; height: auto; }
+.menu__logo { width: 140px; height: auto; align-self: center; }
 .menu__links { display: flex; flex-direction: column; gap: 4px; }
 .menu__links a { padding: 12px 14px; border-radius: 12px; color: #F5F5F5; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .menu__links a:hover { background: #2A2A2A; }
@@ -46,6 +46,7 @@ button { font: inherit; }
   .app { flex-direction: column; flex-wrap: nowrap; }
   .menu { flex: none; position: sticky; top: 0; z-index: 30; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 8px 12px 10px; gap: 6px 10px; box-shadow: 0 6px 18px rgba(20,20,20,.18); }
   .menu__logo { width: 58px; }
+  .menu .auto-imp { display: none; } /* impressora: só no computador */
   .menu__user { order: 2; margin: 0 0 0 auto; font-size: 0; }
   .menu__user strong, .menu__user br { display: none; }
   .menu__user .link { font-size: 14px; color: #F5F5F5; padding: 8px 4px; }
