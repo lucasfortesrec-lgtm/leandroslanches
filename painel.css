@@ -125,17 +125,16 @@ legend { padding: 0 6px; font-weight: 900; }
 /* Aviso */
 .aviso { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--preto); color: #FFF; padding: 12px 18px; border-radius: 12px; font-weight: 700; z-index: 50; max-width: calc(100% - 32px); }
 
-/* Comanda para impressora térmica */
-#comanda { display: none; }
-@media print {
-  @page { size: 80mm auto; margin: 3mm; }
-  body * { visibility: hidden; }
-  #comanda, #comanda * { visibility: visible; }
-  #comanda { display: block; position: absolute; left: 0; top: 0; width: 74mm; font: 600 12px/1.35 'Courier New', monospace; color: #000; }
-  #comanda h1 { font-size: 16px; margin: 0 0 2mm; text-align: center; }
-  #comanda hr { border: 0; border-top: 1px dashed #000; margin: 2mm 0; }
-  #comanda p { margin: 0 0 1mm; }
-}
+/* Impressão automática (chave no menu) */
+.auto-imp { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: #1F1F1F; }
+.auto-imp__chave { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 13px; color: #F5F5F5; cursor: pointer; }
+.auto-imp__chave input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.auto-imp__trilho { flex: none; width: 42px; height: 24px; border-radius: 999px; background: #444; position: relative; transition: background .2s; }
+.auto-imp__trilho::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #FFF; transition: transform .2s; }
+.auto-imp__chave input:checked + .auto-imp__trilho { background: var(--amarelo); }
+.auto-imp__chave input:checked + .auto-imp__trilho::after { transform: translateX(18px); }
+.auto-imp__chave input:focus-visible + .auto-imp__trilho { outline: 3px solid var(--amarelo); outline-offset: 2px; }
+.auto-imp__dica { margin: 0; font-size: 12px; color: #BDBDBD; }
 .btn--perigo.conf { background: #B3261E; color: #FFF; border-color: #B3261E; }
 
 /* Mostrar/ocultar senha */

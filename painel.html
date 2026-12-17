@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="painel.css?v=6">
+  <link rel="stylesheet" href="painel.css?v=7">
 </head>
 <body>
   <!-- Login -->
@@ -49,6 +49,10 @@
         <a href="#/exportar" data-rota="exportar">Exportar planilha</a>
         <a href="#/usuarios" data-rota="usuarios" id="linkUsuarios" hidden>Usuários</a>
       </div>
+      <div class="auto-imp">
+        <label class="auto-imp__chave"><input type="checkbox" id="autoImp"><span class="auto-imp__trilho" aria-hidden="true"></span><span>Imprimir novos pedidos automaticamente</span></label>
+        <p class="auto-imp__dica" id="autoImpDica" hidden>Ligado só neste computador. Deixe o painel aberto e a impressora como padrão.</p>
+      </div>
       <div class="menu__user">Logado como<br><strong id="userEmail"></strong><br><button type="button" class="link link--claro" id="btnSair">Sair</button></div>
     </nav>
     <main class="conteudo" id="conteudo" tabindex="-1"></main>
@@ -59,6 +63,6 @@
   <script src="supabase.js"></script>
   <script src="xlsx.mini.min.js"></script>
   <script src="cardapio.js?v=74"></script>
-  <script src="painel.js?v=10"></script>
+  <script src="painel.js?v=11"></script>
 </body>
 </html>
