@@ -646,7 +646,7 @@
   });
 
   function renderEnvio() {
-    $('#envioInfo').innerHTML = 'O pedido abre no WhatsApp do Leandro\'s já escrito. É só tocar em enviar.<br><small>Seus dados ficam salvos pelo Leandro\'s para entregar e acompanhar pedidos. <a href="privacidade.html">Saiba mais</a></small>';
+    $('#envioInfo').textContent = 'O pedido abre no WhatsApp do Leandro\'s já escrito. É só tocar em enviar.';
     $('#envioOk').hidden = !(ultimoEnviado && !E.carrinho.length);
     $('#okNumero').textContent = ultimoEnviado ? '#' + ultimoEnviado : '';
     $('#btnNovo').hidden = !E.carrinho.length && !Object.values(E.form).some((v) => (v || '').trim());
