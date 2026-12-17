@@ -13,11 +13,11 @@
   CARDAPIO.forEach((s) => s.itens.forEach((it) => { ITENS[it.id] = it; }));
 
   // ---------- Estado (fica salvo no aparelho, para não perder ao voltar do WhatsApp) ----------
-  const padrao = { carrinho: [], modo: 'Entrega', pag: 'Pix', dividir: false, pags: ['Pix'], form: {}, molhos: [], maio: 0, numero: null, passo: 0 };
+  const padrao = { carrinho: [], modo: 'Entrega', pag: '', dividir: false, pags: [], form: {}, molhos: [], maio: 0, numero: null, passo: 0 };
   let E;
   try { E = Object.assign({}, padrao, JSON.parse(localStorage.getItem(CHAVE) || '{}')); } catch (e) { E = Object.assign({}, padrao); }
   E.carrinho = (E.carrinho || []).filter((l) => ITENS[l.id]);
-  E.pag = 'Pix'; E.dividir = false; E.pags = ['Pix']; // Pix sempre vem marcado ao abrir o site
+  E.pag = ''; E.dividir = false; E.pags = []; // nenhuma forma vem marcada: o cliente escolhe
   // Maionese agora tem quantidade (versões anteriores guardavam só se estava marcada)
   E.molhos = (E.molhos || []).filter((m) => { if (m === 'Maionese caseira') { if (!E.maio) E.maio = 1; return false; } return true; });
   E.maio = Math.max(0, parseInt(E.maio, 10) || 0);
@@ -395,7 +395,7 @@
   $('#dividir').addEventListener('change', (e) => {
     E.dividir = e.target.checked;
     if (E.dividir) E.pags = []; // ao dividir, desmarca tudo: o cliente escolhe as formas
-    else E.pag = E.pags[0] || 'Pix';
+    else E.pag = E.pags[0] || '';
     mudou();
   });
   document.querySelectorAll('[data-valor]').forEach((el) => {
@@ -428,11 +428,12 @@
   };
   const r2 = (v) => Math.round(v * 100) / 100;
   // Formas escolhidas, na ordem da tela
-  const formas = () => (E.dividir && E.pags.length > 1 ? ORDEM_PAG.filter((f) => E.pags.includes(f)) : [E.dividir ? (E.pags[0] || 'Pix') : E.pag]);
+  const formas = () => (E.dividir ? ORDEM_PAG.filter((f) => E.pags.includes(f)) : (E.pag ? [E.pag] : []));
   const dividido = () => formas().length > 1;
   // Valor de cada forma: o cliente digita quanto vai em cada uma
   function partes() {
     const fs = formas(), t = r2(total());
+    if (!fs.length) return [];
     if (fs.length === 1) return [{ forma: fs[0], valor: t }];
     return fs.map((f) => ({ forma: f, valor: numero(E.form['v_' + f]) })); // cada forma com o valor que o cliente digitou
   }
@@ -512,6 +513,7 @@
       if (campos.some((c) => ['rua', 'numero', 'bairro'].includes(c))) falta.push('endereço (rua, número e bairro)');
       if (!f.semComp && !(f.comp || '').trim()) { falta.push('complemento (ou marque "Não tenho complemento")'); campos.push('comp'); }
     }
+    if (!E.dividir && !E.pag) falta.push('forma de pagamento');
     if (E.dividir && E.pags.length < 2) falta.push('escolher as formas de pagamento (pelo menos duas para dividir)');
     if (E.carrinho.length && dividido()) {
       const ps = partes();
