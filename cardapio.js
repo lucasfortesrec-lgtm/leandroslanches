@@ -77,7 +77,7 @@ const CARDAPIO = [
   },
   {
     id: 'bebidas', titulo: 'Bebidas', itens: [
-      { id: 'refrilata', fotos: [{ src: 'foto-lata-coca.webp', w: 170, h: 334, alt: 'Coca-Cola lata' }, { src: 'foto-lata-guarana.webp', w: 164, h: 338, alt: 'Guaraná Antarctica lata' }, { src: 'foto-lata-fanta.webp', w: 163, h: 333, alt: 'Fanta Laranja lata' }, { src: 'foto-lata-sprite.webp', w: 181, h: 334, alt: 'Sprite lata' }], nome: 'Refri lata 350ml', preco: 8, bebida: true,
+      { id: 'refrilata', fotos: [{ src: 'foto-lata-coca.webp', w: 170, h: 334, alt: 'Coca-Cola lata' }, { src: 'foto-lata-guarana.webp', w: 164, h: 338, alt: 'Guaraná Antarctica lata' }, { src: 'foto-lata-fanta.webp', w: 163, h: 333, alt: 'Fanta Laranja lata' }, { src: 'foto-lata-sprite.webp?v=2', w: 165, h: 334, alt: 'Sprite lata' }], nome: 'Refri lata 350ml', preco: 8, bebida: true,
         variantes: [{ nome: 'Coca-Cola', preco: 8 }, { nome: 'Coca-Cola Zero', preco: 8 }, { nome: 'Guaraná', preco: 8 }, { nome: 'Fanta Laranja', preco: 8 }, { nome: 'Fanta Uva', preco: 8 }, { nome: 'Sprite', preco: 8 }] },
       { id: 'refri600', fotos: [{ src: 'foto-600-coca.webp', w: 104, h: 329, alt: 'Coca-Cola 600ml' }], nome: 'Refri 600ml', preco: 11, bebida: true,
         variantes: [{ nome: 'Coca-Cola', preco: 11 }, { nome: 'Coca-Cola Zero', preco: 11 }, { nome: 'Guaraná Antarctica', preco: 11 }, { nome: 'Guaraná Pureza', preco: 11 }] },

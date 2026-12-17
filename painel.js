@@ -26,7 +26,7 @@
   const formasDe = (p) => (Array.isArray(p.pagamentos) && p.pagamentos.length ? p.pagamentos.map((x) => x.forma) : String(p.pagamento || '').split(' + ').filter(Boolean));
   const pagTxt = (p) => (Array.isArray(p.pagamentos) && p.pagamentos.length > 1
     ? p.pagamentos.map((x) => x.forma + ' ' + brl(x.valor)).join(' + ') : (p.pagamento || ''));
-  const personalizacao = (it) => [it.completo ? '' : (it.ingredientes ? 'Só com: ' + it.ingredientes.join(', ').toLowerCase() : ''), it.obs ? 'Obs.: ' + it.obs : ''].filter(Boolean).join(' · ');
+  const personalizacao = (it) => [it.completo ? '' : (it.sem && it.sem.length ? 'Sem: ' + it.sem.join(', ').toLowerCase() : it.ingredientes ? 'Só com: ' + it.ingredientes.join(', ').toLowerCase() : ''), it.obs ? 'Obs.: ' + it.obs : ''].filter(Boolean).join(' · ');
 
   function aviso(t) {
     const a = $('#aviso'); a.textContent = t; a.hidden = false;
