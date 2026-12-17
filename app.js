@@ -133,10 +133,18 @@
     }
     window.scrollTo(0, 0);
 
-    // Seta "deslize para ver mais": aparece só quando há categorias escondidas à direita
+    // Seta "deslize para ver mais": aparece quando as categorias não cabem na tela
     const nav = $('#cats'), dica = $('#catsDica');
     nav.scrollLeft = 0;
-    const checaDica = () => { dica.hidden = nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 8; };
+    // No fim do carrossel a seta vira para a esquerda, indicando que dá para voltar
+    const checaDica = () => {
+      const rola = nav.scrollWidth > nav.clientWidth + 8;
+      dica.hidden = !rola;
+      if (!rola) return;
+      const fim = nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 8;
+      dica.classList.toggle('cats__dica--volta', fim);
+      dica.querySelector('span').textContent = fim ? 'deslize para voltar' : 'deslize para ver mais';
+    };
     nav.addEventListener('scroll', checaDica, { passive: true });
     window.addEventListener('resize', checaDica);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(checaDica);
