@@ -33,10 +33,16 @@
   // Ingredientes da descrição; um grupo entre parênteses com "/" vira a variante escolhida
   function ingredientes(it, v) {
     if (!it.desc) return [];
-    return it.desc.split(/,\s*|\s+e\s+/).map((t) => t.trim()).filter(Boolean)
+    const lista = it.desc.split(/,\s*|\s+e\s+/).map((t) => t.trim()).filter(Boolean)
       .map((t) => (/^\(.*\/.*\)$/.test(t) ? (it.variantes && v >= 0 ? it.variantes[v].nome : '') : t))
       .filter(Boolean).map((t) => t.charAt(0).toUpperCase() + t.slice(1));
+    // Opção escolhida que não está na descrição (ex.: X Galinha desfiado/bife): entra no item principal
+    const base = principalBase(it);
+    return base ? lista.map((t) => (t === base ? principalNome(it, v) : t)) : lista;
   }
+  const temGrupo = (it) => /\(.*\/.*\)/.test(it.desc || '');
+  const principalBase = (it) => (it.variantes && !it.bebida && !temGrupo(it) && it.fixos && it.fixos.length ? it.fixos[0] : null);
+  const principalNome = (it, v) => principalBase(it) + (v >= 0 ? ' (' + it.variantes[v].nome.toLowerCase() + ')' : '');
   // Maionese caseira: 1 grátis por lanche; cada unidade a mais custa MAIO_EXTRA
   const MAIO_EXTRA = 3;
   const lanchesQtd = () => E.carrinho.reduce((a, l) => a + (ITENS[l.id].bebida ? 0 : l.q), 0);
@@ -222,8 +228,10 @@
     if (caixa) {
       const lista = ingredientes(ITENS[M.id], M.v);
       // Itens principais não saem: os fixos do cardápio e a opção escolhida (ex.: o frango da Torrada Especial)
-      const itM = ITENS[M.id], variante = itM.variantes && M.v >= 0 && /\(.*\/.*\)/.test(itM.desc || '') ? itM.variantes[M.v].nome : null;
-      const fixos = (itM.fixos || []).concat(variante ? [variante.charAt(0).toUpperCase() + variante.slice(1)] : []);
+      // A opção de "Escolha uma opção" é sempre o item principal e não pode ser tirada
+      const itM = ITENS[M.id], variante = itM.variantes && M.v >= 0 && temGrupo(itM) ? itM.variantes[M.v].nome : null;
+      const fixos = (itM.fixos || []).map((n) => (n === principalBase(itM) ? principalNome(itM, M.v) : n))
+        .concat(variante ? [variante.charAt(0).toUpperCase() + variante.slice(1)] : []);
       M.sem = M.sem.filter((n) => lista.includes(n) && !fixos.includes(n));
       caixa.firstElementChild.innerHTML = `
         <h3>Tire o que não quiser <small${M.sem.length ? ' class="tirados"' : ''}>${M.sem.length ? M.sem.length + (M.sem.length === 1 ? ' tirado' : ' tirados') : 'Tudo incluído'}</small></h3>
