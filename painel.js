@@ -419,7 +419,7 @@
       ${p.molhos && p.molhos.length ? `<div><b>Molhos:</b> ${esc(molhosTxt(p))}</div>` : ''}
       ${p.observacao ? `<div><i>Obs.: ${esc(p.observacao)}</i></div>` : ''}
       <div class="pedido__topo"><span><b>${brl(p.total)}</b> · ${esc(pagTxt(p))}${formasDe(p).includes('Dinheiro') && p.valor_pago ? ' · paga com ' + brl(p.valor_pago) + ', troco ' + brl(p.troco) : ''}</span>
-        <span class="pedido__acoes"><span class="pedido__imp">Imprimir:</span>${[...viasDe(p).map((v) => [v, NOME_VIA[v]]), ['todas', 'Todas']].map(([v, n]) => `<button type="button" class="btn btn--preto" data-imprimir="${p.id}" data-via="${v}" aria-label="Imprimir: ${n}">${n}</button>`).join('')}<button type="button" class="btn btn--perigo" data-apagar="${p.id}">Apagar</button></span></div></article>`;
+        <span class="pedido__acoes"><span class="pedido__imp">Imprimir:</span>${[...viasDe(p).map((v) => [v, NOME_VIA[v]]), ['todas', 'Todas']].map(([v, n]) => `<button type="button" class="btn btn--preto" data-imprimir="${p.id}" data-via="${v}" aria-label="Imprimir: ${n}">${n}</button>`).join('')}<a class="btn btn--amarelo" href="#/editar/${p.id}" aria-label="Editar o pedido #${esc(p.numero)}">Editar</a><button type="button" class="btn btn--perigo" data-apagar="${p.id}">Apagar</button></span></div></article>`;
   }
 
   // ---------- Comanda para impressora térmica 58 mm (POS-5890C, área útil 48 mm) ----------
@@ -447,7 +447,7 @@
       : `<p class="c-linha"><span>${esc(p.pagamento)}</span><b>${brl(p.total)}</b></p>`;
     const din = formasDe(p).includes('Dinheiro') && p.valor_pago;
     return `<p class="c-dest">${NOME_VIA[via].toUpperCase()}</p><p class="c-loja">LEANDRO'S LANCHES</p>
-      <p class="c-num">PEDIDO #${esc(p.numero)}</p>
+      <p class="c-num">PEDIDO #${esc(p.numero)}</p>${p.alterado ? '<p class="c-alt">PEDIDO ALTERADO</p>' : ''}
       <p class="c-modo">${entrega ? 'ENTREGA' : p.recebimento === 'Mesa' ? 'MESA' + (p.mesa ? ' ' + esc(p.mesa) : '') : 'RETIRADA'}</p>
       <p class="c-data">${dataBR(p.criado_em)} às ${horaBR(p.criado_em)} · ${p.origem === 'balcao' ? 'Balcão' : 'Site'}</p>
       <hr>
@@ -469,7 +469,7 @@
     const nota = (f) => (f === 'Pix' ? 'Confirmar se já foi pago' : f === 'Dinheiro' ? '' : 'Levar maquininha');
     const nomeForma = (f) => (f === 'Débito' || f === 'Crédito' ? 'Cartão de ' + f.toLowerCase() : f);
     return `<p class="c-dest">DELIVERY</p><p class="c-loja">LEANDRO'S LANCHES</p>
-      <p class="c-num">PEDIDO #${esc(p.numero)}</p>
+      <p class="c-num">PEDIDO #${esc(p.numero)}</p>${p.alterado ? '<p class="c-alt">PEDIDO ALTERADO</p>' : ''}
       <p class="c-data">${dataBR(p.criado_em)} às ${horaBR(p.criado_em)}</p>
       <hr><p class="c-tit">ENTREGAR PARA</p>
       ${p.cliente_nome ? `<p class="c-cli">${esc(p.cliente_nome)}</p>` : ''}${p.cliente_tel ? `<p class="c-fone">${esc(telFmt(p.cliente_tel))}</p>` : ''}
@@ -481,7 +481,7 @@
       ${din ? `<p class="c-linha"><span>Paga com</span><b>${brl(p.valor_pago)}</b></p><p class="c-troco">${p.troco > 0 ? 'LEVAR TROCO: ' + brl(p.troco) : 'SEM TROCO'}</p>` : ''}
       <p class="c-corte">- - - - - corte aqui - - - - -</p>`;
   }
-  const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 13.5px/1.25 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .8mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 2mm 0; } .comanda .c-dest { text-align: center; font-size: 18px; font-weight: 900; letter-spacing: 0; white-space: nowrap; border-bottom: 3px solid #000; padding-bottom: .8mm; margin-bottom: 1.5mm; } .comanda .c-rua { font-size: 18px; font-weight: 900; } .comanda .c-fone { font-size: 16px; } .comanda .c-conf { font-size: 14.5px; } .comanda .c-loja { text-align: center; font-size: 14px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 18px; white-space: nowrap; letter-spacing: -.2px; font-weight: 900; background: #000; color: #fff; padding: 1.2mm 0; margin: 1mm 0; } .comanda .c-modo { text-align: center; font-size: 20px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 12.5px; } .comanda .c-cli { font-size: 17px; font-weight: 900; } .comanda .c-end { font-size: 15px; } .comanda .c-tit { font-size: 12.5px; letter-spacing: 1px; margin-bottom: 1.2mm; } .comanda .c-item { margin-bottom: 2mm; } .comanda .c-nome { font-size: 16px; font-weight: 900; } .comanda .c-qtd { font-size: 17.5px; } .comanda .c-sub { font-size: 14px; padding-left: 1.5mm; } .comanda .c-sem { background: #000; color: #fff; padding: .4mm 1mm; margin-left: 0; } .comanda .c-obs { font-style: italic; } .comanda .c-preco { text-align: right; font-size: 13.5px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 21px; font-weight: 900; margin: 1mm 0 2mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 15px; } .comanda .c-troco { text-align: center; white-space: nowrap; font-size: 14px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; margin-top: 1.5mm; } .comanda .c-fim { text-align: center; font-size: 12.5px; margin-top: 4mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin: 2mm 0 0; } .comanda .c-bloco--seguinte { margin-top: 12mm; break-before: avoid; }`;
+  const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 13.5px/1.25 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .8mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 2mm 0; } .comanda .c-dest { text-align: center; font-size: 18px; font-weight: 900; letter-spacing: 0; white-space: nowrap; border-bottom: 3px solid #000; padding-bottom: .8mm; margin-bottom: 1.5mm; } .comanda .c-rua { font-size: 18px; font-weight: 900; } .comanda .c-fone { font-size: 16px; } .comanda .c-conf { font-size: 14.5px; } .comanda .c-alt { text-align: center; font-size: 16px; font-weight: 900; margin: 1mm 0; } .comanda .c-loja { text-align: center; font-size: 14px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 18px; white-space: nowrap; letter-spacing: -.2px; font-weight: 900; padding: 0; margin: 1mm 0; } .comanda .c-modo { text-align: center; font-size: 20px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 12.5px; } .comanda .c-cli { font-size: 17px; font-weight: 900; } .comanda .c-end { font-size: 15px; } .comanda .c-tit { font-size: 12.5px; letter-spacing: 1px; margin-bottom: 1.2mm; } .comanda .c-item { margin-bottom: 2mm; } .comanda .c-nome { font-size: 16px; font-weight: 900; } .comanda .c-qtd { font-size: 17.5px; } .comanda .c-sub { font-size: 14px; padding-left: 1.5mm; } .comanda .c-sem { border: 2px solid #000; font-weight: 900; padding: .4mm 1mm; margin-left: 0; } .comanda .c-obs { font-style: italic; } .comanda .c-preco { text-align: right; font-size: 13.5px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 21px; font-weight: 900; margin: 1mm 0 2mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 15px; } .comanda .c-troco { text-align: center; white-space: nowrap; font-size: 14px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; margin-top: 1.5mm; } .comanda .c-fim { text-align: center; font-size: 12.5px; margin-top: 4mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin: 2mm 0 0; } .comanda .c-bloco--seguinte { margin-top: 12mm; break-before: avoid; }`;
   // Imprime só a comanda. Sem tamanho em @page: com um tamanho diferente do papel do driver, o Chrome
   // centraliza a página e sobra papel em cima e embaixo. Assim ela começa sempre no topo do papel.
   let filaImpressao = Promise.resolve();
@@ -681,6 +681,38 @@
   function telaBalcao() {
     C().innerHTML = `<iframe class="balcao-site" id="balcaoSite" src="index.html?balcao=1&v=${Date.now().toString(36)}" title="Fazer Pedido"></iframe>`;
   }
+  // ---------- Editar pedido: o mesmo formulário, preenchido ----------
+  let editando = null;
+  async function telaEditar(id) {
+    editando = null;
+    carregando();
+    const { data, error } = await sb.from('pedidos').select('*').eq('id', id).maybeSingle();
+    if (location.hash !== '#/editar/' + id) return;
+    if (error) throw error;
+    if (!data) { aviso('Esse pedido não existe mais.'); location.hash = '#/pedidos'; return; }
+    editando = data;
+    C().innerHTML = `<div class="editando"><span>Editando o pedido <b>#${esc(data.numero)}</b></span><a class="btn btn--peq" href="#/pedidos">Cancelar</a></div>
+      <iframe class="balcao-site" id="editarSite" src="index.html?balcao=1&editar=1&v=${Date.now().toString(36)}" title="Editar pedido"></iframe>`;
+  }
+  window.addEventListener('message', async (ev) => {
+    const fr = $('#editarSite');
+    if (!fr || !editando || ev.source !== fr.contentWindow || ev.origin !== location.origin) return;
+    const d = ev.data || {};
+    if (d.tipo === 'editar-pronto') { fr.contentWindow.postMessage({ tipo: 'editar-pedido', pedido: editando }, location.origin); return; }
+    if (d.tipo !== 'editar-salvar' || !d.pedido || d.pedido.numero !== editando.numero) return;
+    const { id, numero } = editando, novo = Object.assign({}, d.pedido);
+    delete novo.numero; delete novo.origem; // número, origem e data do pedido não mudam
+    let data, error;
+    try { ({ data, error } = await sb.from('pedidos').update(novo).eq('id', id).select('*')); } catch (e) { error = { message: 'sem conexão.' }; }
+    if (!error && !(data && data.length)) error = { message: 'o pedido não existe mais.' };
+    if (fr.contentWindow) fr.contentWindow.postMessage({ tipo: 'balcao-resposta', numero, ok: !error, erro: error ? error.message : null }, location.origin);
+    if (error) return aviso('Não foi possível salvar: ' + error.message);
+    cache = {};
+    if (location.hash === '#/editar/' + id) location.hash = '#/pedidos';
+    aviso('Pedido #' + numero + ' alterado.');
+    if (Array.isArray(d.vias) && d.vias.length) setTimeout(() => imprimir(Object.assign({}, data[0], { alterado: true }), d.vias), 600);
+  });
+
   window.addEventListener('message', async (ev) => {
     const fr = $('#balcaoSite');
     if (!fr || ev.source !== fr.contentWindow || ev.origin !== location.origin) return;
@@ -901,9 +933,9 @@
   function rotear() {
     if (!sessao) return;
     const h = location.hash.replace(/^#/, '') || '/';
-    const nome = h.startsWith('/cliente/') ? 'clientes' : (h.slice(1) || 'inicio');
+    const nome = h.startsWith('/cliente/') ? 'clientes' : h.startsWith('/editar/') ? 'pedidos' : (h.slice(1) || 'inicio');
     document.querySelectorAll('[data-rota]').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));
-    document.body.classList.toggle('tela-balcao', nome === 'balcao');
+    document.body.classList.toggle('tela-balcao', nome === 'balcao' || h.startsWith('/editar/'));
     const ativo = document.querySelector('[data-rota].ativo'), faixa = document.querySelector('.menu__links');
     // Menu em faixa (celular): só rola se a opção ativa estiver fora da tela, deixando o começo alinhado
     if (ativo && faixa.scrollWidth > faixa.clientWidth) {
@@ -913,6 +945,7 @@
     }
     let p;
     if (h.startsWith('/cliente/')) p = telaCliente(h.split('/')[2]);
+    else if (h.startsWith('/editar/')) p = telaEditar(h.split('/')[2]);
     else if (h === '/pedidos') p = telaPedidos();
     else if (h === '/balcao') p = telaBalcao();
     else if (h === '/clientes') p = telaClientes();

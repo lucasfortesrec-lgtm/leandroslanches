@@ -277,3 +277,10 @@ body.tela-balcao .conteudo { padding: 0; gap: 0; height: 100%; }
 .pedido__acoes { gap: 6px; }
 .pedido__acoes .btn { flex: none; min-height: 34px; padding: 6px 11px; border-radius: 9px; font-size: 12.5px; line-height: 1.2; }
 @media (max-width: 720px) { .pedido__acoes .btn { min-height: 40px; } .pedido__imp { flex-basis: 100%; } }
+a.btn { text-decoration: none; }
+.pedido__acoes a.btn { display: inline-flex; align-items: center; justify-content: center; }
+
+/* Editar pedido */
+.editando { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; background: var(--amarelo); color: #111; font-size: 15px; font-weight: 700; }
+.editando + .balcao-site { flex: 1 1 auto; height: auto; min-height: 0; }
+body.tela-balcao .conteudo:has(.editando) { display: flex; flex-direction: column; }

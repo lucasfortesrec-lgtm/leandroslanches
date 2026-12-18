@@ -5,7 +5,10 @@
   const $ = (s) => document.querySelector(s);
   // Modo balcão: o mesmo site aberto dentro do Painel (quem atende vê exatamente o que o cliente vê)
   const BALCAO = new URLSearchParams(location.search).has('balcao') && window.parent !== window;
-  const CHAVE = BALCAO ? 'leandros_balcao_v1' : 'leandros_pedido_v1';
+  // Edição: o mesmo formulário, preenchido com um pedido já registrado (não mexe no rascunho do Fazer Pedido)
+  const EDITAR = BALCAO && new URLSearchParams(location.search).has('editar');
+  let original = null;
+  const CHAVE = EDITAR ? 'leandros_edicao' : BALCAO ? 'leandros_balcao_v1' : 'leandros_pedido_v1';
   if (BALCAO) document.documentElement.classList.add('modo-balcao');
   const dinheiro = (v) => 'R$ ' + v.toFixed(2).replace('.', ',');
   const curto = (v) => (v % 1 ? v.toFixed(2).replace('.', ',') : String(v));
@@ -24,13 +27,14 @@
   // Maionese agora tem quantidade (versões anteriores guardavam só se estava marcada)
   E.molhos = (E.molhos || []).filter((m) => { if (m === 'Maionese caseira') { if (!E.maio) E.maio = 1; return false; } return true; });
   E.maio = Math.max(0, parseInt(E.maio, 10) || 0);
-  const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(E)); } catch (e) { /* sem armazenamento */ } };
+  const salvar = () => { if (EDITAR) return; try { localStorage.setItem(CHAVE, JSON.stringify(E)); } catch (e) { /* sem armazenamento */ } };
 
   // ---------- Cálculos ----------
   const precoBase = (l) => { const it = ITENS[l.id]; return l.v >= 0 && it.variantes ? it.variantes[l.v].preco : it.preco; };
-  const precoUnit = (l) => precoBase(l) + l.ad.reduce((a, i) => a + ADICIONAIS[i].preco, 0);
-  const nomeLinha = (l) => { const it = ITENS[l.id]; return it.nome + (l.v >= 0 && it.variantes ? ' (' + it.variantes[l.v].nome + ')' : ''); };
-  const adTexto = (l) => l.ad.map((i) => ADICIONAIS[i].nome).join(', ');
+  // Item que já estava no pedido (l.reg): mantém o preço e os dados com que foi vendido
+  const precoUnit = (l) => l.reg ? Number(l.reg.preco_unit) : precoBase(l) + l.ad.reduce((a, i) => a + ADICIONAIS[i].preco, 0);
+  const nomeLinha = (l) => { if (l.reg) return l.reg.nome + (l.reg.variante ? ' (' + l.reg.variante + ')' : ''); const it = ITENS[l.id]; return it.nome + (l.v >= 0 && it.variantes ? ' (' + it.variantes[l.v].nome + ')' : ''); };
+  const adTexto = (l) => l.reg ? (l.reg.adicionais || []).join(', ') : l.ad.map((i) => ADICIONAIS[i].nome).join(', ');
   const ingTexto = (l) => (l.ing || []).join(', ').toLowerCase();
   const semTexto = (l) => (l.sem || []).join(', ').toLowerCase();
   // Ingredientes da descrição; um grupo entre parênteses com "/" vira a variante escolhida
@@ -180,7 +184,7 @@
 
   // Bebidas: entram direto no pedido, sem opcionais nem observação
   function addDireto(it) {
-    const l = E.carrinho.find((x) => x.id === it.id && x.v === -1 && !x.ad.length && !x.obs);
+    const l = E.carrinho.find((x) => !x.reg && x.id === it.id && x.v === -1 && !x.ad.length && !x.obs);
     if (l) l.q++; else E.carrinho.push({ id: it.id, v: -1, ad: [], obs: '', q: 1 });
     mudou();
     aviso(it.nome + ' adicionado ✓');
@@ -290,7 +294,7 @@
     // Personalizado sem tirar nada é o lanche completo
     const c = M.c || (!!it.adicionais && !sem.length);
     if (c) ing = [];
-    const igual = E.carrinho.find((l) => l.id === M.id && l.v === M.v && l.obs === obs && !!l.c === c && l.ad.join() === M.ad.join() && (l.ing || []).join() === ing.join());
+    const igual = E.carrinho.find((l) => !l.reg && l.id === M.id && l.v === M.v && l.obs === obs && !!l.c === c && l.ad.join() === M.ad.join() && (l.ing || []).join() === ing.join());
     if (igual) igual.q += M.q; else E.carrinho.push({ id: M.id, v: M.v, ad: M.ad.slice(), obs, q: M.q, c, ing, sem: c ? [] : sem });
     const nome = ITENS[M.id].nome;
     mudou();
@@ -306,7 +310,7 @@
         <div class="linha__nome">${l.q}× ${esc(nomeLinha(l))}</div>
         ${l.c ? '<div class="linha__extra"><b>COMPLETO</b></div>' : ''}
         ${l.ing && l.ing.length ? `<div class="linha__extra"><b>PERSONALIZADO</b> — ${l.sem && l.sem.length ? 'sem: <s>' + esc(semTexto(l)) + '</s>' : 'só com: ' + esc(ingTexto(l))}</div>` : ''}
-        ${l.ad.length ? `<div class="linha__extra">+ ${esc(adTexto(l))}</div>` : ''}
+        ${adTexto(l) ? `<div class="linha__extra">+ ${esc(adTexto(l))}</div>` : ''}
         ${l.obs ? `<div class="linha__extra">Obs.: ${esc(l.obs)}</div>` : ''}
         <div class="linha__ctrl">
           <button type="button" data-menos="${i}" aria-label="Diminuir">−</button><span>${l.q}</span>
@@ -664,6 +668,7 @@
       bairro: comEndereco ? limpa(f.bairro, 120) : null, referencia: comEndereco ? limpa(f.ref, 200) : null,
       itens: E.carrinho.map((l) => {
         const it = ITENS[l.id];
+        if (l.reg) return Object.assign({}, l.reg, { qtd: l.q, subtotal: precoUnit(l) * l.q });
         return {
           id: l.id, nome: it.nome, variante: l.v >= 0 && it.variantes ? it.variantes[l.v].nome : null,
           qtd: l.q, preco_unit: precoUnit(l), subtotal: precoUnit(l) * l.q,
@@ -690,14 +695,44 @@
     } catch (e) { /* o pedido segue pelo WhatsApp mesmo sem o registro */ }
   }
 
+  // Edição: preenche o formulário com o pedido que o painel mandou
+  function carregarPedido(p) {
+    original = p;
+    E = Object.assign({}, padrao, { form: {}, carrinho: [] });
+    let extra = 0;
+    (p.itens || []).forEach((it) => {
+      if (it.id === 'maionese_extra') { extra += Number(it.qtd) || 0; return; }
+      const id = ITENS[it.id] ? it.id : 'reg_' + it.id;
+      if (!ITENS[id]) ITENS[id] = { id, nome: it.nome, preco: Number(it.preco_unit) }; // saiu do cardápio
+      E.carrinho.push({ id, v: -1, ad: [], obs: it.obs || '', q: Number(it.qtd) || 1, c: !!it.completo, ing: it.ingredientes || [], sem: it.sem || [], reg: it });
+    });
+    E.maio = Number(p.maionese_qtd) || (extra ? lanchesQtd() + extra : (p.molhos || []).includes('Maionese caseira') ? 1 : 0);
+    E.molhos = (p.molhos || []).filter((m) => m !== 'Maionese caseira');
+    E.modo = p.recebimento === 'Entrega' || p.recebimento === 'Mesa' ? p.recebimento : 'Retirada';
+    const txt = (v) => (v == null ? '' : String(v)), val = (v) => Number(v).toFixed(2).replace('.', ',');
+    E.form = { nome: p.cliente_nome === 'NÃO INFORMADO' ? '' : txt(p.cliente_nome), tel: p.cliente_tel ? mascaraTel(p.cliente_tel) : '', mesa: txt(p.mesa),
+      rua: txt(p.rua), numero: txt(p.numero_end), bairro: txt(p.bairro), comp: txt(p.complemento), ref: txt(p.referencia), semComp: !!p.sem_complemento };
+    const fs = ORDEM_PAG.filter((f) => String(p.pagamento || '').split(' + ').includes(f));
+    if (fs.length > 1) {
+      E.dividir = true; E.pags = fs;
+      (p.pagamentos || []).forEach((x) => { E.form['v_' + x.forma] = val(x.valor); });
+    } else { E.pag = fs[0] || ''; if (E.pag === 'Dinheiro' && p.valor_pago) E.form.troco = val(p.valor_pago); }
+    CAMPOS.forEach((c) => { $('#' + c).value = E.form[c] || ''; });
+    document.querySelectorAll('[data-valor]').forEach((el) => { el.value = E.form['v_' + el.dataset.valor] || ''; });
+    renderSemComp(); renderMolhos(); renderTudo();
+    $('#finalizar').scrollIntoView();
+  }
+
   // Balcão: o pedido é registrado pelo Painel (sem WhatsApp)
   let esperando = null, atrasado = null; // atrasado: passou do tempo, mas a resposta ainda vale
   window.addEventListener('message', (ev) => {
     if (!BALCAO || ev.source !== window.parent || ev.origin !== location.origin) return;
     const d = ev.data || {};
+    if (EDITAR && d.tipo === 'editar-pedido' && d.pedido) { carregarPedido(d.pedido); return; }
     if (d.tipo !== 'balcao-resposta' || !d.numero || d.numero !== (esperando || atrasado)) return;
     esperando = atrasado = null; $('#falta').hidden = true;
     const b = $('#btnEnvio1'); b.disabled = false;
+    if (d.ok && EDITAR) return; // o painel volta para Pedidos
     if (!d.ok) { $('#falta').textContent = 'Não foi possível registrar: ' + (d.erro || 'tente de novo.'); $('#falta').hidden = false; return; }
     ultimoEnviado = d.numero;
     viasPadrao();
@@ -708,11 +743,13 @@
     if (!verificar()) return;
     if (BALCAO) {
       if (esperando) return;
+      if (EDITAR && !original) return;
       const d = new Date();
-      E.numero = String(d.getDate()).padStart(2, '0') + String(d.getMonth() + 1).padStart(2, '0') + '-B' + String(Math.floor(100 + Math.random() * 900));
-      const reg = registroPedido(); reg.origem = 'balcao';
+      E.numero = EDITAR ? original.numero : String(d.getDate()).padStart(2, '0') + String(d.getMonth() + 1).padStart(2, '0') + '-B' + String(Math.floor(100 + Math.random() * 900));
+      const reg = registroPedido(); reg.origem = EDITAR ? original.origem : 'balcao';
+      if (EDITAR && original.troco > 0 && reg.pagamento === original.pagamento && JSON.stringify(reg.pagamentos) === JSON.stringify(original.pagamentos)) { reg.valor_pago = original.valor_pago; reg.troco = original.troco; }
       esperando = E.numero; $('#btnEnvio1').disabled = true;
-      window.parent.postMessage({ tipo: 'balcao-pedido', pedido: reg, vias: viasMarcadas() }, location.origin);
+      window.parent.postMessage({ tipo: EDITAR ? 'editar-salvar' : 'balcao-pedido', pedido: reg, vias: viasMarcadas() }, location.origin);
       setTimeout(() => { if (esperando === reg.numero) { atrasado = esperando; esperando = null; $('#btnEnvio1').disabled = false; $('#falta').textContent = 'O painel não respondeu. Confira em Pedidos se ele já foi registrado antes de tentar de novo.'; $('#falta').hidden = false; } }, 15000);
       return;
     }
@@ -746,11 +783,11 @@
   });
 
   function renderEnvio() {
-    $('#envioInfo').textContent = BALCAO ? 'O pedido é registrado no painel como Balcão (sem WhatsApp).' : 'O pedido abre no WhatsApp do Leandro\'s já escrito. É só tocar em enviar.';
+    $('#envioInfo').textContent = EDITAR ? 'A alteração vale só no painel. O cliente não recebe aviso.' : BALCAO ? 'O pedido é registrado no painel como Balcão (sem WhatsApp).' : 'O pedido abre no WhatsApp do Leandro\'s já escrito. É só tocar em enviar.';
     $('#viaDelivery').hidden = E.modo !== 'Entrega';
     $('#envioOk').hidden = !(ultimoEnviado && !E.carrinho.length);
     $('#okNumero').textContent = ultimoEnviado ? '#' + ultimoEnviado : '';
-    $('#btnNovo').hidden = !E.carrinho.length && !Object.values(E.form).some((v) => (v || '').trim());
+    $('#btnNovo').hidden = EDITAR || !E.carrinho.length && !Object.values(E.form).some((v) => (v || '').trim());
   }
 
   // Salva o estado e atualiza a tela (soForm: só os campos de dados mudaram)
@@ -793,4 +830,9 @@
   montarCardapio();
   renderTudo();
   contornoBarra();
+  if (EDITAR) {
+    $('#btnEnvio1 span').textContent = 'Salvar alterações';
+    $('#viasOp legend').textContent = 'Imprimir ao salvar';
+    window.parent.postMessage({ tipo: 'editar-pronto' }, location.origin);
+  }
 })();
