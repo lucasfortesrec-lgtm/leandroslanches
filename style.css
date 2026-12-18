@@ -507,3 +507,15 @@ label.molho:has(input:checked)::after { border-color: var(--amarelo); background
 /* Atendimento na mesa (só no painel) */
 .campo--mesa { margin-top: 12px; max-width: 220px; }
 @media (max-width: 520px) { .abas:has(.aba[data-modo="Mesa"]:not([hidden])) { flex-wrap: wrap; } .abas:has(.aba[data-modo="Mesa"]:not([hidden])) .aba { flex: 1 1 40%; } }
+
+/* Fazer Pedido (painel): escolha da comanda antes de registrar */
+.comanda-op { position: relative; display: flex; align-items: center; gap: 12px; padding: 14px; border: 2px solid #6A6A6A; border-radius: 16px; color: #FFF; text-align: left; cursor: pointer; }
+.comanda-op[hidden] { display: none; }
+.comanda-op strong { display: block; font-size: 15px; font-weight: 800; }
+.comanda-op small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; color: #D0D0D0; }
+.comanda-op input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.comanda-op__caixa { flex: none; width: 26px; height: 26px; border: 2px solid #BDBDBD; border-radius: 7px; display: grid; place-items: center; }
+.comanda-op:has(input:checked) { border-color: #FFAA00; }
+.comanda-op input:checked + .comanda-op__caixa { background: #FFAA00; border-color: #FFAA00; }
+.comanda-op input:checked + .comanda-op__caixa::after { content: ''; width: 6px; height: 12px; margin-top: -3px; border: solid #111; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.comanda-op input:focus-visible + .comanda-op__caixa { outline: 3px solid #FFAA00; outline-offset: 3px; }

@@ -146,6 +146,7 @@
   }
   const porOrigem = (lista) => (filtro.origem === 'todos' ? lista : lista.filter((p) => p.origem === filtro.origem));
 
+  const pedirCompleta = new Set(); // números dos pedidos do painel marcados para sair com valores
   function ouvirPedidosNovos() {
     if (canal) return;
     canal = sb.channel('pedidos-novos')
@@ -153,7 +154,9 @@
         cache = {};
         const p = msg.new || {};
         aviso('Novo pedido ' + (p.numero ? '#' + p.numero : '') + (p.origem === 'balcao' ? ' (balcão)' : ' pelo site') + ' — ' + brl(p.total));
-        if (autoLigada() && p.id && !jaImpresso(p.id)) imprimir(p);
+        // Automática: sempre a comanda da cozinha; completa só se foi marcada no Fazer Pedido deste painel
+        const completa = p.origem === 'balcao' && pedirCompleta.delete(p.numero);
+        if ((autoLigada() || completa) && p.id && !jaImpresso(p.id)) imprimir(p, completa);
         if (/^#\/(|pedidos)$/.test(location.hash || '#/')) rotear();
       })
       .subscribe();
@@ -414,11 +417,11 @@
   }
 
   // ---------- Comanda para impressora térmica 58 mm (POS-5890C, área útil 48 mm) ----------
-  // Tipo escolhido no menu (fica salvo em cada computador): cozinha = sem valores; completa = com valores
+  // Tipo usado no botão Imprimir (fica salvo em cada computador): cozinha = sem valores; completa = com valores
   const TIPO_KEY = 'll_comanda_tipo';
   let comandaCompleta = false;
   try { comandaCompleta = localStorage.getItem(TIPO_KEY) === 'completa'; } catch (e) { /* sem armazenamento: cozinha */ }
-  function comandaHtml(p, completa = comandaCompleta) {
+  function comandaHtml(p, completa) {
     const itens = (p.itens || []).map((it) => {
       const sub = [];
       if (!it.completo && it.sem && it.sem.length) sub.push(`<p class="c-sub c-sem">SEM: ${esc(it.sem.join(', ').toUpperCase())}</p>`);
@@ -450,9 +453,10 @@
       <p class="c-corte">- - - - - corte aqui - - - - -</p>`;
   }
   const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 12.5px/1.22 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .5mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 1.3mm 0; } .comanda .c-loja { text-align: center; font-size: 13px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 22px; font-weight: 900; padding: .5mm 0; margin: .5mm 0; } .comanda .c-modo { text-align: center; font-size: 18px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 11.5px; } .comanda .c-cli { font-size: 14.5px; font-weight: 900; } .comanda .c-tel { font-size: 12px; font-weight: 700; white-space: nowrap; } .comanda .c-end { font-size: 13px; } .comanda .c-ref { font-size: 11.5px; } .comanda .c-item { margin-bottom: 1.3mm; } .comanda .c-nome { display: flex; justify-content: space-between; align-items: baseline; gap: 1.5mm; font-size: 14px; font-weight: 900; } .comanda .c-qtd { font-size: 15.5px; } .comanda .c-preco { flex: none; font-size: 12px; font-weight: 700; } .comanda .c-sub { font-size: 12.5px; padding-left: 3mm; } .comanda .c-sem { border: 2px solid #000; padding: .2mm 1mm; margin-left: 3mm; font-weight: 900; } .comanda .c-obs { font-style: italic; } .comanda .c-molhos { font-size: 12.5px; margin-top: 1mm; } .comanda .c-tit { font-size: 11px; letter-spacing: 1px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 19px; font-weight: 900; margin-bottom: 1mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 13px; } .comanda .c-troco { text-align: center; font-size: 14.5px; font-weight: 900; border: 2px solid #000; padding: .5mm 0; margin-top: 1mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin: 2mm 0 0; }`;
-  // Imprime só a comanda, numa página do tamanho exato do conteúdo (+ margem para cortar o papel)
+  // Imprime só a comanda. Sem tamanho em @page: com um tamanho diferente do papel do driver, o Chrome
+  // centraliza a página e sobra papel em cima e embaixo. Assim ela começa sempre no topo do papel.
   let filaImpressao = Promise.resolve();
-  function imprimirJanela(p) {
+  function imprimirJanela(p, completa) {
     if (!p) return filaImpressao;
     filaImpressao = filaImpressao.then(() => new Promise((ok) => {
       const fr = document.createElement('iframe');
@@ -461,19 +465,15 @@
       document.body.appendChild(fr);
       const d = fr.contentDocument;
       d.open();
-      d.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido ${esc(p.numero)}</title><style>html,body{margin:0;padding:0;background:#fff}body{padding:0 5mm}${COMANDA_CSS}</style></head><body><div class="comanda">${comandaHtml(p)}</div></body></html>`);
+      d.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido ${esc(p.numero)}</title><style>@page{margin:0}html,body{margin:0;padding:0;background:#fff}body{padding:0 5mm}.comanda p,.comanda .c-sem{break-inside:avoid}${COMANDA_CSS}</style></head><body><div class="comanda">${comandaHtml(p, completa)}</div></body></html>`);
       d.close();
       setTimeout(() => {
-        const altura = Math.ceil(d.body.scrollHeight * 25.4 / 96) + 1; // px -> mm, sem sobra acima nem abaixo
-        const st = d.createElement('style');
-        st.textContent = `@page{size:58mm ${altura}mm;margin:0}`;
-        d.head.appendChild(st);
         let feito = false;
         const fim = () => { if (feito) return; feito = true; setTimeout(() => { fr.remove(); ok(); }, 500); };
         fr.contentWindow.addEventListener('afterprint', fim);
         fr.contentWindow.focus();
         fr.contentWindow.print();
-        setTimeout(fim, 3000);
+        setTimeout(fim, 60000); // reserva: não remover a comanda com a prévia ainda aberta
       }, 150);
     }));
     return filaImpressao;
@@ -526,10 +526,10 @@
   }
 
   // Desenha a comanda (mesmo layout aprovado) numa imagem de 384 pontos = 48 mm a 203 dpi
-  async function comandaImagem(p) {
+  async function comandaImagem(p, completa) {
     const box = document.createElement('div');
     box.style.cssText = 'position:fixed;left:-9999px;top:0;background:#fff';
-    box.innerHTML = `<style>${COMANDA_CSS}</style><div class="comanda" xmlns="http://www.w3.org/1999/xhtml">${comandaHtml(p)}</div>`;
+    box.innerHTML = `<style>${COMANDA_CSS}</style><div class="comanda" xmlns="http://www.w3.org/1999/xhtml">${comandaHtml(p, completa)}</div>`;
     document.body.appendChild(box);
     const el = box.querySelector('.comanda'), w = el.offsetWidth, h = el.offsetHeight;
     const xml = new XMLSerializer().serializeToString(box.querySelector('.comanda'));
@@ -557,16 +557,16 @@
     partes.push(new Uint8Array([0x1B, 0x4A, 96])); // +12 mm: leva a linha de corte até a serrilha
     return partes;
   }
-  async function imprimirUSB(p) {
-    const partes = escpos(await comandaImagem(p));
+  async function imprimirUSB(p, completa) {
+    const partes = escpos(await comandaImagem(p, completa));
     for (const b of partes) await usbDev.transferOut(usbOut, b);
   }
-  function imprimir(p) {
+  function imprimir(p, completa = comandaCompleta) {
     if (!p) return filaImpressao;
-    if (!usbDev) return imprimirJanela(p);
-    filaImpressao = filaImpressao.then(() => imprimirUSB(p)).catch(() => {
+    if (!usbDev) return imprimirJanela(p, completa);
+    filaImpressao = filaImpressao.then(() => imprimirUSB(p, completa)).catch(() => {
       usbDev = null; renderImpressora('Falha ao imprimir na impressora USB. Imprimindo pela janela do Chrome.', true);
-      return imprimirJanela(p);
+      return imprimirJanela(p, completa);
     });
     return filaImpressao;
   }
@@ -626,7 +626,9 @@
     const d = ev.data || {};
     if (d.tipo !== 'balcao-pedido' || !d.pedido) return;
     const p = Object.assign({}, d.pedido, { origem: 'balcao' });
+    if (d.completa === true) pedirCompleta.add(p.numero);
     const { error } = await sb.from('pedidos').insert(p);
+    if (error) pedirCompleta.delete(p.numero);
     fr.contentWindow.postMessage({ tipo: 'balcao-resposta', numero: p.numero, ok: !error, erro: error ? error.message : null }, location.origin);
     if (error) return aviso('Não foi possível salvar: ' + error.message);
     cache = {};
