@@ -100,7 +100,7 @@
     if (data.session) entrouComSessao(data.session); else mostrar('login');
   });
   $('#btnSair').addEventListener('click', async () => {
-    try { localStorage.removeItem(LIB_KEY); } catch (e) { /* */ }
+    libUser = null;
     if (canal) { sb.removeChannel(canal); canal = null; }
     await sb.auth.signOut();
     sessao = null; cache = {};
@@ -170,10 +170,12 @@
   }
 
   // ---------- Dados sensíveis (faturamento, valores): ocultos até digitar a senha definida pelo administrador ----------
-  // A liberação vale para este aparelho até sair do painel ou tocar em "Ocultar".
+  // A liberação fica só na memória desta página: ao abrir ou recarregar o painel, os dados voltam a ficar ocultos.
   const LIB_KEY = 'll_sensivel_liberado';
+  let libUser = null;
+  try { localStorage.removeItem(LIB_KEY); } catch (e) { /* limpa a liberação antiga, que ficava salva */ }
   const CADEADO = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
-  const liberado = () => { try { return !!sessao && localStorage.getItem(LIB_KEY) === sessao.user.id; } catch (e) { return false; } };
+  const liberado = () => !!sessao && libUser === sessao.user.id;
   const kpiSensivel = (nome, valor) => liberado()
     ? `<div class="card"><div class="kpi__nome">${nome}</div><div class="kpi__valor">${valor}</div></div>`
     : `<div class="card sensivel" data-desbloquear role="button" tabindex="0" title="Dados protegidos: toque para liberar"><div class="kpi__nome">${nome}<span class="sensivel__cad">${CADEADO}</span></div><div class="kpi__valor kpi__valor--oculto">R$ ••••</div><div class="kpi__extra">Toque para ver</div></div>`;
@@ -183,7 +185,7 @@
       c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pedirSenhaSensivel(); } });
     });
     raiz.querySelectorAll('[data-bloquear]').forEach((b) => b.addEventListener('click', () => {
-      try { localStorage.removeItem(LIB_KEY); } catch (e) { /* */ }
+      libUser = null;
       aviso('Dados sensíveis ocultos.'); rotear();
     }));
   }
@@ -219,8 +221,8 @@
       const { data, error } = await sb.rpc('conferir_senha_sensivel', { senha: inp.value });
       ok.disabled = false; ok.textContent = 'Liberar';
       if (error || !data) { err.hidden = false; err.textContent = error ? 'Não foi possível conferir agora. Tente de novo.' : 'Senha incorreta.'; inp.select(); return; }
-      try { localStorage.setItem(LIB_KEY, sessao.user.id); } catch (e2) { /* */ }
-      fechar(); aviso('Dados liberados neste aparelho.'); rotear();
+      libUser = sessao.user.id;
+      fechar(); aviso('Dados liberados.'); rotear();
     });
   }
 
