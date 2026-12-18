@@ -426,7 +426,7 @@
       ${din ? `<p class="c-linha"><span>Paga com</span><span>${brl(p.valor_pago)}</span></p><p class="c-troco">${p.troco > 0 ? 'LEVAR TROCO: ' + brl(p.troco) : 'SEM TROCO'}</p>` : ''}
       <p class="c-corte">- - - - - corte aqui - - - - -</p>`;
   }
-  const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 12.5px/1.22 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .5mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 1.3mm 0; } .comanda .c-loja { text-align: center; font-size: 13px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 22px; font-weight: 900; padding: .5mm 0; margin: .5mm 0; } .comanda .c-modo { text-align: center; font-size: 18px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 11.5px; } .comanda .c-cli { font-size: 14.5px; font-weight: 900; } .comanda .c-tel { font-size: 12px; font-weight: 700; white-space: nowrap; } .comanda .c-end { font-size: 13px; } .comanda .c-ref { font-size: 11.5px; } .comanda .c-item { margin-bottom: 1.3mm; } .comanda .c-nome { display: flex; justify-content: space-between; align-items: baseline; gap: 1.5mm; font-size: 14px; font-weight: 900; } .comanda .c-qtd { font-size: 15.5px; } .comanda .c-preco { flex: none; font-size: 12px; font-weight: 700; } .comanda .c-sub { font-size: 12.5px; padding-left: 3mm; } .comanda .c-sem { border: 2px solid #000; padding: .2mm 1mm; margin-left: 3mm; font-weight: 900; } .comanda .c-obs { font-style: italic; } .comanda .c-molhos { font-size: 12.5px; margin-top: 1mm; } .comanda .c-tit { font-size: 11px; letter-spacing: 1px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 19px; font-weight: 900; margin-bottom: 1mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 13px; } .comanda .c-troco { text-align: center; font-size: 14.5px; font-weight: 900; border: 2px solid #000; padding: .5mm 0; margin-top: 1mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin-top: 7mm; }`;
+  const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 12.5px/1.22 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .5mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 1.3mm 0; } .comanda .c-loja { text-align: center; font-size: 13px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 22px; font-weight: 900; padding: .5mm 0; margin: .5mm 0; } .comanda .c-modo { text-align: center; font-size: 18px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 11.5px; } .comanda .c-cli { font-size: 14.5px; font-weight: 900; } .comanda .c-tel { font-size: 12px; font-weight: 700; white-space: nowrap; } .comanda .c-end { font-size: 13px; } .comanda .c-ref { font-size: 11.5px; } .comanda .c-item { margin-bottom: 1.3mm; } .comanda .c-nome { display: flex; justify-content: space-between; align-items: baseline; gap: 1.5mm; font-size: 14px; font-weight: 900; } .comanda .c-qtd { font-size: 15.5px; } .comanda .c-preco { flex: none; font-size: 12px; font-weight: 700; } .comanda .c-sub { font-size: 12.5px; padding-left: 3mm; } .comanda .c-sem { border: 2px solid #000; padding: .2mm 1mm; margin-left: 3mm; font-weight: 900; } .comanda .c-obs { font-style: italic; } .comanda .c-molhos { font-size: 12.5px; margin-top: 1mm; } .comanda .c-tit { font-size: 11px; letter-spacing: 1px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 19px; font-weight: 900; margin-bottom: 1mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 13px; } .comanda .c-troco { text-align: center; font-size: 14.5px; font-weight: 900; border: 2px solid #000; padding: .5mm 0; margin-top: 1mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin: 2mm 0 0; }`;
   // Imprime só a comanda, numa página do tamanho exato do conteúdo (+ margem para cortar o papel)
   let filaImpressao = Promise.resolve();
   function imprimirJanela(p) {
@@ -438,10 +438,10 @@
       document.body.appendChild(fr);
       const d = fr.contentDocument;
       d.open();
-      d.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido ${esc(p.numero)}</title><style>html,body{margin:0;padding:0;background:#fff}body{padding:2mm 5mm 0}${COMANDA_CSS}</style></head><body><div class="comanda">${comandaHtml(p)}</div></body></html>`);
+      d.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido ${esc(p.numero)}</title><style>html,body{margin:0;padding:0;background:#fff}body{padding:0 5mm}${COMANDA_CSS}</style></head><body><div class="comanda">${comandaHtml(p)}</div></body></html>`);
       d.close();
       setTimeout(() => {
-        const altura = Math.ceil(d.body.scrollHeight * 25.4 / 96) + 4; // px -> mm, com folga
+        const altura = Math.ceil(d.body.scrollHeight * 25.4 / 96) + 1; // px -> mm, sem sobra acima nem abaixo
         const st = d.createElement('style');
         st.textContent = `@page{size:58mm ${altura}mm;margin:0}`;
         d.head.appendChild(st);
@@ -531,7 +531,7 @@
       }
       partes.push(buf);
     }
-    partes.push(new Uint8Array([0x1B, 0x4A, 120])); // +15 mm de papel no fim para rasgar com segurança
+    partes.push(new Uint8Array([0x1B, 0x4A, 96])); // +12 mm: leva a linha de corte até a serrilha
     return partes;
   }
   async function imprimirUSB(p) {
