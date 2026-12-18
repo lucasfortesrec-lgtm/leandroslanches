@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="painel.css?v=25">
+  <link rel="stylesheet" href="painel.css?v=26">
 </head>
 <body>
   <!-- Login -->
@@ -39,16 +39,18 @@
 
   <!-- Painel -->
   <div class="app" id="telaApp" hidden>
-    <nav class="menu" aria-label="Menu do painel">
-      <img src="logo-leandros.png" alt="Leandro's Lanches" class="menu__logo">
-      <div class="menu__links">
+    <header class="menu">
+      <a href="#/" class="menu__marca" aria-label="Visão geral"><img src="logo-leandros.png" alt="Leandro's Lanches" class="menu__logo"></a>
+      <nav class="menu__links" aria-label="Menu do painel">
         <a href="#/" data-rota="inicio">Visão geral</a>
         <a href="#/pedidos" data-rota="pedidos">Pedidos</a>
-        <a href="#/balcao" data-rota="balcao">Fazer Pedido</a>
         <a href="#/clientes" data-rota="clientes">Clientes</a>
-        <a href="#/exportar" data-rota="exportar">Exportar planilha</a>
-        <a href="#/usuarios" data-rota="usuarios" id="linkUsuarios" hidden>Usuários</a>
-      </div>
+        <a href="#/exportar" data-rota="exportar">Planilha</a>
+        <a href="#/usuarios" data-rota="usuarios" hidden>Usuários</a>
+      </nav>
+      <div class="menu__imp">
+        <button type="button" class="menu__btn" id="btnImp" aria-expanded="false" aria-controls="caixaImp"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6M7 17H3V9h18v8h-4M7 14h10v7H7z"/></svg><span id="btnImpTxt">Impressora</span></button>
+        <div class="menu__caixa" id="caixaImp" hidden>
       <div class="auto-imp">
         <p class="auto-imp__tit">Impressora</p>
         <p class="auto-imp__status" id="impStatus">Nenhuma impressora escolhida</p>
@@ -72,9 +74,20 @@
           <p class="auto-imp__mini">Se o Chrome avisar sobre o arquivo, escolha <b>Manter</b>.</p>
         </div>
       </div>
-      <div class="menu__user">Logado como<br><strong id="userEmail"></strong><br><button type="button" class="link link--claro" id="btnSair">Sair</button></div>
-    </nav>
+      </div>
+      </div>
+      <div class="menu__user"><strong id="userEmail"></strong><button type="button" class="link link--claro" id="btnSair">Sair</button></div>
+      <a class="btn btn--amarelo menu__fazer" href="#/balcao" data-rota="balcao"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Fazer Pedido</a>
+    </header>
     <main class="conteudo" id="conteudo" tabindex="-1"></main>
+    <nav class="abas-cel" aria-label="Menu do painel no celular">
+      <a href="#/" data-rota="inicio"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Início</a>
+      <a href="#/pedidos" data-rota="pedidos"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Pedidos</a>
+      <a href="#/balcao" data-rota="balcao" class="abas-cel__mais" aria-label="Fazer Pedido"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+      <a href="#/clientes" data-rota="clientes"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Clientes</a>
+      <button type="button" id="btnMais" aria-expanded="false" aria-controls="caixaMais"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/></svg>Mais</button>
+      <div class="abas-cel__caixa" id="caixaMais" hidden><a href="#/exportar" data-rota="exportar">Planilha</a><a href="#/usuarios" data-rota="usuarios" hidden>Usuários</a><button type="button" id="btnSairMais">Sair</button></div>
+    </nav>
   </div>
 
   <div class="aviso" id="aviso" role="status" aria-live="polite" hidden></div>
@@ -82,6 +95,6 @@
   <script src="supabase.js"></script>
   <script src="xlsx.mini.min.js"></script>
   <script src="cardapio.js?v=74"></script>
-  <script src="painel.js?v=36"></script>
+  <script src="painel.js?v=37"></script>
 </body>
 </html>

@@ -38,6 +38,10 @@ Propriedades de um item em `CARDAPIO`:
 - `bebida: true`: oculta observação e usa o título "Escolha o sabor" nas variantes.
 - `escolha`: título próprio da escolha da variante (ex.: "Com ou sem gás?").
 
+## Comandas de mesa (painel)
+
+No painel, **Atendimento na mesa** registra o pedido com a conta em aberto (`aberto = true`, sem forma de pagamento). Exige o número da mesa ou o nome do cliente. As comandas abertas aparecem sempre primeiro no varal, da mais antiga para a mais nova, e só entram nas métricas e na planilha depois de fechadas. **Itens** acrescenta à mesma comanda (cada acréscimo guarda o horário em `em`) e a via da cozinha traz só o que foi acrescentado. **Fechar conta** registra o pagamento, que pode ser dividido.
+
 ## Arquivos
 
 | Arquivo | Conteúdo |

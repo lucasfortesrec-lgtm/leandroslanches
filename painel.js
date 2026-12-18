@@ -18,6 +18,7 @@
     return d;
   };
   const recebTxt = (p) => (p.recebimento === 'Mesa' ? 'Mesa' + (p.mesa ? ' ' + p.mesa : '') : p.recebimento);
+  const nomeMesa = (p) => (p.mesa ? 'Mesa ' + p.mesa : 'Mesa');
   const chaveTel = (t) => String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
   const nomeItem = (it) => it.nome + (it.variante ? ' (' + it.variante + ')' : '');
   const endereco = (p) => [p.rua && (p.rua + (p.numero_end ? ', ' + p.numero_end : '')), p.complemento, p.bairro].filter(Boolean).join(' — ');
@@ -67,7 +68,7 @@
     }
     $('#userEmail').textContent = s.user.email;
     souAdmin = !!data.admin;
-    $('#linkUsuarios').hidden = !souAdmin;
+    document.querySelectorAll('[data-rota="usuarios"]').forEach((a) => { a.hidden = !souAdmin; });
     mostrar('app');
     ouvirPedidosNovos();
     rotear();
@@ -99,6 +100,18 @@
     const { data } = await sb.auth.getSession();
     if (data.session) entrouComSessao(data.session); else mostrar('login');
   });
+  // Impressora (computador) e "Mais" (celular): abrem no toque e fecham ao tocar fora ou trocar de tela
+  const MENUS = [['#btnImp', '#caixaImp'], ['#btnMais', '#caixaMais']];
+  function fecharMenus(menos) {
+    MENUS.forEach(([b, c]) => { if (c !== menos) { $(c).hidden = true; $(b).setAttribute('aria-expanded', 'false'); } });
+  }
+  MENUS.forEach(([b, c]) => $(b).addEventListener('click', () => {
+    const abrir = $(c).hidden; fecharMenus(); $(c).hidden = !abrir; $(b).setAttribute('aria-expanded', String(abrir));
+  }));
+  document.addEventListener('click', (e) => { if (!e.target.closest('#btnImp, #caixaImp, #btnMais, #caixaMais')) fecharMenus(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharMenus(); });
+
+  $('#btnSairMais').addEventListener('click', () => $('#btnSair').click());
   $('#btnSair').addEventListener('click', async () => {
     libUser = null;
     if (canal) { sb.removeChannel(canal); canal = null; }
@@ -138,14 +151,22 @@
       if (ini) q = q.gte('criado_em', ini.toISOString());
       const { data, error } = await q;
       if (error) throw error;
-      todos = todos.concat(data);
+      todos = todos.concat(data.filter((p) => !p.aberto)); // comanda de mesa só entra nas contas depois de fechada
       if (data.length < 1000) break;
       de += 1000;
     }
     cache[per] = todos;
     return todos;
   }
-  const porOrigem = (lista) => (filtro.origem === 'todos' ? lista : lista.filter((p) => p.origem === filtro.origem));
+  // Comandas de mesa em aberto, da mais antiga para a mais nova (não dependem do período)
+  async function carregarAbertos() {
+    if (cache.abertos) return cache.abertos;
+    const { data, error } = await sb.from('pedidos').select('*').eq('aberto', true).order('criado_em', { ascending: true });
+    if (error) throw error;
+    cache.abertos = data;
+    return data;
+  }
+  const porOrigem = (lista) => (filtro.origem === 'todos' ? lista : filtro.origem === 'mesa' ? lista.filter((p) => p.recebimento === 'Mesa') : lista.filter((p) => p.origem === filtro.origem));
 
   // Pedidos deste painel ainda sendo salvos: a impressão espera a tela do pedido receber a resposta,
   // porque a janela de impressão do Chrome congela a página enquanto está aberta
@@ -157,13 +178,24 @@
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'pedidos' }, (msg) => {
         cache = {};
         const p = msg.new || {};
-        aviso('Novo pedido ' + (p.numero ? '#' + p.numero : '') + (p.origem === 'balcao' ? ' (balcão)' : ' pelo site') + ' — ' + brl(p.total));
+        aviso(p.aberto ? nomeMesa(p) + ' aberta — ' + brl(p.total) : 'Novo pedido ' + (p.numero ? '#' + p.numero : '') + (p.origem === 'balcao' ? ' (balcão)' : ' pelo site') + ' — ' + brl(p.total));
         // Automática: as vias escolhidas para a origem do pedido (site ou painel)
         // Pedido feito neste painel: exatamente o que foi marcado antes de registrar, mesmo com a automática desligada
         const marcadas = p.origem === 'balcao' ? viasEscolhidas.get(p.numero) : null;
         viasEscolhidas.delete(p.numero);
         const vias = marcadas || (autoLigada() ? viasAuto(p.origem) : []);
         if (vias.length && p.id && !jaImpresso(p.id)) (salvando.get(p.numero) || Promise.resolve()).then(() => imprimir(p, vias));
+        if (/^#\/(|pedidos)$/.test(location.hash || '#/')) rotear();
+      })
+      // Comanda alterada, fechada ou apagada em outro aparelho: atualiza o varal e a mesa que estiver na tela
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'pedidos' }, (msg) => {
+        const p = msg.new || {};
+        cache = {};
+        if (/^#\/(|pedidos)$/.test(location.hash || '#/')) rotear();
+        else if (mesaTela && location.hash === '#/pedido/' + p.id && mesaTela.id === p.id && (!p.aberto || n0(p.total) !== mesaTela.total)) rotear();
+      })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'pedidos' }, () => {
+        cache = {};
         if (/^#\/(|pedidos)$/.test(location.hash || '#/')) rotear();
       })
       .subscribe();
@@ -257,16 +289,45 @@
   function colunas(pares) {
     const max = Math.max(1, ...pares.map((p) => p[1]));
     const soma = pares.reduce((a, p) => a + p[1], 0) || 1;
-    return '<div class="colunas">' + pares.map(([nome, v]) => `<div class="coluna"><b data-dica="${v} ${v === 1 ? 'pedido' : 'pedidos'} · ${Math.round(v / soma * 100)}%">${v || ''}</b><div class="coluna__barra${v === max && v ? ' pico' : ''}" style="height:${Math.round(v / max * 130)}px"></div><span>${esc(nome)}</span></div>`).join('') + '</div>';
+    return '<div class="colunas">' + pares.map(([nome, v]) => `<div class="coluna"><b data-dica="${v} ${v === 1 ? 'pedido' : 'pedidos'} · ${Math.round(v / soma * 100)}%">${v || ''}</b><div class="coluna__barra${v === max && v ? ' pico' : ''}" style="height:calc(var(--alt, 130px) * ${(v / max).toFixed(3)})"></div><span>${esc(nome)}</span></div>`).join('') + '</div>';
   }
   function filtrosHTML() {
-    return `<div class="pilulas" role="group" aria-label="Período">${Object.entries(PERIODOS).map(([k, v]) => `<button type="button" class="pilula" data-per="${k}" aria-pressed="${filtro.periodo === k}">${v}</button>`).join('')}</div>
-      <div class="pilulas" role="group" aria-label="Origem">${[['todos', 'Site e balcão'], ['site', 'Só site'], ['balcao', 'Só balcão']].map(([k, v]) => `<button type="button" class="pilula" data-ori="${k}" aria-pressed="${filtro.origem === k}">${v}</button>`).join('')}</div>`;
+    return `<div class="pilulas" role="group" aria-label="Período">${['hoje', '7', '30', 'mes', 'tudo'].map((k) => [k, PERIODOS[k]]).map(([k, v]) => `<button type="button" class="pilula" data-per="${k}" aria-pressed="${filtro.periodo === k}">${v}</button>`).join('')}</div>
+      <div class="pilulas" role="group" aria-label="Origem">${[['todos', 'Todos'], ['mesa', 'Mesas'], ['site', 'Só site'], ['balcao', 'Só balcão']].map(([k, v]) => `<button type="button" class="pilula" data-ori="${k}" aria-pressed="${filtro.origem === k}">${v}</button>`).join('')}</div>`;
   }
   function ligarFiltros(el) {
     el.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => { filtro.periodo = b.dataset.per; rotear(); }));
     el.querySelectorAll('[data-ori]').forEach((b) => b.addEventListener('click', () => { filtro.origem = b.dataset.ori; rotear(); }));
   }
+
+  // ---------- Desenhos do varal ----------
+  const svg = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const IC = {
+    olho: svg('<path d="M2 12c2-4 6-7 10-7s8 3 10 7c-2 4-6 7-10 7s-8-3-10-7z"/><circle cx="12" cy="12" r="3"/>'),
+    imp: svg('<path d="M7 9V3h10v6M7 17H3V9h18v8h-4M7 14h10v7H7z"/>'),
+    mais: svg('<path d="M12 5v14M5 12h14"/>'),
+    moto: svg('<circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M8.5 17h7l-2-9h-3M15 12l-6 1-3 1M13.5 8H17"/>'),
+    sacola: svg('<path d="M5 8h14l1 13H4zM9 8V6a3 3 0 0 1 6 0v2"/>'),
+    mesa: svg('<path d="M3 9h18M5 9l-1 11M19 9l1 11M12 9v11M8 20h8"/>'),
+    ok: svg('<path d="M5 12l5 5 9-10"/>')
+  };
+  // "há 52 min", "há 1h05", ou a data quando passa de um dia
+  function haQuanto(iso) {
+    const m = Math.max(0, Math.floor((Date.now() - new Date(iso)) / 6e4));
+    if (m < 1) return 'agora';
+    if (m < 60) return 'há ' + m + ' min';
+    if (m < 1440) return 'há ' + Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0');
+    return 'desde ' + dataBR(iso).slice(0, 5);
+  }
+  setInterval(() => document.querySelectorAll('[data-desde]').forEach((e) => { e.textContent = haQuanto(e.dataset.desde); }), 30000);
+  // Formas de pagamento como camadas de um hambúrguer (altura = porcentagem)
+  function burger(pags) {
+    if (!pags.length) return '<p class="vazio">Sem dados no período.</p>';
+    const cls = { Pix: 'carne', Crédito: 'alface', Débito: 'queijo', Dinheiro: 'tomate' };
+    const soma = pags.reduce((a, x) => a + x[1], 0) || 1;
+    return `<div class="burger"><div class="burger__pao burger__pao--cima" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>${pags.map(([f, v]) => `<div class="burger__linha"><span class="burger__box" aria-hidden="true"><span class="burger__${cls[f] || 'queijo'}" style="height:${Math.max(8, Math.round(v / soma * 150))}px"></span></span><span>${esc(f)}</span><b>${v}%</b></div>`).join('')}<div class="burger__pao burger__pao--baixo" aria-hidden="true"></div></div>`;
+  }
+  const ranking = (top) => (top.length ? `<ol class="ranking">${top.slice(0, 6).map(([n, q], i) => `<li><b>${i + 1}</b><span>${esc(n)}</span><em>${esc(q)} un.</em></li>`).join('')}</ol>` : '<p class="vazio">Sem dados no período.</p>');
 
   // ---------- Telas ----------
   const C = () => $('#conteudo');
@@ -275,6 +336,7 @@
 
   async function telaInicio() {
     carregando();
+    const abertos = porOrigem(await carregarAbertos());
     const lista = porOrigem(await carregar(filtro.periodo));
     const fat = lista.reduce((a, p) => a + n0(p.total), 0);
     const clientes = clientesDe(lista);
@@ -296,32 +358,34 @@
       .map(([k, v]) => [k, Math.round(v / (lista.filter((p) => p.origem === 'site').length || 1) * 100)]);
     const adic = contar([].concat(...itens.map((it) => (it.adicionais || []).map((a) => ({ a, q: it.qtd })))), (x) => x.a, (x) => x.q).slice(0, 8);
 
+    const recentes = abertos.concat(lista.slice(0, Math.max(5 - abertos.length, 2)));
+    const picoH = horas.reduce((a, x) => (x[1] > a[1] ? x : a), horas[0]);
+    const per = esc(PERIODOS[filtro.periodo].toLowerCase());
     C().innerHTML = `
-      <div class="topo"><div><h1>Visão geral</h1><p>${lista.length} pedidos · ${esc(PERIODOS[filtro.periodo])}</p></div>
-        <div class="pilulas"><a class="btn btn--amarelo" href="#/balcao">Fazer Pedido</a></div></div>
-      <div class="topo">${filtrosHTML()}</div>
-      <div class="grade grade--kpi" style="--min:190px">
-        <div class="card"><div class="kpi__nome">Pedidos</div><div class="kpi__valor">${lista.length}</div></div>
-        ${kpiSensivel('Faturamento', brl(fat))}
-        ${kpiSensivel('Valor médio', brl(lista.length ? fat / lista.length : 0))}
-        <div class="card"><div class="kpi__nome">Clientes</div><div class="kpi__valor">${clientes.length}</div><div class="kpi__extra">${novos} novos no período</div></div>
-      </div>
-      <div class="grade" style="--min:380px">
-        <div class="card"><h2>Mais pedidos</h2>${barras(top, ' un.')}</div>
+      <section class="faixa faixa--inicio">
+        <div class="faixa__num">
+          <div class="faixa__filtros">${filtrosHTML()}</div>
+          <h1 class="faixa__rotulo">Faturamento · ${per}${liberado() ? ` <button type="button" class="olhinho" data-bloquear aria-label="Ocultar valores">${IC.olho}</button>` : ''}</h1>
+          ${liberado() ? `<div class="faixa__valor">${brl(fat)}</div>` : `<div class="faixa__valor faixa__valor--oculto" data-desbloquear role="button" tabindex="0" title="Dados protegidos: toque para liberar">R$ •••• <span>${CADEADO} Toque para ver</span></div>`}
+          <p class="faixa__linha"><span><b>${lista.length}</b> ${lista.length === 1 ? 'pedido' : 'pedidos'}</span><span><b>${liberado() ? brl(lista.length ? fat / lista.length : 0) : 'R$ ••'}</b> valor médio</span><span><b>${clientes.length}</b> ${clientes.length === 1 ? 'cliente' : 'clientes'}, ${novos} ${novos === 1 ? 'novo' : 'novos'}</span>${abertos.length ? `<span><b>${abertos.length}</b> ${abertos.length === 1 ? 'mesa aberta' : 'mesas abertas'}</span>` : ''}</p>
+        </div>
+        <div class="faixa__horas"><h2>Pedidos por hora${picoH[1] ? ' · pico às ' + picoH[0] : ''}</h2>${colunas(horas)}</div>
+      </section>
+      <div class="varal varal--inicio" id="varal">${recentes.map(cardPedido).join('') || '<p class="vazio">Nenhum pedido no período.</p>'}</div>
+      ${lista.length ? `<a class="btn varal__todos" href="#/pedidos">Ver todos os pedidos</a>` : ''}
+      <div class="grade" style="--min:320px">
+        <div class="card"><h2>Como pagaram</h2><p class="card__sub">Cada camada é uma forma de pagamento</p>${burger(pags)}</div>
+        <div class="card"><h2>Mais pedidos</h2>${ranking(top)}</div>
         <div class="card"><h2>Pedidos por dia da semana</h2>${colunas(diasPares)}</div>
       </div>
-      <div class="grade" style="--min:260px">
-        <div class="card"><h2>Horário de pico</h2>${colunas(horas)}</div>
-        <div class="card"><h2>Formas de pagamento</h2>${barras(pags, '%', 100)}</div>
-        <div class="card"><h2>Recebimento e origem</h2>${barras(receb.concat(origens), '%', 100)}</div>
-      </div>
       <div class="grade" style="--min:320px">
+        <div class="card"><h2>Recebimento e origem</h2>${barras(receb.concat(origens), '%', 100)}</div>
         <div class="card"><h2>Bairros que mais pedem</h2>${barras(bairros, ' pedidos')}</div>
         <div class="card"><h2>Adicionais mais pedidos</h2>${barras(adic, ' un.')}</div>
         <div class="card"><h2>Molhos pedidos <small style="font-weight:700;color:#5C4A1F;font-size:13px">% dos pedidos do site</small></h2>${barras(molhos, '%', 100)}</div>
       </div>
-      <div class="card${liberado() ? '' : ' sensivel'}" ${liberado() ? '' : 'data-desbloquear role="button" tabindex="0" title="Dados protegidos: toque para liberar"'}><h2>Clientes que mais pedem</h2>${tabelaClientes(clientes.slice(0, 10), !liberado())}</div>
-      ${liberado() ? '<p class="sensivel__rodape"><button type="button" class="link" data-bloquear>' + CADEADO + ' Ocultar os dados sensíveis de novo</button></p>' : ''}`;
+      <div class="card${liberado() ? '' : ' sensivel'}" ${liberado() ? '' : 'data-desbloquear role="button" tabindex="0" title="Dados protegidos: toque para liberar"'}><h2>Clientes que mais pedem</h2>${tabelaClientes(clientes.slice(0, 10), !liberado())}</div>`;
+    ligarVaral(recentes);
     ligarFiltros(C());
     ligarSensiveis(C());
   }
@@ -414,42 +478,34 @@
     const t = semAcento(termo).trim();
     if (!t) return true;
     const dig = t.replace(/\D/g, '');
-    const texto = semAcento([p.numero, p.cliente_nome, p.rua, p.numero_end, p.complemento, p.bairro, p.referencia, p.pagamento,
+    const texto = semAcento([p.numero, p.recebimento === 'Mesa' ? nomeMesa(p) : '', p.cliente_nome, p.rua, p.numero_end, p.complemento, p.bairro, p.referencia, p.pagamento,
       (p.itens || []).map((it) => nomeItem(it)).join(' ')].join(' '));
     return t.split(/\s+/).every((w) => texto.includes(w.replace(/^#/, ''))) ||
       (dig.length >= 3 && (String(p.cliente_tel || '').includes(dig) || String(p.numero || '').replace(/\D/g, '') === dig));
   }
   async function telaPedidos() {
     carregando();
-    const todos = porOrigem(await carregar(filtro.periodo));
-    C().innerHTML = `<div class="topo"><div><h1>Pedidos</h1><p id="pedResumo"></p></div><a class="btn btn--amarelo" href="#/balcao">Fazer Pedido</a></div>
-      <label class="busca"><span class="sr">Pesquisar pedido</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" id="buscaPedido" placeholder="Pesquisar pedido: nº, nome, telefone, bairro ou item" autocomplete="off" value="${esc(filtro.busca || '')}"><button type="button" class="busca__limpar" id="buscaLimpar" aria-label="Limpar pesquisa" hidden>✕</button></label>
-      <div class="topo">${filtrosHTML()}</div>
-      <div id="listaPedidos" style="display:flex;flex-direction:column;gap:12px"></div>`;
+    const abertos = porOrigem(await carregarAbertos());
+    const fechados = porOrigem(await carregar(filtro.periodo));
+    C().innerHTML = `<section class="faixa"><div><h1>Pedidos</h1><p id="pedResumo"></p></div>
+        <div class="faixa__busca"><label class="busca"><span class="sr">Pesquisar pedido</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" id="buscaPedido" placeholder="Número, nome, mesa, telefone, bairro ou item" autocomplete="off" value="${esc(filtro.busca || '')}"><button type="button" class="busca__limpar" id="buscaLimpar" aria-label="Limpar pesquisa" hidden>✕</button></label>
+        <div class="faixa__filtros">${filtrosHTML()}</div></div></section>
+      <div id="varal" class="varal"></div>`;
     ligarFiltros(C());
-    let ps = [];
     function desenhar() {
       const termo = filtro.busca || '';
-      ps = todos.filter((p) => casaBusca(p, termo));
+      const mesas = abertos.filter((p) => casaBusca(p, termo)), ps = fechados.filter((p) => casaBusca(p, termo));
+      const n = mesas.length + ps.length, per = PERIODOS[filtro.periodo];
       $('#buscaLimpar').hidden = !termo;
       $('#pedResumo').textContent = termo
-        ? `${ps.length} ${ps.length === 1 ? 'pedido encontrado' : 'pedidos encontrados'} para "${termo}" · ${PERIODOS[filtro.periodo]}`
-        : `${todos.length} pedidos · ${PERIODOS[filtro.periodo]} · os novos aparecem sozinhos`;
-      $('#listaPedidos').innerHTML = ps.length ? ps.slice(0, 300).map(cardPedido).join('')
-        : termo ? `<p class="vazio">Nenhum pedido encontrado para "${esc(termo)}" em ${esc(PERIODOS[filtro.periodo].toLowerCase())}.${filtro.periodo !== 'tudo' ? ' Tente o período "Tudo".' : ''}</p>`
+        ? `${n} ${n === 1 ? 'pedido encontrado' : 'pedidos encontrados'} para "${termo}" · ${per}`
+        : (abertos.length ? `${abertos.length} ${abertos.length === 1 ? 'mesa aberta' : 'mesas abertas'}, ${brl(abertos.reduce((a, p) => a + n0(p.total), 0))} até agora · ` : '') + `${fechados.length} ${fechados.length === 1 ? 'pedido' : 'pedidos'} · ${per}`;
+      // Comandas em aberto sempre na frente, da que espera há mais tempo para a mais nova
+      const lista = mesas.concat(ps.slice(0, 300));
+      $('#varal').innerHTML = lista.length ? lista.map(cardPedido).join('')
+        : termo ? `<p class="vazio">Nenhum pedido encontrado para "${esc(termo)}" em ${esc(per.toLowerCase())}.${filtro.periodo !== 'tudo' ? ' Tente o período "Tudo".' : ''}</p>`
         : '<p class="vazio">Nenhum pedido no período.</p>';
-      // Toque no card (fora dos botões e links) abre a página do pedido
-      $('#listaPedidos').querySelectorAll('[data-abrir]').forEach((c) => {
-        c.addEventListener('click', (e) => { if (!e.target.closest('a, button')) location.hash = '#/pedido/' + c.dataset.abrir; });
-        c.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === c) location.hash = '#/pedido/' + c.dataset.abrir; });
-      });
-      $('#listaPedidos').querySelectorAll('[data-imprimir]').forEach((b) => b.addEventListener('click', () => imprimir(ps.find((p) => p.id === b.dataset.imprimir), b.dataset.via === 'todas' ? VIAS : [b.dataset.via], b.dataset.via !== 'todas')));
-      $('#listaPedidos').querySelectorAll('[data-apagar]').forEach((b) => b.addEventListener('click', async () => {
-        if (!b.classList.contains('conf')) { b.classList.add('conf'); b.textContent = 'Confirmar exclusão?'; setTimeout(() => { b.classList.remove('conf'); b.textContent = 'Apagar'; }, 4000); return; }
-        const { error } = await sb.from('pedidos').delete().eq('id', b.dataset.apagar);
-        if (error) return aviso('Não foi possível apagar: ' + error.message);
-        cache = {}; aviso('Pedido apagado.'); telaPedidos();
-      }));
+      ligarVaral(lista);
     }
     const campo = $('#buscaPedido');
     let t;
@@ -457,23 +513,149 @@
     $('#buscaLimpar').addEventListener('click', () => { campo.value = ''; filtro.busca = ''; desenhar(); campo.focus(); });
     desenhar();
   }
+  function ligarVaral(lista) {
+    const v = $('#varal');
+    if (!v) return;
+    // Toque na comanda (fora dos botões e links) abre a página do pedido
+    v.querySelectorAll('[data-abrir]').forEach((c) => {
+      c.addEventListener('click', (e) => { if (!e.target.closest('a, button')) location.hash = '#/pedido/' + c.dataset.abrir; });
+      c.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === c) location.hash = '#/pedido/' + c.dataset.abrir; });
+    });
+    v.querySelectorAll('[data-vias]').forEach((b) => b.addEventListener('click', () => {
+      const cx = b.nextElementSibling; cx.hidden = !cx.hidden; b.setAttribute('aria-expanded', String(!cx.hidden));
+    }));
+    v.querySelectorAll('[data-imprimir]').forEach((b) => b.addEventListener('click', () => imprimir(lista.find((p) => p.id === b.dataset.imprimir), b.dataset.via === 'todas' ? VIAS : [b.dataset.via], b.dataset.via !== 'todas')));
+  }
+  const quando = (iso) => (dataBR(iso) === dataBR(Date.now()) ? '' : dataBR(iso).slice(0, 5) + ' · ') + horaBR(iso);
   function cardPedido(p) {
-    const tel = chaveTel(p.cliente_tel);
-    return `<article class="pedido pedido--abre" data-abrir="${p.id}" tabindex="0" aria-label="Abrir o pedido #${esc(p.numero)}"><div class="pedido__topo"><span class="pedido__num">#${esc(p.numero)} <span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span>${/^SIM-/.test(p.numero) ? ' <span class="tag tag--sim">Simulação</span>' : ''}</span><span>${dataBR(p.criado_em)} · ${horaBR(p.criado_em)}</span></div>
-      <div>${p.cliente_nome ? (tel ? `<a href="#/cliente/${tel}"><b>${esc(p.cliente_nome)}</b></a>` : `<b>${esc(p.cliente_nome)}</b>`) : '<b>NÃO INFORMADO</b>'}${tel ? ' · ' + esc(telFmt(tel)) : ''} · ${esc(recebTxt(p))}</div>
-      ${p.rua ? `<div>${esc(endereco(p))}${p.sem_complemento ? ' (sem complemento)' : ''}${p.referencia ? ' · Ref.: ' + esc(p.referencia) : ''} · <a href="${esc(mapa(p))}" target="_blank" rel="noopener">mapa</a></div>` : ''}
-      <ul>${(p.itens || []).map((it) => `<li>${esc(it.qtd + '× ' + nomeItem(it))}${it.adicionais && it.adicionais.length ? ' + ' + esc(it.adicionais.join(', ')) : ''}${personalizacao(it) ? ' — <i>' + esc(personalizacao(it)) + '</i>' : ''}</li>`).join('')}</ul>
-      ${p.molhos && p.molhos.length ? `<div><b>Molhos:</b> ${esc(molhosTxt(p))}</div>` : ''}
-      ${p.observacao ? `<div><i>Obs.: ${esc(p.observacao)}</i></div>` : ''}
-      <div class="pedido__topo"><span><b>${brl(p.total)}</b> · ${esc(pagTxt(p))}${formasDe(p).includes('Dinheiro') && p.valor_pago ? ' · paga com ' + brl(p.valor_pago) + ', troco ' + brl(p.troco) : ''}</span>
-        <span class="pedido__acoes"><span class="pedido__imp" title="Imprimir" aria-label="Imprimir"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/><circle cx="17.5" cy="12" r=".6" fill="currentColor"/></svg></span>${[...VIAS.map((v) => [v, NOME_VIA[v]]), ['todas', 'Todas']].map(([v, n]) => `<button type="button" class="btn btn--preto" data-imprimir="${p.id}" data-via="${v}" aria-label="Imprimir: ${n}">${n}</button>`).join('')}<a class="btn btn--amarelo" href="#/editar/${p.id}" aria-label="Editar o pedido #${esc(p.numero)}">Editar</a><button type="button" class="btn btn--perigo" data-apagar="${p.id}">Apagar</button></span></div></article>`;
+    const tel = chaveTel(p.cliente_tel), nome = esc(p.cliente_nome || 'NÃO INFORMADO');
+    const itens = (p.itens || []).map((it) => `<li>${esc(it.qtd + '× ' + nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</li>`).join('');
+    const extra = (p.molhos && p.molhos.length ? `<p class="cmd__obs">Molhos: ${esc(molhosTxt(p))}</p>` : '') + (p.observacao ? `<p class="cmd__obs">Obs.: ${esc(p.observacao)}</p>` : '');
+    if (p.aberto) return `<article class="cmd cmd--aberta" data-abrir="${p.id}" tabindex="0" aria-label="${esc(nomeMesa(p))}, comanda aberta"><div class="cmd__papel">
+        <div class="cmd__topo"><strong class="cmd__num">${esc(nomeMesa(p))}</strong><span class="tag tag--aberta">Aberta</span></div>
+        <div class="cmd__quem"><span>${nome}</span><span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></div>
+        <ul>${itens}</ul>${extra}
+        <div class="cmd__total"><span>Até agora</span><b>${brl(p.total)}</b></div>
+        <div class="cmd__acoes"><a class="btn" href="#/adicionar/${p.id}" aria-label="Acrescentar itens: ${esc(nomeMesa(p))}">${IC.mais}Itens</a><a class="btn btn--preto" href="#/pedido/${p.id}">Fechar conta</a></div></div></article>`;
+    return `<article class="cmd" data-abrir="${p.id}" tabindex="0" aria-label="Abrir o pedido #${esc(p.numero)}"><div class="cmd__papel">
+        <div class="cmd__topo"><strong class="cmd__num">#${esc(p.numero)}</strong>${/^SIM-/.test(p.numero) ? '<span class="tag tag--sim">Simulação</span>' : `<span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span>`}</div>
+        <div class="cmd__quem"><span>${tel && p.cliente_nome ? `<a href="#/cliente/${tel}">${nome}</a>` : nome}</span><span>${quando(p.criado_em)}</span></div>
+        <ul>${itens}</ul>${extra}
+        <div class="cmd__receb">${p.recebimento === 'Entrega' ? IC.moto : p.recebimento === 'Mesa' ? IC.mesa : IC.sacola}<span>${esc(recebTxt(p))}${p.recebimento === 'Entrega' && p.bairro ? ' · ' + esc(p.bairro) : ''}</span></div>
+        <div class="cmd__total"><span>${esc(formasDe(p).join(' + '))}</span><b>${brl(p.total)}</b></div>
+        <button type="button" class="btn btn--preto cmd__imp" data-vias aria-expanded="false">${IC.imp}Imprimir</button>
+        <div class="cmd__vias" hidden>${[...VIAS.map((v) => [v, NOME_VIA[v]]), ['todas', 'Todas']].map(([v, n]) => `<button type="button" class="btn" data-imprimir="${p.id}" data-via="${v}" aria-label="Imprimir: ${n}">${n}</button>`).join('')}</div></div></article>`;
   }
 
-  // ---------- Página de um pedido (aberta ao tocar no card em Pedidos) ----------
+  // ---------- Comanda de mesa em aberto: itens, acréscimos e fechamento da conta ----------
+  let mesaTela = null;
+  const FORMAS = ['Pix', 'Dinheiro', 'Débito', 'Crédito'];
+  const r2 = (v) => Math.round(n0(v) * 100) / 100;
+  const lerValor = (t) => { const n = parseFloat(String(t || '').replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return isFinite(n) ? r2(n) : 0; };
+  function telaMesa(p) {
+    mesaTela = { id: p.id, total: n0(p.total) };
+    const grupos = new Map();
+    (p.itens || []).forEach((it) => { const k = it.em || ''; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(it); });
+    const linhas = (l) => l.map((it) => `<div class="mesa__item"><span>${esc(it.qtd)}×</span><span>${esc(nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</span><b>${brl(it.subtotal)}</b></div>`).join('');
+    const F = { dividir: false, formas: [], valores: {}, recebido: '' };
+    C().innerHTML = `<section class="faixa"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a><h1>${esc(nomeMesa(p))}</h1><p>${esc(p.cliente_nome || 'NÃO INFORMADO')} · aberta às ${horaBR(p.criado_em)}, <span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></p></div>
+        <div class="pilulas"><a class="btn btn--preto" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" id="mesaApagar">Cancelar mesa</button></div></section>
+      <div class="mesa"><div class="mesa__comanda"><div class="cmd cmd--aberta cmd--grande"><div class="cmd__papel">
+          ${[...grupos].map(([k, l]) => `<div class="mesa__grupo"><p><span>${k ? 'Acrescentado' : 'Primeiro pedido'}</span><span>${horaBR(k || p.criado_em)}</span></p>${linhas(l)}</div>`).join('')}
+          ${p.molhos && p.molhos.length ? `<p class="cmd__obs">Molhos: ${esc(molhosTxt(p))}</p>` : ''}
+          <div class="cmd__total"><span>Até agora</span><b>${brl(p.total)}</b></div>
+          <a class="btn" href="#/adicionar/${p.id}">${IC.mais}Adicionar itens</a><p class="mesa__nota">Na cozinha sai só o que for acrescentado.</p></div></div></div>
+        <form class="card mesa__conta" id="formConta"><h2>Fechar conta</h2>
+          <div class="mesa__total"><span>Total</span><b>${brl(p.total)}</b></div>
+          <div class="mesa__formas" id="contaFormas"></div>
+          <label class="check"><input type="checkbox" id="contaDividir">Dividir o pagamento (ex.: Pix + dinheiro)</label>
+          <div id="contaCampos"></div>
+          <p class="mesa__erro" id="contaErro" role="alert" hidden></p>
+          <button class="btn btn--amarelo mesa__fechar" id="contaFechar">${IC.ok}Receber e fechar${p.mesa ? ' a mesa ' + esc(p.mesa) : ''}</button>
+          <button type="button" class="btn" id="contaImprimir">${IC.imp}Imprimir a conta para conferir</button></form></div>`;
+    const erro = (t) => { $('#contaErro').textContent = t || ''; $('#contaErro').hidden = !t; };
+    const partes = () => (F.formas.length === 1 ? [{ forma: F.formas[0], valor: n0(p.total) }] : F.formas.map((f) => ({ forma: f, valor: lerValor(F.valores[f]) })));
+    const emDinheiro = () => (partes().find((x) => x.forma === 'Dinheiro') || { valor: 0 }).valor;
+    function resumo() {
+      const t = $('#contaTroco'), s = $('#contaSoma');
+      if (t) { const rec = lerValor(F.recebido), d = r2(rec - emDinheiro()); t.innerHTML = `<span>Troco</span><b>${!rec || d === 0 ? 'Sem troco' : d > 0 ? brl(d) : 'Faltam ' + brl(-d)}</b>`; }
+      if (s) { const d = r2(n0(p.total) - partes().reduce((a, x) => a + x.valor, 0)); s.textContent = d === 0 ? 'A soma fecha certinho.' : d > 0 ? 'Faltam ' + brl(d) + ' para completar.' : 'Passou ' + brl(-d) + ' do total.'; }
+    }
+    function desenhar() {
+      $('#contaFormas').setAttribute('role', F.dividir ? 'group' : 'radiogroup');
+      $('#contaFormas').setAttribute('aria-label', 'Forma de pagamento');
+      $('#contaFormas').innerHTML = FORMAS.map((f) => `<button type="button" class="pilula" role="${F.dividir ? 'checkbox' : 'radio'}" aria-checked="${F.formas.includes(f)}" data-forma="${f}">${f}</button>`).join('');
+      const varias = F.dividir && F.formas.length > 1;
+      $('#contaCampos').innerHTML = (varias ? `<div class="mesa__campos">${F.formas.map((f) => `<label class="campo">Quanto no ${f === 'Pix' || f === 'Dinheiro' ? f : f.toLowerCase()}?<input inputmode="decimal" autocomplete="off" placeholder="0,00" data-parte="${f}" value="${esc(F.valores[f] || '')}"></label>`).join('')}</div><p class="mesa__soma" id="contaSoma" aria-live="polite"></p>` : '') +
+        (F.formas.includes('Dinheiro') ? `<div class="mesa__campos"><label class="campo">Vai pagar com quanto?<input inputmode="decimal" autocomplete="off" placeholder="Valor certo" id="contaRecebido" value="${esc(F.recebido)}"></label><p class="mesa__troco" id="contaTroco" aria-live="polite"></p></div>` : '');
+      $('#contaFormas').querySelectorAll('[data-forma]').forEach((b) => b.addEventListener('click', () => {
+        const f = b.dataset.forma;
+        F.formas = !F.dividir ? [f] : F.formas.includes(f) ? F.formas.filter((x) => x !== f) : FORMAS.filter((x) => x === f || F.formas.includes(x));
+        erro(); desenhar();
+        const n = $('#contaFormas').querySelector(`[data-forma="${f}"]`); if (n) n.focus({ preventScroll: true });
+      }));
+      $('#contaCampos').querySelectorAll('[data-parte]').forEach((i) => i.addEventListener('input', () => { F.valores[i.dataset.parte] = i.value; erro(); resumo(); }));
+      const rec = $('#contaRecebido'); if (rec) rec.addEventListener('input', () => { F.recebido = rec.value; erro(); resumo(); });
+      resumo();
+    }
+    $('#contaDividir').addEventListener('change', (e) => { F.dividir = e.target.checked; F.formas = F.dividir ? F.formas : F.formas.slice(0, 1); erro(); desenhar(); });
+    $('#contaImprimir').addEventListener('click', () => imprimir(p, ['completa'], true));
+    $('#formConta').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const ps = partes(), din = F.formas.includes('Dinheiro'), rec = lerValor(F.recebido);
+      if (!ps.length) return erro('Escolha a forma de pagamento.');
+      if (F.dividir && ps.length < 2) return erro('Para dividir, escolha pelo menos duas formas.');
+      if (ps.some((x) => x.valor <= 0)) return erro('Preencha o valor de cada forma.');
+      if (r2(ps.reduce((a, x) => a + x.valor, 0)) !== r2(p.total)) return erro('A soma das formas precisa dar ' + brl(p.total) + '.');
+      if (din && rec && rec < emDinheiro()) return erro('O valor em dinheiro não cobre a conta.');
+      const b = $('#contaFechar'); b.disabled = true;
+      const pago = din ? (rec || emDinheiro()) : null;
+      let data, error;
+      // Só fecha se a comanda ainda estiver aberta e com o mesmo total que está na tela
+      try {
+        ({ data, error } = await sb.from('pedidos').update({ aberto: false, pagamento: ps.map((x) => x.forma).join(' + '), pagamentos: ps, valor_pago: pago, troco: din ? r2(pago - emDinheiro()) : null })
+          .eq('id', p.id).eq('aberto', true).eq('total', p.total).select('*'));
+      } catch (e) { error = { message: 'sem conexão. Confira em Pedidos antes de tentar de novo.' }; }
+      if (error) { b.disabled = false; return erro('Não foi possível fechar: ' + error.message); }
+      cache = {};
+      if (!data || !data.length) { aviso('Esta comanda mudou em outro aparelho. Confira de novo.'); return rotear(); }
+      mesaTela = null;
+      aviso(nomeMesa(p) + ' fechada — ' + brl(p.total));
+      location.hash = '#/pedidos';
+    });
+    const ap = $('#mesaApagar');
+    ap.addEventListener('click', async () => {
+      if (!ap.classList.contains('conf')) { ap.classList.add('conf'); ap.textContent = 'Apagar a comanda?'; setTimeout(() => { ap.classList.remove('conf'); ap.textContent = 'Cancelar mesa'; }, 4000); return; }
+      const { error } = await sb.from('pedidos').delete().eq('id', p.id);
+      if (error) return aviso('Não foi possível apagar: ' + error.message);
+      cache = {}; mesaTela = null; aviso('Comanda apagada.'); location.hash = '#/pedidos';
+    });
+    desenhar();
+  }
+  // Soma itens à comanda: lê a versão mais nova e só grava se ninguém mexeu nela nesse meio tempo
+  async function acrescentarNaMesa(id, d) {
+    for (let i = 0; i < 4; i++) {
+      const { data: p, error } = await sb.from('pedidos').select('*').eq('id', id).maybeSingle();
+      if (error) throw error;
+      if (!p || !p.aberto) throw new Error('a conta desta mesa já foi fechada.');
+      const em = new Date().toISOString();
+      const novos = (d.itens || []).map((it) => Object.assign({}, it, { em }));
+      const itens = (p.itens || []).concat(novos);
+      if (itens.length > 60) throw new Error('a comanda chegou ao limite de 60 linhas. Feche esta e abra outra.');
+      const r = await sb.from('pedidos').update({
+        itens, molhos: [...new Set((p.molhos || []).concat(d.molhos || []))], maionese_qtd: Math.min(20, n0(p.maionese_qtd) + n0(d.maionese_qtd)), total: r2(n0(p.total) + n0(d.total))
+      }).eq('id', id).eq('aberto', true).eq('total', p.total).select('*');
+      if (r.error) throw r.error;
+      if (r.data && r.data.length) return Object.assign({}, r.data[0], { itens: novos, molhos: d.molhos || [], maionese_qtd: n0(d.maionese_qtd), total: n0(d.total), criado_em: em, acrescimo: true });
+    }
+    throw new Error('a comanda está sendo alterada em outro aparelho. Tente de novo.');
+  }
+
   async function telaPedido(id) {
     carregando();
     const { data: p, error } = await sb.from('pedidos').select('*').eq('id', id).maybeSingle();
     if (error) throw error;
+    if (p && p.aberto) return telaMesa(p);
     if (!p) { C().innerHTML = '<div class="card"><h2>Pedido não encontrado</h2><p class="vazio">Ele pode ter sido apagado.</p><a class="btn" href="#/pedidos">Voltar para Pedidos</a></div>'; return; }
     const tel = chaveTel(p.cliente_tel), ps = Array.isArray(p.pagamentos) ? p.pagamentos : [];
     const linha = (rot, val) => (val ? `<div class="ped__linha"><span>${rot}</span><b>${val}</b></div>` : '');
@@ -544,7 +726,7 @@
       : `<p class="c-linha"><span>${esc(p.pagamento)}</span><b>${brl(p.total)}</b></p>`;
     const din = formasDe(p).includes('Dinheiro') && p.valor_pago;
     return `<p class="c-dest">${NOME_VIA[via].toUpperCase()}</p><p class="c-loja">LEANDRO'S LANCHES</p>
-      <p class="c-num">PEDIDO #${esc(p.numero)}</p>${p.alterado ? '<p class="c-alt">PEDIDO ALTERADO</p>' : ''}
+      <p class="c-num">PEDIDO #${esc(p.numero)}</p>${p.acrescimo ? '<p class="c-alt">ACRÉSCIMO</p>' : ''}${p.alterado ? '<p class="c-alt">PEDIDO ALTERADO</p>' : ''}
       <p class="c-modo">${entrega ? 'ENTREGA' : p.recebimento === 'Mesa' ? 'MESA' + (p.mesa ? ' ' + esc(p.mesa) : '') : 'RETIRADA'}</p>
       <p class="c-data">${dataBR(p.criado_em)} às ${horaBR(p.criado_em)} · ${p.origem === 'balcao' ? 'Balcão' : 'Site'}</p>
       <hr>
@@ -554,7 +736,7 @@
       ${p.molhos && p.molhos.length ? `<hr><p class="c-tit">MOLHOS</p><p class="c-sub">${esc(molhosTxt(p))}</p>` : ''}
       ${p.observacao ? `<hr><p class="c-tit">OBSERVAÇÃO</p><p>${esc(p.observacao)}</p>` : ''}
       ${completa ? `<hr><p class="c-total"><span>TOTAL</span><span>${brl(p.total)}</span></p>
-      ${Array.isArray(p.pagamentos) && p.pagamentos.length > 1 ? '<p class="c-tit">PAGAMENTO DIVIDIDO</p>' : '<p class="c-tit">PAGAMENTO</p>'}${pags}
+      ${p.aberto ? '<p class="c-troco">CONTA EM ABERTO</p>' : (Array.isArray(p.pagamentos) && p.pagamentos.length > 1 ? '<p class="c-tit">PAGAMENTO DIVIDIDO</p>' : '<p class="c-tit">PAGAMENTO</p>') + pags}
       ${din ? `<p class="c-linha"><span>Paga com</span><b>${brl(p.valor_pago)}</b></p><p class="c-troco">${p.troco > 0 ? 'LEVAR TROCO: ' + brl(p.troco) : 'SEM TROCO'}</p>` : ''}
       <p class="c-fim">Obrigado pela preferência!</p>` : ''}
       <p class="c-corte">- - - - - corte aqui - - - - -</p>`;
@@ -631,6 +813,8 @@
     st.classList.toggle('erro', !!erro);
     $('#impTeste').hidden = false;
     $('#impEscolher').textContent = usbDev ? 'Trocar impressora' : 'Selecionar impressora';
+    $('#btnImpTxt').textContent = usbDev ? 'Impressora pronta' : 'Impressora';
+    $('#btnImp').classList.toggle('pronta', !!usbDev);
     renderAuto();
   }
   async function escolherImpressora() {
@@ -789,7 +973,7 @@
     if (error) throw error;
     if (!data) { aviso('Esse pedido não existe mais.'); location.hash = '#/pedidos'; return; }
     editando = data;
-    C().innerHTML = `<div class="editando"><span>Editando o pedido <b>#${esc(data.numero)}</b></span><a class="btn btn--peq" href="#/pedidos">Cancelar</a></div>
+    C().innerHTML = `<div class="editando"><span>Editando <b>${data.aberto ? esc(nomeMesa(data)) : 'o pedido #' + esc(data.numero)}</b></span><a class="btn btn--peq" href="#/pedidos">Cancelar</a></div>
       <iframe class="balcao-site" id="editarSite" src="index.html?balcao=1&editar=1&v=${Date.now().toString(36)}" title="Editar pedido"></iframe>`;
   }
   window.addEventListener('message', async (ev) => {
@@ -801,8 +985,10 @@
     const { id, numero } = editando, novo = Object.assign({}, d.pedido);
     delete novo.numero; delete novo.origem; // número, origem e data do pedido não mudam
     let data, error;
-    try { ({ data, error } = await sb.from('pedidos').update(novo).eq('id', id).select('*')); } catch (e) { error = { message: 'sem conexão.' }; }
-    if (!error && !(data && data.length)) error = { message: 'o pedido não existe mais.' };
+    let alvo = sb.from('pedidos').update(novo).eq('id', id);
+    if (editando.aberto) alvo = alvo.eq('aberto', true).eq('total', editando.total); // comanda aberta: não passa por cima de acréscimo ou fechamento feito em outro aparelho
+    try { ({ data, error } = await alvo.select('*')); } catch (e) { error = { message: 'sem conexão.' }; }
+    if (!error && !(data && data.length)) error = { message: editando.aberto ? 'a comanda mudou em outro aparelho. Abra de novo para editar.' : 'o pedido não existe mais.' };
     if (fr.contentWindow) fr.contentWindow.postMessage({ tipo: 'balcao-resposta', numero, ok: !error, erro: error ? error.message : null }, location.origin);
     if (error) return aviso('Não foi possível salvar: ' + error.message);
     cache = {};
@@ -827,7 +1013,36 @@
     if (error) viasEscolhidas.delete(p.numero);
     if (error) return aviso('Não foi possível salvar: ' + error.message);
     cache = {};
-    aviso('Pedido #' + p.numero + ' registrado como Balcão.');
+    aviso(p.aberto ? nomeMesa(p) + ' aberta. Já está no começo do varal.' : 'Pedido #' + p.numero + ' registrado como Balcão.');
+  });
+
+  // ---------- Acrescentar itens a uma mesa aberta: o mesmo cardápio do site ----------
+  let acrescentando = null;
+  async function telaAcrescentar(id) {
+    acrescentando = null;
+    carregando();
+    const { data, error } = await sb.from('pedidos').select('*').eq('id', id).maybeSingle();
+    if (location.hash !== '#/adicionar/' + id) return;
+    if (error) throw error;
+    if (!data || !data.aberto) { aviso('A conta desta mesa já foi fechada.'); location.hash = '#/pedidos'; return; }
+    acrescentando = data;
+    C().innerHTML = `<div class="editando"><span>Acrescentando itens: <b>${esc(nomeMesa(data))}</b>${data.cliente_nome && data.cliente_nome !== 'NÃO INFORMADO' ? ' · ' + esc(data.cliente_nome) : ''}</span><a class="btn btn--peq" href="#/pedido/${data.id}">Cancelar</a></div>
+      <iframe class="balcao-site" id="acrescentarSite" src="index.html?balcao=1&acrescentar=1&v=${Date.now().toString(36)}" title="Acrescentar itens"></iframe>`;
+  }
+  window.addEventListener('message', async (ev) => {
+    const fr = $('#acrescentarSite');
+    if (!fr || !acrescentando || ev.source !== fr.contentWindow || ev.origin !== location.origin) return;
+    const d = ev.data || {}, { id } = acrescentando;
+    if (d.tipo === 'acrescentar-pronto') { fr.contentWindow.postMessage({ tipo: 'acrescentar-mesa', rotulo: nomeMesa(acrescentando) }, location.origin); return; }
+    if (d.tipo !== 'acrescentar-salvar' || !d.pedido) return;
+    let novo, erro = null;
+    try { novo = await acrescentarNaMesa(id, d.pedido); } catch (e) { erro = e.message || 'sem conexão. Confira a comanda antes de tentar de novo.'; }
+    if (fr.contentWindow) fr.contentWindow.postMessage({ tipo: 'balcao-resposta', numero: d.pedido.numero, ok: !erro, erro }, location.origin);
+    if (erro) return aviso('Não foi possível acrescentar: ' + erro);
+    cache = {};
+    if (location.hash === '#/adicionar/' + id) location.hash = '#/pedido/' + id;
+    aviso('Itens acrescentados: ' + nomeMesa(novo) + '.');
+    if (Array.isArray(d.vias) && d.vias.length) setTimeout(() => imprimir(novo, d.vias), 600);
   });
 
   // ---------- Exportar planilha ----------
@@ -1065,9 +1280,10 @@
   function rotear() {
     if (!sessao) return;
     const h = location.hash.replace(/^#/, '') || '/';
-    const nome = h.startsWith('/cliente/') ? 'clientes' : (h.startsWith('/editar/') || h.startsWith('/pedido/')) ? 'pedidos' : (h.slice(1) || 'inicio');
+    const nome = h.startsWith('/cliente/') ? 'clientes' : (h.startsWith('/editar/') || h.startsWith('/adicionar/') || h.startsWith('/pedido/')) ? 'pedidos' : (h.slice(1) || 'inicio');
     document.querySelectorAll('[data-rota]').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));
-    document.body.classList.toggle('tela-balcao', nome === 'balcao' || h.startsWith('/editar/'));
+    document.body.classList.toggle('tela-balcao', nome === 'balcao' || h.startsWith('/editar/') || h.startsWith('/adicionar/'));
+    mesaTela = null; fecharMenus();
     const ativo = document.querySelector('[data-rota].ativo'), faixa = document.querySelector('.menu__links');
     // Menu em faixa (celular): só rola se a opção ativa estiver fora da tela, deixando o começo alinhado
     if (ativo && faixa.scrollWidth > faixa.clientWidth) {
@@ -1078,6 +1294,7 @@
     let p;
     if (h.startsWith('/cliente/')) p = telaCliente(h.split('/')[2]);
     else if (h.startsWith('/editar/')) p = telaEditar(h.split('/')[2]);
+    else if (h.startsWith('/adicionar/')) p = telaAcrescentar(h.split('/')[2]);
     else if (h.startsWith('/pedido/')) p = telaPedido(h.split('/')[2]);
     else if (h === '/pedidos') p = telaPedidos();
     else if (h === '/balcao') p = telaBalcao();

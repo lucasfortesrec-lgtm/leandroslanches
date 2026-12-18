@@ -7,8 +7,10 @@
   const BALCAO = new URLSearchParams(location.search).has('balcao') && window.parent !== window;
   // Edição: o mesmo formulário, preenchido com um pedido já registrado (não mexe no rascunho do Fazer Pedido)
   const EDITAR = BALCAO && new URLSearchParams(location.search).has('editar');
+  // Acrescentar: o cardápio para somar itens a uma comanda de mesa que está aberta (não mexe no rascunho do Fazer Pedido)
+  const ACRESCENTAR = BALCAO && !EDITAR && new URLSearchParams(location.search).has('acrescentar');
   let original = null;
-  const CHAVE = EDITAR ? 'leandros_edicao' : BALCAO ? 'leandros_balcao_v1' : 'leandros_pedido_v1';
+  const CHAVE = EDITAR ? 'leandros_edicao' : ACRESCENTAR ? 'leandros_acrescimo' : BALCAO ? 'leandros_balcao_v1' : 'leandros_pedido_v1';
   if (BALCAO) document.documentElement.classList.add('modo-balcao');
   const dinheiro = (v) => 'R$ ' + v.toFixed(2).replace('.', ',');
   const curto = (v) => (v % 1 ? v.toFixed(2).replace('.', ',') : String(v));
@@ -27,7 +29,7 @@
   // Maionese agora tem quantidade (versões anteriores guardavam só se estava marcada)
   E.molhos = (E.molhos || []).filter((m) => { if (m === 'Maionese caseira') { if (!E.maio) E.maio = 1; return false; } return true; });
   E.maio = Math.max(0, parseInt(E.maio, 10) || 0);
-  const salvar = () => { if (EDITAR) return; try { localStorage.setItem(CHAVE, JSON.stringify(E)); } catch (e) { /* sem armazenamento */ } };
+  const salvar = () => { if (EDITAR || ACRESCENTAR) return; try { localStorage.setItem(CHAVE, JSON.stringify(E)); } catch (e) { /* sem armazenamento */ } };
 
   // ---------- Cálculos ----------
   const precoBase = (l) => { const it = ITENS[l.id]; return l.v >= 0 && it.variantes ? it.variantes[l.v].preco : it.preco; };
@@ -463,6 +465,8 @@
   });
   $('#troco').addEventListener('blur', () => { const el = $('#troco'); el.value = mascaraDinheiro(el.value, true); E.form.troco = el.value; salvar(); renderTroco(); });
 
+  // Atendimento na mesa (só no painel): a conta fica aberta e o pagamento é escolhido ao fechar
+  const contaAberta = () => BALCAO && E.modo === 'Mesa' && !(EDITAR && original && !original.aberto);
   function renderOpcoes() {
     if (!BALCAO && E.modo === 'Mesa') E.modo = 'Entrega'; // atendimento na mesa só existe no painel
     const entrega = E.modo === 'Entrega';
@@ -473,10 +477,13 @@
     $('.pagamentos').classList.toggle('pagamentos--dividir', !!E.dividir);
     $('.pagamentos').setAttribute('role', E.dividir ? 'group' : 'radiogroup');
     document.querySelectorAll('.pag').forEach((b) => { b.setAttribute('role', E.dividir ? 'checkbox' : 'radio'); b.setAttribute('aria-checked', String((E.dividir ? E.pags : fs).includes(b.dataset.pag))); });
-    const comEnd = entrega || BALCAO; // no painel o endereço aparece também na retirada
+    const aberta = contaAberta();
+    const comEnd = (entrega || BALCAO) && !aberta; // no painel o endereço aparece também na retirada
     $('#blocoEndereco').hidden = !comEnd;
     $('#tituloEndereco').textContent = '4. ' + (entrega ? 'Endereço de entrega' : 'Endereço do cliente') + (BALCAO ? ' (opcional)' : '');
-    $('#tituloPagamento').textContent = (comEnd ? '5' : '4') + '. Forma de pagamento';
+    $('#tituloPagamento').textContent = (comEnd ? '5' : '4') + (aberta ? '. Conta' : '. Forma de pagamento');
+    $('.dividir').hidden = $('.pagamentos').hidden = aberta;
+    $('#contaAberta').hidden = !aberta;
     document.querySelectorAll('[data-pag="Débito"] small, [data-pag="Crédito"] small').forEach((s) => { s.textContent = entrega ? 'Na entrega, na maquininha' : E.modo === 'Mesa' ? 'Na mesa, na maquininha' : 'Na retirada, na maquininha'; });
     renderTroco();
   }
@@ -575,6 +582,11 @@
       if (campos.some((c) => ['rua', 'numero', 'bairro'].includes(c))) falta.push('endereço (rua, número e bairro)');
       if (!f.semComp && !(f.comp || '').trim()) { falta.push('complemento (ou marque "Não tenho complemento")'); campos.push('comp'); }
     }
+    if (ACRESCENTAR) return { falta, campos };
+    if (contaAberta()) {
+      if (!(f.mesa || '').trim() && !(f.nome || '').trim()) { falta.push('número da mesa ou nome do cliente'); campos.push('mesa'); }
+      return { falta, campos };
+    }
     if (!E.dividir && !E.pag) falta.push('forma de pagamento');
     if (E.dividir && E.pags.length < 2) falta.push('escolher as formas de pagamento (pelo menos duas para dividir)');
     if (E.carrinho.length && dividido()) {
@@ -651,7 +663,7 @@
   // Zera carrinho, dados, endereço e número do pedido
   // Fazer Pedido (painel): comandas que saem ao registrar. Começa com a escolha salva no menu Impressora.
   const viasCx = () => [...document.querySelectorAll('#viasOp input')];
-  const viasMarcadas = () => viasCx().filter((c) => c.checked && (c.value !== 'delivery' || E.modo === 'Entrega')).map((c) => c.value);
+  const viasMarcadas = () => viasCx().filter((c) => c.checked && (c.value !== 'delivery' || (E.modo === 'Entrega' && !ACRESCENTAR)) && (c.value !== 'completa' || !ACRESCENTAR)).map((c) => c.value);
   function viasPadrao() {
     let l = [];
     try {
@@ -670,10 +682,11 @@
 
   // ---------- Registro do pedido no painel (Supabase) ----------
   function registroPedido() {
-    const f = E.form, entrega = E.modo === 'Entrega', din = temDinheiro(), ps = partes();
-    const comEndereco = entrega || BALCAO;
+    const aberta = contaAberta();
+    const f = E.form, entrega = E.modo === 'Entrega', din = !aberta && temDinheiro(), ps = aberta ? [] : partes();
+    const comEndereco = entrega || (BALCAO && !aberta);
     const limpa = (t, n) => ((t || '').trim().slice(0, n) || null);
-    return {
+    return Object.assign(BALCAO ? { aberto: aberta } : {}, {
       numero: E.numero, origem: 'site', recebimento: entrega ? 'Entrega' : (BALCAO && E.modo === 'Mesa') ? 'Mesa' : 'Retirada',
       cliente_nome: limpa(f.nome, 120) || (BALCAO ? 'NÃO INFORMADO' : null), cliente_tel: (f.tel || '').replace(/\D/g, '').slice(0, 13) || null,
       mesa: E.modo === 'Mesa' ? limpa(f.mesa, 10) : null,
@@ -694,9 +707,9 @@
       molhos: (E.maio ? ['Maionese caseira'] : []).concat((E.molhos || []).filter((m) => ['Ketchup', 'Mostarda'].includes(m))),
       maionese_qtd: E.maio,
       total: Math.round(total() * 100) / 100, pagamento: ps.map((p) => p.forma).join(' + '),
-      pagamentos: ps.map((p) => ({ forma: p.forma, valor: p.valor })),
+      pagamentos: aberta ? null : ps.map((p) => ({ forma: p.forma, valor: p.valor })),
       valor_pago: din ? valorPago() : null, troco: din ? Math.max(0, troco()) : null
-    };
+    });
   }
   function gravarNoPainel(reg) {
     if (!CONFIG.supabaseUrl || !CONFIG.supabaseKey) return;
@@ -743,10 +756,11 @@
     if (!BALCAO || ev.source !== window.parent || ev.origin !== location.origin) return;
     const d = ev.data || {};
     if (EDITAR && d.tipo === 'editar-pedido' && d.pedido) { carregarPedido(d.pedido); return; }
+    if (ACRESCENTAR && d.tipo === 'acrescentar-mesa') { $('#finalizarTitulo').textContent = 'Acrescentar: ' + d.rotulo; $('#btnEnvio1 span').textContent = 'Acrescentar na comanda'; return; }
     if (d.tipo !== 'balcao-resposta' || !d.numero || d.numero !== (esperando || atrasado)) return;
     esperando = atrasado = null; $('#falta').hidden = true;
     const b = $('#btnEnvio1'); b.disabled = false;
-    if (d.ok && EDITAR) return; // o painel volta para Pedidos
+    if (d.ok && (EDITAR || ACRESCENTAR)) return; // o painel volta para Pedidos
     if (!d.ok) { $('#falta').textContent = 'Não foi possível registrar: ' + (d.erro || 'tente de novo.'); $('#falta').hidden = false; return; }
     ultimoEnviado = d.numero;
     viasPadrao();
@@ -759,11 +773,11 @@
       if (esperando) return;
       if (EDITAR && !original) return;
       const d = new Date();
-      E.numero = EDITAR ? original.numero : String(d.getDate()).padStart(2, '0') + String(d.getMonth() + 1).padStart(2, '0') + '-B' + String(Math.floor(100 + Math.random() * 900));
+      E.numero = EDITAR ? original.numero : ACRESCENTAR ? 'acrescimo' : String(d.getDate()).padStart(2, '0') + String(d.getMonth() + 1).padStart(2, '0') + '-B' + String(Math.floor(100 + Math.random() * 900));
       const reg = registroPedido(); reg.origem = EDITAR ? original.origem : 'balcao';
       if (EDITAR && original.troco > 0 && reg.pagamento === original.pagamento && JSON.stringify(reg.pagamentos) === JSON.stringify(original.pagamentos)) { reg.valor_pago = original.valor_pago; reg.troco = original.troco; }
       esperando = E.numero; $('#btnEnvio1').disabled = true;
-      window.parent.postMessage({ tipo: EDITAR ? 'editar-salvar' : 'balcao-pedido', pedido: reg, vias: viasMarcadas() }, location.origin);
+      window.parent.postMessage({ tipo: EDITAR ? 'editar-salvar' : ACRESCENTAR ? 'acrescentar-salvar' : 'balcao-pedido', pedido: reg, vias: viasMarcadas() }, location.origin);
       setTimeout(() => { if (esperando === reg.numero) { atrasado = esperando; esperando = null; $('#btnEnvio1').disabled = false; $('#falta').textContent = 'O painel não respondeu. Confira em Pedidos se ele já foi registrado antes de tentar de novo.'; $('#falta').hidden = false; } }, 15000);
       return;
     }
@@ -797,11 +811,12 @@
   });
 
   function renderEnvio() {
-    $('#envioInfo').textContent = EDITAR ? 'A alteração vale só no painel. O cliente não recebe aviso.' : BALCAO ? 'O pedido é registrado no painel como Balcão (sem WhatsApp).' : 'O pedido abre no WhatsApp do Leandro\'s já escrito. É só tocar em enviar.';
+    $('#envioInfo').textContent = ACRESCENTAR ? 'Na cozinha sai só o que for acrescentado agora.' : !EDITAR && contaAberta() ? 'A comanda vai para o começo do varal e fica aberta até fechar a conta.' : EDITAR ? 'A alteração vale só no painel. O cliente não recebe aviso.' : BALCAO ? 'O pedido é registrado no painel como Balcão (sem WhatsApp).' : 'O pedido abre no WhatsApp do Leandro\'s já escrito. É só tocar em enviar.';
     $('#viaDelivery').hidden = E.modo !== 'Entrega';
     $('#envioOk').hidden = !(ultimoEnviado && !E.carrinho.length);
     $('#okNumero').textContent = ultimoEnviado ? '#' + ultimoEnviado : '';
-    $('#btnNovo').hidden = EDITAR || !E.carrinho.length && !Object.values(E.form).some((v) => (v || '').trim());
+    if (BALCAO && !EDITAR && !ACRESCENTAR) $('#btnEnvio1 span').textContent = contaAberta() ? 'Abrir comanda' + ((E.form.mesa || '').trim() ? ' da mesa ' + E.form.mesa.trim() : '') : 'Registrar pedido do balcão';
+    $('#btnNovo').hidden = EDITAR || ACRESCENTAR || !E.carrinho.length && !Object.values(E.form).some((v) => (v || '').trim());
   }
 
   // Salva o estado e atualiza a tela (soForm: só os campos de dados mudaram)
@@ -848,5 +863,10 @@
     $('#btnEnvio1 span').textContent = 'Salvar alterações';
     $('#viasOp legend').textContent = 'Imprimir ao salvar';
     window.parent.postMessage({ tipo: 'editar-pronto' }, location.origin);
+  }
+  if (ACRESCENTAR) {
+    document.documentElement.classList.add('modo-acrescentar');
+    $('#viasOp legend').textContent = 'Imprimir ao acrescentar';
+    window.parent.postMessage({ tipo: 'acrescentar-pronto' }, location.origin);
   }
 })();
