@@ -46,6 +46,10 @@ No painel, **Atendimento na mesa** registra o pedido com a conta em aberto (`abe
 
 Faturamento, valor médio, total das mesas abertas, total gasto e ticket médio por cliente só aparecem para administradores e para usuários que receberam uma senha de dados sensíveis em **Usuários**. Para eles, os valores começam ocultos e são liberados no bloco de faturamento da Visão geral (administrador sem senha criada libera com um toque). Para os demais, essas informações não são exibidas. Na planilha, a prévia fica oculta e o download pede a senha de dados sensíveis a cada vez. O valor de cada pedido continua visível a toda a equipe, para atender e cobrar.
 
+## Acesso da conta comum (painel)
+
+Usuário que não é administrador vê só os pedidos do dia, até 00:00 (horário de Brasília), e as mesas ainda abertas. Pedido de outra data aparece apenas ao pesquisar o número completo em Pedidos, para ver e imprimir, sem editar ou apagar. A regra fica no banco (políticas de `pedidos` e função `buscar_pedido`); a coluna `fechado_em` mantém visível no dia a mesa que abriu antes da meia-noite e fechou depois.
+
 ## Arquivos
 
 | Arquivo | Conteúdo |

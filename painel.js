@@ -68,6 +68,7 @@
     }
     $('#userEmail').textContent = $('#userEmailCel').textContent = s.user.email;
     souAdmin = !!data.admin;
+    filtro.periodo = souAdmin ? '30' : 'hoje'; filtro.busca = ''; achados.clear(); // conta comum: só os pedidos do dia
     document.querySelectorAll('[data-rota="usuarios"]').forEach((a) => { a.hidden = !souAdmin; });
     temSenhaSens = false; await conferirAcesso();
     mostrar('app');
@@ -117,7 +118,7 @@
     libUser = null;
     if (canal) { sb.removeChannel(canal); canal = null; }
     await sb.auth.signOut();
-    sessao = null; cache = {};
+    sessao = null; cache = {}; achados.clear();
     mostrar('login');
   });
 
@@ -145,7 +146,7 @@
   }
   async function carregar(per, forcar) {
     if (cache[per] && !forcar) return cache[per];
-    const ini = inicioPeriodo(per);
+    const ini = souAdmin ? inicioPeriodo(per) : null; // conta comum: o banco já devolve só o dia
     let todos = [], de = 0;
     for (;;) {
       let q = sb.from('pedidos').select('*').order('criado_em', { ascending: false }).range(de, de + 999);
@@ -159,6 +160,25 @@
     cache[per] = todos;
     return todos;
   }
+  // Conta comum: pedidos de outras datas só pelo número completo, um por vez (a regra fica no banco, em buscar_pedido)
+  const achados = new Map();
+  const codigoCompleto = (t) => { const c = String(t || '').trim().replace(/^#/, '').toUpperCase(); return /^(\d{4}-B?\d{3}|SIM-\d{3})$/.test(c) ? c : ''; };
+  async function buscarPorCodigo(cod) {
+    const { data, error } = await sb.rpc('buscar_pedido', { codigo: cod });
+    if (error) throw error;
+    (data || []).forEach((p) => achados.set(p.id, p));
+    return data || [];
+  }
+  // Virada do dia (00:00): as listas da conta comum recomeçam sem interromper um pedido em andamento
+  let diaTela = dataBR(Date.now());
+  setInterval(() => {
+    const d = dataBR(Date.now());
+    if (d === diaTela) return;
+    diaTela = d;
+    if (!sessao || souAdmin) return;
+    cache = {}; achados.clear();
+    if (/^#\/(|pedidos|clientes|exportar)$/.test(location.hash || '#/')) rotear();
+  }, 20000);
   // Comandas de mesa em aberto, da mais antiga para a mais nova (não dependem do período)
   async function carregarAbertos() {
     if (cache.abertos) return cache.abertos;
@@ -303,7 +323,7 @@
     return '<div class="colunas">' + pares.map(([nome, v]) => `<div class="coluna"><b data-dica="${v} ${v === 1 ? 'pedido' : 'pedidos'} · ${Math.round(v / soma * 100)}%">${v || ''}</b><div class="coluna__barra${v === max && v ? ' pico' : ''}" style="height:calc(var(--alt, 130px) * ${(v / max).toFixed(3)})"></div><span>${esc(nome)}</span></div>`).join('') + '</div>';
   }
   function filtrosHTML() {
-    return `<div class="pilulas" role="group" aria-label="Período">${['hoje', '7', '30', 'mes', 'tudo'].map((k) => [k, PERIODOS[k]]).map(([k, v]) => `<button type="button" class="pilula" data-per="${k}" aria-pressed="${filtro.periodo === k}">${v}</button>`).join('')}</div>
+    return `${!souAdmin ? '' : `<div class="pilulas" role="group" aria-label="Período">${['hoje', '7', '30', 'mes', 'tudo'].map((k) => [k, PERIODOS[k]]).map(([k, v]) => `<button type="button" class="pilula" data-per="${k}" aria-pressed="${filtro.periodo === k}">${v}</button>`).join('')}</div>`}
       <div class="pilulas" role="group" aria-label="Origem">${[['todos', 'Todos'], ['mesa', 'Mesas'], ['site', 'Só site'], ['balcao', 'Só balcão']].map(([k, v]) => `<button type="button" class="pilula" data-ori="${k}" aria-pressed="${filtro.origem === k}">${v}</button>`).join('')}</div>`;
   }
   function ligarFiltros(el) {
@@ -380,7 +400,7 @@
           <div class="faixa__dados"${liberado() || !podeVer() ? '' : ' data-desbloquear role="button" tabindex="0" title="Dados protegidos: toque para liberar"'}>
           ${!podeVer() ? `<h1 class="faixa__rotulo">Pedidos · ${per}</h1><div class="faixa__valor">${lista.length}</div>` : `<h1 class="faixa__rotulo">Faturamento · ${per}${liberado() ? ` <button type="button" class="olhinho" data-bloquear aria-label="Ocultar valores">${IC.olho}</button>` : ''}</h1>
           ${liberado() ? `<div class="faixa__valor">${brl(fat)}</div>` : `<div class="faixa__valor faixa__valor--oculto">R$ •••• <span>${CADEADO} Toque para ver</span></div>`}`}
-          <p class="faixa__linha">${podeVer() ? `<span><b>${lista.length}</b> ${lista.length === 1 ? 'pedido' : 'pedidos'}</span><span><b>${liberado() ? brl(lista.length ? fat / lista.length : 0) : 'R$ ••'}</b> valor médio</span>` : ''}<span><b>${clientes.length}</b> ${clientes.length === 1 ? 'cliente' : 'clientes'}, ${novos} ${novos === 1 ? 'novo' : 'novos'}</span>${abertos.length ? `<span><b>${abertos.length}</b> ${abertos.length === 1 ? 'mesa aberta' : 'mesas abertas'}</span>` : ''}</p>
+          <p class="faixa__linha">${podeVer() ? `<span><b>${lista.length}</b> ${lista.length === 1 ? 'pedido' : 'pedidos'}</span><span><b>${liberado() ? brl(lista.length ? fat / lista.length : 0) : 'R$ ••'}</b> valor médio</span>` : ''}<span><b>${clientes.length}</b> ${clientes.length === 1 ? 'cliente' : 'clientes'}${souAdmin ? `, ${novos} ${novos === 1 ? 'novo' : 'novos'}` : ''}</span>${abertos.length ? `<span><b>${abertos.length}</b> ${abertos.length === 1 ? 'mesa aberta' : 'mesas abertas'}</span>` : ''}</p>
           </div>
         </div>
         ${picoH[1] ? `<div class="faixa__horas"><h2>Pedidos por hora · pico às ${picoH[0]}</h2>${colunas(horas)}</div>` : ''}
@@ -390,7 +410,7 @@
       <div class="grade" style="--min:320px">
         <div class="card"><h2>Como pagaram</h2><p class="card__sub">Cada camada é uma forma de pagamento</p>${burger(pags)}</div>
         <div class="card"><h2>Mais pedidos</h2>${ranking(top)}</div>
-        <div class="card"><h2>Pedidos por dia da semana</h2>${colunas(diasPares)}</div>
+        ${souAdmin ? `<div class="card"><h2>Pedidos por dia da semana</h2>${colunas(diasPares)}</div>` : ''}
       </div>
       <div class="grade" style="--min:320px">
         <div class="card"><h2>Recebimento e origem</h2>${barras(receb.concat(origens), '%', 100)}</div>
@@ -441,7 +461,7 @@
   async function telaCliente(tel) {
     carregando();
     const c = clientesDe(await carregar('tudo')).find((x) => x.tel === tel);
-    if (!c) { C().innerHTML = '<div class="card"><h2>Cliente não encontrado</h2><a href="#/clientes">← Voltar</a></div>'; return; }
+    if (!c) { C().innerHTML = `<div class="card"><h2>${souAdmin ? 'Cliente não encontrado' : 'Nenhum pedido deste cliente hoje'}</h2><a href="#/clientes">← Voltar</a></div>`; return; }
     const ps = c.pedidos.slice().reverse();
     const intervalo = c.qtd > 1 ? Math.round((new Date(c.ultimo) - new Date(c.primeiro)) / 864e5 / (c.qtd - 1)) : null;
     const desde = diasDesde(c.ultimo);
@@ -462,7 +482,7 @@
       <div class="card card--preto" style="background:#141414;color:#FFF;display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px;align-items:center">
         <div><h1 style="margin:0;font-size:26px">${esc(c.nome || 'Sem nome')}</h1>
           <p style="margin:4px 0 0;color:#D6D6D6">${c.tel === 'sem-telefone' ? 'Pedidos sem nome e sem telefone' : esc(telFmt(c.tel))}${e ? ' · ' + esc(endereco(e)) : ''}</p>
-          <p style="margin:4px 0 0;color:#FFAA01;font-size:13px">Cliente desde ${dataBR(c.primeiro)}</p></div>
+          <p style="margin:4px 0 0;color:#FFAA01;font-size:13px">${souAdmin ? 'Cliente desde ' + dataBR(c.primeiro) : 'Pedidos de hoje'}</p></div>
         <div class="pilulas">${e ? `<a class="btn" href="${esc(mapa(e))}" target="_blank" rel="noopener">Ver no mapa</a>` : ''}${c.tel === 'sem-telefone' ? '' : `<a class="btn btn--amarelo" href="https://wa.me/55${c.tel}" target="_blank" rel="noopener">Chamar no WhatsApp</a>`}</div>
       </div>
       <div class="grade grade--kpi" style="--min:170px">
@@ -502,21 +522,33 @@
     const abertos = porOrigem(await carregarAbertos());
     const fechados = porOrigem(await carregar(filtro.periodo));
     C().innerHTML = `<section class="faixa"><div><h1>Pedidos</h1><p id="pedResumo"></p></div>
-        <div class="faixa__busca"><label class="busca"><span class="sr">Pesquisar pedido</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" id="buscaPedido" placeholder="Número, nome, mesa, telefone, bairro ou item" autocomplete="off" value="${esc(filtro.busca || '')}"><button type="button" class="busca__limpar" id="buscaLimpar" aria-label="Limpar pesquisa" hidden>✕</button></label>
+        <div class="faixa__busca"><label class="busca"><span class="sr">Pesquisar pedido</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" id="buscaPedido" placeholder="${souAdmin ? 'Número, nome, mesa, telefone, bairro ou item' : 'Pedido de hoje ou nº completo'}" autocomplete="off" value="${esc(filtro.busca || '')}"><button type="button" class="busca__limpar" id="buscaLimpar" aria-label="Limpar pesquisa" hidden>✕</button></label>
         <div class="faixa__filtros">${filtrosHTML()}</div></div></section>
       <div id="varal" class="varal"></div>`;
     ligarFiltros(C());
+    let antigos = { cod: '', ps: [], estado: '' }; // conta comum: pedido de outra data achado pelo número completo
     function desenhar() {
       const termo = filtro.busca || '';
       const mesas = abertos.filter((p) => casaBusca(p, termo)), ps = fechados.filter((p) => casaBusca(p, termo));
+      const cod = souAdmin ? '' : codigoCompleto(termo);
+      if (!cod) antigos = { cod: '', ps: [], estado: '' };
+      else if (!mesas.length && !ps.length) {
+        if (antigos.cod !== cod) {
+          const b = antigos = { cod, ps: [], estado: 'buscando' };
+          buscarPorCodigo(cod).then((r) => { b.ps = r; b.estado = ''; }, () => { b.estado = 'erro'; }).then(() => { if (antigos === b && $('#varal') && $('#pedResumo')) desenhar(); });
+        }
+        ps.push(...antigos.ps);
+      }
       const n = mesas.length + ps.length, per = PERIODOS[filtro.periodo];
       $('#buscaLimpar').hidden = !termo;
       $('#pedResumo').textContent = termo
-        ? `${n} ${n === 1 ? 'pedido encontrado' : 'pedidos encontrados'} para "${termo}" · ${per}`
+        ? `${n} ${n === 1 ? 'pedido encontrado' : 'pedidos encontrados'} para "${termo}"${antigos.ps.length ? '' : ' · ' + per}`
         : (abertos.length ? `${abertos.length} ${abertos.length === 1 ? 'mesa aberta' : 'mesas abertas'}${liberado() ? ', ' + brl(abertos.reduce((a, p) => a + n0(p.total), 0)) + ' até agora' : ''} · ` : '') + `${fechados.length} ${fechados.length === 1 ? 'pedido' : 'pedidos'} · ${per}`;
       // Comandas em aberto sempre na frente, da que espera há mais tempo para a mais nova
       const lista = mesas.concat(ps.slice(0, 300));
       $('#varal').innerHTML = lista.length ? lista.map(cardPedido).join('')
+        : cod && antigos.estado ? `<p class="vazio">${antigos.estado === 'erro' ? 'Não foi possível buscar agora. Confira a internet e tente de novo.' : 'Buscando o pedido ' + esc(cod) + '…'}</p>`
+        : termo && !souAdmin ? `<p class="vazio">${cod ? `Nenhum pedido com o número ${esc(cod)}.` : `Nenhum pedido de hoje para "${esc(termo)}". Para ver um pedido de outra data, digite o número completo, como 1712-B937.`}</p>`
         : termo ? `<p class="vazio">Nenhum pedido encontrado para "${esc(termo)}" em ${esc(per.toLowerCase())}.${filtro.periodo !== 'tudo' ? ' Tente o período "Tudo".' : ''}</p>`
         : '<p class="vazio">Nenhum pedido no período.</p>';
       ligarVaral(lista);
@@ -553,7 +585,7 @@
         <div class="cmd__acoes"><a class="btn" href="#/adicionar/${p.id}" aria-label="Acrescentar itens: ${esc(nomeMesa(p))}">${IC.mais}Itens</a><a class="btn btn--preto" href="#/pedido/${p.id}">Fechar conta</a></div></div></article>`;
     return `<article class="cmd" data-abrir="${p.id}" tabindex="0" aria-label="Abrir o pedido #${esc(p.numero)}"><div class="cmd__papel">
         <div class="cmd__topo"><strong class="cmd__num">#${esc(p.numero)}</strong>${/^SIM-/.test(p.numero) ? '<span class="tag tag--sim">Simulação</span>' : `<span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span>`}</div>
-        <div class="cmd__quem"><span>${tel && p.cliente_nome ? `<a href="#/cliente/${tel}">${nome}</a>` : nome}</span><span>${quando(p.criado_em)}</span></div>
+        <div class="cmd__quem"><span>${tel && p.cliente_nome && !achados.has(p.id) ? `<a href="#/cliente/${tel}">${nome}</a>` : nome}</span><span>${quando(p.criado_em)}</span></div>
         <ul>${itens}</ul>${extra}
         <div class="cmd__receb">${p.recebimento === 'Entrega' ? IC.moto : p.recebimento === 'Mesa' ? IC.mesa : IC.sacola}<span>${esc(recebTxt(p))}${p.recebimento === 'Entrega' && p.bairro ? ' · ' + esc(p.bairro) : ''}</span></div>
         <div class="cmd__total"><span>${esc(formasDe(p).join(' + '))}</span><b>${brl(p.total)}</b></div>
@@ -667,10 +699,11 @@
 
   async function telaPedido(id) {
     carregando();
-    const { data: p, error } = await sb.from('pedidos').select('*').eq('id', id).maybeSingle();
+    const { data, error } = await sb.from('pedidos').select('*').eq('id', id).maybeSingle();
     if (error) throw error;
+    const p = data || achados.get(id), soVer = !data; // achado pelo número: ver e imprimir
     if (p && p.aberto) return telaMesa(p);
-    if (!p) { C().innerHTML = '<div class="card"><h2>Pedido não encontrado</h2><p class="vazio">Ele pode ter sido apagado.</p><a class="btn" href="#/pedidos">Voltar para Pedidos</a></div>'; return; }
+    if (!p) { C().innerHTML = `<div class="card"><h2>Pedido não encontrado</h2><p class="vazio">${souAdmin ? 'Ele pode ter sido apagado.' : 'Se ele for de outra data, pesquise pelo número completo em Pedidos.'}</p><a class="btn" href="#/pedidos">Voltar para Pedidos</a></div>`; return; }
     const tel = chaveTel(p.cliente_tel), ps = Array.isArray(p.pagamentos) ? p.pagamentos : [];
     const linha = (rot, val) => (val ? `<div class="ped__linha"><span>${rot}</span><b>${val}</b></div>` : '');
     const itens = (p.itens || []).map((it) => `<tr>
@@ -682,10 +715,10 @@
       <div class="topo"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a>
         <h1>Pedido #${esc(p.numero)} <span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span></h1>
         <p>${dataBR(p.criado_em)} às ${horaBR(p.criado_em)} · ${esc(recebTxt(p))}</p></div>
-        <div class="pilulas"><a class="btn btn--amarelo" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" id="pedApagar">Apagar</button></div></div>
+        ${soVer ? '' : `<div class="pilulas"><a class="btn btn--amarelo" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" id="pedApagar">Apagar</button></div>`}</div>
       <div class="grade" style="--min:280px">
         <div class="card"><h2>Cliente</h2>
-          <p class="ped__nome">${p.cliente_nome ? (tel ? `<a href="#/cliente/${tel}">${esc(p.cliente_nome)}</a>` : esc(p.cliente_nome)) : 'NÃO INFORMADO'}</p>
+          <p class="ped__nome">${p.cliente_nome ? (tel && !soVer ? `<a href="#/cliente/${tel}">${esc(p.cliente_nome)}</a>` : esc(p.cliente_nome)) : 'NÃO INFORMADO'}</p>
           ${tel ? `<p>${esc(telFmt(tel))} · <a href="https://wa.me/55${tel}" target="_blank" rel="noopener">WhatsApp</a></p>` : '<p class="vazio">Sem telefone</p>'}
           ${linha('Recebimento', esc(recebTxt(p)))}
         </div>
@@ -707,6 +740,7 @@
       </div>`;
     C().querySelectorAll('[data-via]').forEach((b) => b.addEventListener('click', () => imprimir(p, b.dataset.via === 'todas' ? VIAS : [b.dataset.via], b.dataset.via !== 'todas')));
     const ap = $('#pedApagar');
+    if (!ap) return;
     ap.addEventListener('click', async () => {
       if (!ap.classList.contains('conf')) { ap.classList.add('conf'); ap.textContent = 'Confirmar exclusão?'; setTimeout(() => { ap.classList.remove('conf'); ap.textContent = 'Apagar'; }, 4000); return; }
       const { error: e2 } = await sb.from('pedidos').delete().eq('id', p.id);
@@ -1119,7 +1153,7 @@
     const catalogo = X.modo === 'cliente' ? COLS_CLI : COLS, sel = X.modo === 'cliente' ? X.selCli : X.sel;
     const grupos = [...new Set(catalogo.map((c) => c[0]))];
     const { cols, linhas } = await linhasExport();
-    C().innerHTML = `<div class="topo"><div><h1>Exportar planilha</h1><p>Escolha o período e as colunas. O arquivo abre no Excel.</p></div></div>
+    C().innerHTML = `<div class="topo"><div><h1>Exportar planilha</h1><p>${souAdmin ? 'Escolha o período e as colunas.' : 'Pedidos de hoje. Escolha as colunas.'} O arquivo abre no Excel.</p></div></div>
       <div class="card" style="display:flex;flex-direction:column;gap:12px">${filtrosHTML()}
         <div class="pilulas" role="group" aria-label="Cada linha é">${[['pedido', 'Uma linha por pedido'], ['cliente', 'Uma linha por cliente'], ['produto', 'Uma linha por produto']].map(([k, v]) => `<button type="button" class="pilula" data-modo="${k}" aria-pressed="${X.modo === k}">${v}</button>`).join('')}</div></div>
       <div class="card"><div class="topo" style="margin-bottom:12px"><h2 style="margin:0">O que vai na planilha</h2><div class="pilulas">${Object.keys(MODELOS).map((m) => `<button type="button" class="pilula" data-modelo="${m}">${m}</button>`).join('')}<button type="button" class="pilula" data-nenhuma>Limpar</button></div></div>
