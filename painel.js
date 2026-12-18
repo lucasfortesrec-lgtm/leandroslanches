@@ -441,7 +441,7 @@
         c.addEventListener('click', (e) => { if (!e.target.closest('a, button')) location.hash = '#/pedido/' + c.dataset.abrir; });
         c.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === c) location.hash = '#/pedido/' + c.dataset.abrir; });
       });
-      $('#listaPedidos').querySelectorAll('[data-imprimir]').forEach((b) => b.addEventListener('click', () => imprimir(ps.find((p) => p.id === b.dataset.imprimir), b.dataset.via === 'todas' ? VIAS : [b.dataset.via])));
+      $('#listaPedidos').querySelectorAll('[data-imprimir]').forEach((b) => b.addEventListener('click', () => imprimir(ps.find((p) => p.id === b.dataset.imprimir), b.dataset.via === 'todas' ? VIAS : [b.dataset.via], b.dataset.via !== 'todas')));
       $('#listaPedidos').querySelectorAll('[data-apagar]').forEach((b) => b.addEventListener('click', async () => {
         if (!b.classList.contains('conf')) { b.classList.add('conf'); b.textContent = 'Confirmar exclusão?'; setTimeout(() => { b.classList.remove('conf'); b.textContent = 'Apagar'; }, 4000); return; }
         const { error } = await sb.from('pedidos').delete().eq('id', b.dataset.apagar);
@@ -464,7 +464,7 @@
       ${p.molhos && p.molhos.length ? `<div><b>Molhos:</b> ${esc(molhosTxt(p))}</div>` : ''}
       ${p.observacao ? `<div><i>Obs.: ${esc(p.observacao)}</i></div>` : ''}
       <div class="pedido__topo"><span><b>${brl(p.total)}</b> · ${esc(pagTxt(p))}${formasDe(p).includes('Dinheiro') && p.valor_pago ? ' · paga com ' + brl(p.valor_pago) + ', troco ' + brl(p.troco) : ''}</span>
-        <span class="pedido__acoes"><span class="pedido__imp">Imprimir:</span>${[...viasDe(p).map((v) => [v, NOME_VIA[v]]), ['todas', 'Todas']].map(([v, n]) => `<button type="button" class="btn btn--preto" data-imprimir="${p.id}" data-via="${v}" aria-label="Imprimir: ${n}">${n}</button>`).join('')}<a class="btn btn--amarelo" href="#/editar/${p.id}" aria-label="Editar o pedido #${esc(p.numero)}">Editar</a><button type="button" class="btn btn--perigo" data-apagar="${p.id}">Apagar</button></span></div></article>`;
+        <span class="pedido__acoes"><span class="pedido__imp" title="Imprimir" aria-label="Imprimir"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/><circle cx="17.5" cy="12" r=".6" fill="currentColor"/></svg></span>${[...VIAS.map((v) => [v, NOME_VIA[v]]), ['todas', 'Todas']].map(([v, n]) => `<button type="button" class="btn btn--preto" data-imprimir="${p.id}" data-via="${v}" aria-label="Imprimir: ${n}">${n}</button>`).join('')}<a class="btn btn--amarelo" href="#/editar/${p.id}" aria-label="Editar o pedido #${esc(p.numero)}">Editar</a><button type="button" class="btn btn--perigo" data-apagar="${p.id}">Apagar</button></span></div></article>`;
   }
 
   // ---------- Página de um pedido (aberta ao tocar no card em Pedidos) ----------
@@ -505,9 +505,9 @@
         <div class="card"><h2>Pagamento${ps.length > 1 ? ' dividido' : ''}</h2>${formas}
           ${formasDe(p).includes('Dinheiro') && p.valor_pago ? linha('Paga com', brl(p.valor_pago)) + linha('Troco', p.troco > 0 ? brl(p.troco) : 'Sem troco') : ''}
           <div class="ped__linha ped__total"><span>Total</span><b>${brl(p.total)}</b></div></div>
-        <div class="card"><h2>Imprimir</h2><div class="pilulas">${[...viasDe(p).map((v) => [v, NOME_VIA[v]]), ['todas', 'Todas']].map(([v, n]) => `<button type="button" class="btn btn--preto" data-via="${v}">${n}</button>`).join('')}</div></div>
+        <div class="card"><h2>Imprimir</h2><div class="pilulas">${[...VIAS.map((v) => [v, NOME_VIA[v]]), ['todas', 'Todas']].map(([v, n]) => `<button type="button" class="btn btn--preto" data-via="${v}">${n}</button>`).join('')}</div></div>
       </div>`;
-    C().querySelectorAll('[data-via]').forEach((b) => b.addEventListener('click', () => imprimir(p, b.dataset.via === 'todas' ? VIAS : [b.dataset.via])));
+    C().querySelectorAll('[data-via]').forEach((b) => b.addEventListener('click', () => imprimir(p, b.dataset.via === 'todas' ? VIAS : [b.dataset.via], b.dataset.via !== 'todas')));
     const ap = $('#pedApagar');
     ap.addEventListener('click', async () => {
       if (!ap.classList.contains('conf')) { ap.classList.add('conf'); ap.textContent = 'Confirmar exclusão?'; setTimeout(() => { ap.classList.remove('conf'); ap.textContent = 'Apagar'; }, 4000); return; }
@@ -690,10 +690,11 @@
     const partes = escpos(await comandaImagem(p, vias));
     for (const b of partes) await usbDev.transferOut(usbOut, b);
   }
-  // vias: qualquer combinação de VIAS; delivery só vale para entrega
-  function imprimir(p, vias = VIAS) {
+  // vias: qualquer combinação de VIAS; delivery só sai sozinha em entrega,
+  // mas o botão manual (forcar) reimprime qualquer via em qualquer pedido
+  function imprimir(p, vias = VIAS, forcar = false) {
     if (!p || !vias) return filaImpressao;
-    vias = viasDe(p).filter((v) => vias.includes(v));
+    vias = (forcar ? VIAS : viasDe(p)).filter((v) => vias.includes(v));
     if (!vias.length) return filaImpressao;
     if (!usbDev) return imprimirJanela(p, vias);
     filaImpressao = filaImpressao.then(() => imprimirUSB(p, vias)).catch(() => {
