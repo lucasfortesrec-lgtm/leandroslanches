@@ -149,6 +149,7 @@
   // Pedidos deste painel ainda sendo salvos: a impressão espera a tela do pedido receber a resposta,
   // porque a janela de impressão do Chrome congela a página enquanto está aberta
   const salvando = new Map();
+  const viasEscolhidas = new Map(); // vias marcadas no Fazer Pedido deste painel, por número do pedido
   function ouvirPedidosNovos() {
     if (canal) return;
     canal = sb.channel('pedidos-novos')
@@ -157,8 +158,11 @@
         const p = msg.new || {};
         aviso('Novo pedido ' + (p.numero ? '#' + p.numero : '') + (p.origem === 'balcao' ? ' (balcão)' : ' pelo site') + ' — ' + brl(p.total));
         // Automática: as vias escolhidas para a origem do pedido (site ou painel)
-        const vias = viasAuto(p.origem);
-        if (autoLigada() && vias.length && p.id && !jaImpresso(p.id)) (salvando.get(p.numero) || Promise.resolve()).then(() => imprimir(p, vias));
+        // Pedido feito neste painel: exatamente o que foi marcado antes de registrar, mesmo com a automática desligada
+        const marcadas = p.origem === 'balcao' ? viasEscolhidas.get(p.numero) : null;
+        viasEscolhidas.delete(p.numero);
+        const vias = marcadas || (autoLigada() ? viasAuto(p.origem) : []);
+        if (vias.length && p.id && !jaImpresso(p.id)) (salvando.get(p.numero) || Promise.resolve()).then(() => imprimir(p, vias));
         if (/^#\/(|pedidos)$/.test(location.hash || '#/')) rotear();
       })
       .subscribe();
@@ -392,7 +396,7 @@
       $('#listaPedidos').innerHTML = ps.length ? ps.slice(0, 300).map(cardPedido).join('')
         : termo ? `<p class="vazio">Nenhum pedido encontrado para "${esc(termo)}" em ${esc(PERIODOS[filtro.periodo].toLowerCase())}.${filtro.periodo !== 'tudo' ? ' Tente o período "Tudo".' : ''}</p>`
         : '<p class="vazio">Nenhum pedido no período.</p>';
-      $('#listaPedidos').querySelectorAll('[data-imprimir]').forEach((b) => b.addEventListener('click', () => imprimir(ps.find((p) => p.id === b.dataset.imprimir), [b.dataset.via])));
+      $('#listaPedidos').querySelectorAll('[data-imprimir]').forEach((b) => b.addEventListener('click', () => imprimir(ps.find((p) => p.id === b.dataset.imprimir), b.dataset.via === 'todas' ? VIAS : [b.dataset.via])));
       $('#listaPedidos').querySelectorAll('[data-apagar]').forEach((b) => b.addEventListener('click', async () => {
         if (!b.classList.contains('conf')) { b.classList.add('conf'); b.textContent = 'Confirmar exclusão?'; setTimeout(() => { b.classList.remove('conf'); b.textContent = 'Apagar'; }, 4000); return; }
         const { error } = await sb.from('pedidos').delete().eq('id', b.dataset.apagar);
@@ -415,13 +419,19 @@
       ${p.molhos && p.molhos.length ? `<div><b>Molhos:</b> ${esc(molhosTxt(p))}</div>` : ''}
       ${p.observacao ? `<div><i>Obs.: ${esc(p.observacao)}</i></div>` : ''}
       <div class="pedido__topo"><span><b>${brl(p.total)}</b> · ${esc(pagTxt(p))}${formasDe(p).includes('Dinheiro') && p.valor_pago ? ' · paga com ' + brl(p.valor_pago) + ', troco ' + brl(p.troco) : ''}</span>
-        <span class="pedido__acoes"><button type="button" class="btn btn--preto" data-imprimir="${p.id}" data-via="cozinha" title="Comanda sem valores">Imprimir cozinha</button><button type="button" class="btn btn--preto" data-imprimir="${p.id}" data-via="completa" title="Comanda com valores e pagamento">Imprimir completa</button><button type="button" class="btn btn--perigo" data-apagar="${p.id}">Apagar</button></span></div></article>`;
+        <span class="pedido__acoes"><span class="pedido__imp">Imprimir:</span>${[...viasDe(p).map((v) => [v, NOME_VIA[v]]), ['todas', 'Todas']].map(([v, n]) => `<button type="button" class="btn btn--preto" data-imprimir="${p.id}" data-via="${v}" aria-label="Imprimir: ${n}">${n}</button>`).join('')}<button type="button" class="btn btn--perigo" data-apagar="${p.id}">Apagar</button></span></div></article>`;
   }
 
   // ---------- Comanda para impressora térmica 58 mm (POS-5890C, área útil 48 mm) ----------
-  // Duas vias: "cozinha" (sem valores) e "completa" (com valores e pagamento). Saem juntas num só trabalho de impressão.
-  const viasHtml = (p, vias) => vias.map((v, i) => `<div class="c-bloco${i ? ' c-bloco--seguinte' : ''}">${comandaHtml(p, v === 'completa')}</div>`).join('');
-  function comandaHtml(p, completa) {
+  // Vias: "cozinha" (sem valores), "completa" (do estabelecimento) e "delivery" (do entregador, só em entregas).
+  // As escolhidas saem juntas num só trabalho de impressão, cada uma com o destino no topo.
+  const VIAS = ['cozinha', 'completa', 'delivery'];
+  const NOME_VIA = { cozinha: 'Cozinha', completa: 'Estabelecimento', delivery: 'Delivery' };
+  const viasDe = (p) => VIAS.filter((v) => v !== 'delivery' || p.recebimento === 'Entrega');
+  const viasHtml = (p, vias) => vias.map((v, i) => `<div class="c-bloco${i ? ' c-bloco--seguinte' : ''}">${comandaHtml(p, v)}</div>`).join('');
+  function comandaHtml(p, via) {
+    if (via === 'delivery') return comandaDelivery(p);
+    const completa = via === 'completa';
     const itens = (p.itens || []).map((it) => {
       const sub = [];
       if (it.completo) sub.push('<p class="c-sub">COMPLETO</p>');
@@ -436,7 +446,7 @@
       ? p.pagamentos.map((x) => `<p class="c-linha"><span>${esc(x.forma)}</span><b>${brl(x.valor)}</b></p>`).join('')
       : `<p class="c-linha"><span>${esc(p.pagamento)}</span><b>${brl(p.total)}</b></p>`;
     const din = formasDe(p).includes('Dinheiro') && p.valor_pago;
-    return `<p class="c-loja">LEANDRO'S LANCHES</p>
+    return `<p class="c-dest">${NOME_VIA[via].toUpperCase()}</p><p class="c-loja">LEANDRO'S LANCHES</p>
       <p class="c-num">PEDIDO #${esc(p.numero)}</p>
       <p class="c-modo">${entrega ? 'ENTREGA' : p.recebimento === 'Mesa' ? 'MESA' + (p.mesa ? ' ' + esc(p.mesa) : '') : 'RETIRADA'}</p>
       <p class="c-data">${dataBR(p.criado_em)} às ${horaBR(p.criado_em)} · ${p.origem === 'balcao' ? 'Balcão' : 'Site'}</p>
@@ -452,7 +462,26 @@
       <p class="c-fim">Obrigado pela preferência!</p>` : ''}
       <p class="c-corte">- - - - - corte aqui - - - - -</p>`;
   }
-  const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 12.5px/1.3 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .8mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 2mm 0; } .comanda .c-loja { text-align: center; font-size: 13px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 22px; font-weight: 900; background: #000; color: #fff; padding: 1.2mm 0; margin: 1mm 0; } .comanda .c-modo { text-align: center; font-size: 18px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 11.5px; } .comanda .c-cli { font-size: 15px; font-weight: 900; } .comanda .c-end { font-size: 13.5px; } .comanda .c-tit { font-size: 11.5px; letter-spacing: 1px; margin-bottom: 1.2mm; } .comanda .c-item { margin-bottom: 2mm; } .comanda .c-nome { font-size: 14.5px; font-weight: 900; } .comanda .c-qtd { font-size: 16px; } .comanda .c-sub { font-size: 12.5px; padding-left: 3mm; } .comanda .c-sem { background: #000; color: #fff; padding: .4mm 1mm; margin-left: 3mm; } .comanda .c-obs { font-style: italic; } .comanda .c-preco { text-align: right; font-size: 12px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 20px; font-weight: 900; margin: 1mm 0 2mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 13.5px; } .comanda .c-troco { text-align: center; font-size: 15px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; margin-top: 1.5mm; } .comanda .c-fim { text-align: center; font-size: 11.5px; margin-top: 4mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin: 2mm 0 0; } .comanda .c-bloco--seguinte { margin-top: 12mm; break-before: avoid; }`;
+  // Via do entregador: endereço em destaque, itens resumidos para conferir e quanto receber em cada forma
+  function comandaDelivery(p) {
+    const partes = Array.isArray(p.pagamentos) && p.pagamentos.length ? p.pagamentos : [{ forma: p.pagamento, valor: p.total }];
+    const din = partes.some((x) => x.forma === 'Dinheiro') && p.valor_pago;
+    const nota = (f) => (f === 'Pix' ? 'Confirmar se já foi pago' : f === 'Dinheiro' ? '' : 'Levar maquininha');
+    const nomeForma = (f) => (f === 'Débito' || f === 'Crédito' ? 'Cartão de ' + f.toLowerCase() : f);
+    return `<p class="c-dest">DELIVERY</p><p class="c-loja">LEANDRO'S LANCHES</p>
+      <p class="c-num">PEDIDO #${esc(p.numero)}</p>
+      <p class="c-data">${dataBR(p.criado_em)} às ${horaBR(p.criado_em)}</p>
+      <hr><p class="c-tit">ENTREGAR PARA</p>
+      ${p.cliente_nome ? `<p class="c-cli">${esc(p.cliente_nome)}</p>` : ''}${p.cliente_tel ? `<p class="c-fone">${esc(telFmt(p.cliente_tel))}</p>` : ''}
+      ${p.rua ? `<p class="c-rua">${esc(p.rua)}, ${esc(p.numero_end || '')}</p>${p.complemento ? `<p class="c-end">${esc(p.complemento)}</p>` : ''}<p class="c-rua">${esc(p.bairro || '')}</p>` : '<p class="c-rua">ENDEREÇO NÃO INFORMADO</p>'}${p.referencia ? `<p>Ref.: ${esc(p.referencia)}</p>` : ''}
+      <hr><p class="c-tit">CONFERIR ITENS</p>${(p.itens || []).map((it) => `<p class="c-conf">${esc(it.qtd)}x ${esc(nomeItem(it))}</p>`).join('')}
+      ${p.molhos && p.molhos.length ? `<p class="c-conf">Molhos: ${esc(molhosTxt(p))}</p>` : ''}
+      <hr><p class="c-total"><span>TOTAL</span><span>${brl(p.total)}</span></p>
+      <p class="c-tit">${partes.length > 1 ? 'PAGAMENTO DIVIDIDO' : 'PAGAMENTO'}</p>${partes.map((x) => `<p class="c-linha"><span>${esc(nomeForma(x.forma))}</span><b>${brl(x.valor)}</b></p>${nota(x.forma) ? `<p class="c-sub c-obs">${nota(x.forma)}</p>` : ''}`).join('')}
+      ${din ? `<p class="c-linha"><span>Paga com</span><b>${brl(p.valor_pago)}</b></p><p class="c-troco">${p.troco > 0 ? 'LEVAR TROCO: ' + brl(p.troco) : 'SEM TROCO'}</p>` : ''}
+      <p class="c-corte">- - - - - corte aqui - - - - -</p>`;
+  }
+  const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 13.5px/1.25 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .8mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 2mm 0; } .comanda .c-dest { text-align: center; font-size: 18px; font-weight: 900; letter-spacing: 0; white-space: nowrap; border-bottom: 3px solid #000; padding-bottom: .8mm; margin-bottom: 1.5mm; } .comanda .c-rua { font-size: 18px; font-weight: 900; } .comanda .c-fone { font-size: 16px; } .comanda .c-conf { font-size: 14.5px; } .comanda .c-loja { text-align: center; font-size: 14px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 18px; white-space: nowrap; letter-spacing: -.2px; font-weight: 900; background: #000; color: #fff; padding: 1.2mm 0; margin: 1mm 0; } .comanda .c-modo { text-align: center; font-size: 20px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 12.5px; } .comanda .c-cli { font-size: 17px; font-weight: 900; } .comanda .c-end { font-size: 15px; } .comanda .c-tit { font-size: 12.5px; letter-spacing: 1px; margin-bottom: 1.2mm; } .comanda .c-item { margin-bottom: 2mm; } .comanda .c-nome { font-size: 16px; font-weight: 900; } .comanda .c-qtd { font-size: 17.5px; } .comanda .c-sub { font-size: 14px; padding-left: 1.5mm; } .comanda .c-sem { background: #000; color: #fff; padding: .4mm 1mm; margin-left: 0; } .comanda .c-obs { font-style: italic; } .comanda .c-preco { text-align: right; font-size: 13.5px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 21px; font-weight: 900; margin: 1mm 0 2mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 15px; } .comanda .c-troco { text-align: center; white-space: nowrap; font-size: 14px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; margin-top: 1.5mm; } .comanda .c-fim { text-align: center; font-size: 12.5px; margin-top: 4mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin: 2mm 0 0; } .comanda .c-bloco--seguinte { margin-top: 12mm; break-before: avoid; }`;
   // Imprime só a comanda. Sem tamanho em @page: com um tamanho diferente do papel do driver, o Chrome
   // centraliza a página e sobra papel em cima e embaixo. Assim ela começa sempre no topo do papel.
   let filaImpressao = Promise.resolve();
@@ -566,10 +595,11 @@
     const partes = escpos(await comandaImagem(p, vias));
     for (const b of partes) await usbDev.transferOut(usbOut, b);
   }
-  // vias: ['cozinha'], ['completa'] ou as duas
-  function imprimir(p, vias = ['cozinha', 'completa']) {
-    if (!p || !vias || !vias.length) return filaImpressao;
-    vias = ['cozinha', 'completa'].filter((v) => vias.includes(v));
+  // vias: qualquer combinação de VIAS; delivery só vale para entrega
+  function imprimir(p, vias = VIAS) {
+    if (!p || !vias) return filaImpressao;
+    vias = viasDe(p).filter((v) => vias.includes(v));
+    if (!vias.length) return filaImpressao;
     if (!usbDev) return imprimirJanela(p, vias);
     filaImpressao = filaImpressao.then(() => imprimirUSB(p, vias)).catch(() => {
       usbDev = null; renderImpressora('Falha ao imprimir na impressora USB. Imprimindo pela janela do Chrome.', true);
@@ -578,9 +608,16 @@
     return filaImpressao;
   }
   $('#impEscolher').addEventListener('click', escolherImpressora);
-  // Vias automáticas por origem (fica salvo neste computador). Padrão: as duas vias para site e painel.
-  const VIAS_KEY = 'll_vias_auto';
-  const VIAS_PADRAO = { site: ['cozinha', 'completa'], balcao: ['cozinha', 'completa'] };
+  // Vias automáticas por origem (fica salvo neste computador). Padrão: todas, para site e painel.
+  const VIAS_KEY = 'll_vias_auto_3';
+  const VIAS_PADRAO = { site: VIAS, balcao: VIAS };
+  try { // quem já tinha escolhido entre cozinha e completa mantém a escolha e ganha a via de delivery
+    const antes = JSON.parse(localStorage.getItem('ll_vias_auto') || 'null');
+    if (antes && !localStorage.getItem(VIAS_KEY)) {
+      ['site', 'balcao'].forEach((o) => { if (antes[o]) antes[o] = antes[o].concat('delivery'); });
+      localStorage.setItem(VIAS_KEY, JSON.stringify(antes));
+    }
+  } catch (e) { /* sem armazenamento: padrão */ }
   const lerVias = () => { try { return Object.assign({}, VIAS_PADRAO, JSON.parse(localStorage.getItem(VIAS_KEY) || '{}')); } catch (e) { return VIAS_PADRAO; } };
   const viasAuto = (origem) => lerVias()[origem === 'balcao' ? 'balcao' : 'site'] || [];
   document.querySelectorAll('[data-via-auto]').forEach((c) => {
@@ -605,10 +642,10 @@
   });
   $('#impAjuda').addEventListener('click', () => { $('#impComo').hidden = !$('#impComo').hidden; });
   $('#impTeste').addEventListener('click', () => imprimir({
-    id: 'teste', numero: 'TESTE', origem: 'balcao', recebimento: 'Retirada', criado_em: new Date().toISOString(), cliente_nome: 'Teste de impressão',
+    id: 'teste', numero: 'TESTE', origem: 'balcao', recebimento: 'Entrega', rua: 'Rua de Teste', numero_end: '100', bairro: 'Centro', criado_em: new Date().toISOString(), cliente_nome: 'Teste de impressão',
     itens: [{ qtd: 1, nome: 'X Salada', completo: false, sem: ['Tomate'], adicionais: ['Bacon'], obs: 'carne ao ponto', subtotal: 30 }],
     molhos: [], total: 30, pagamento: 'Pix', pagamentos: [{ forma: 'Pix', valor: 30 }]
-  }, ['cozinha', 'completa']));
+  }));
   reconectarUSB();
 
   // ---------- Impressão automática dos pedidos novos (liga/desliga por computador) ----------
@@ -650,12 +687,14 @@
     const d = ev.data || {};
     if (d.tipo !== 'balcao-pedido' || !d.pedido) return;
     const p = Object.assign({}, d.pedido, { origem: 'balcao' });
+    if (Array.isArray(d.vias)) viasEscolhidas.set(p.numero, VIAS.filter((v) => d.vias.includes(v)));
     let liberar;
     salvando.set(p.numero, new Promise((ok) => { liberar = () => setTimeout(() => { salvando.delete(p.numero); ok(); }, 600); }));
     let error;
     try { ({ error } = await sb.from('pedidos').insert(p)); } catch (e) { error = { message: 'sem conexão. Confira em Pedidos antes de tentar de novo.' }; }
     if (fr.contentWindow) fr.contentWindow.postMessage({ tipo: 'balcao-resposta', numero: p.numero, ok: !error, erro: error ? error.message : null }, location.origin);
     liberar();
+    if (error) viasEscolhidas.delete(p.numero);
     if (error) return aviso('Não foi possível salvar: ' + error.message);
     cache = {};
     aviso('Pedido #' + p.numero + ' registrado como Balcão.');

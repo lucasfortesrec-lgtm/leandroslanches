@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="painel.css?v=19">
+  <link rel="stylesheet" href="painel.css?v=20">
 </head>
 <body>
   <!-- Login -->
@@ -57,8 +57,8 @@
         <p class="auto-imp__dica" id="autoImpDica" hidden>Ligado só neste computador. Deixe o painel aberto.</p>
         <div class="vias" id="viasAuto">
           <p class="vias__tit">Vias que saem sozinhas</p>
-          <div class="vias__linha"><span>Pedidos do site</span><label><input type="checkbox" data-via-auto="site:cozinha"><i aria-hidden="true"></i>Cozinha</label><label><input type="checkbox" data-via-auto="site:completa"><i aria-hidden="true"></i>Completa</label></div>
-          <div class="vias__linha"><span>Pedidos do painel (Fazer Pedido)</span><label><input type="checkbox" data-via-auto="balcao:cozinha"><i aria-hidden="true"></i>Cozinha</label><label><input type="checkbox" data-via-auto="balcao:completa"><i aria-hidden="true"></i>Completa</label></div>
+          <div class="vias__linha"><span>Pedidos do site</span><label><input type="checkbox" data-via-auto="site:cozinha"><i aria-hidden="true"></i>Cozinha</label><label><input type="checkbox" data-via-auto="site:completa"><i aria-hidden="true"></i>Estabelecimento</label><label><input type="checkbox" data-via-auto="site:delivery"><i aria-hidden="true"></i>Delivery <small>(só entregas)</small></label></div>
+          <div class="vias__linha"><span>Pedidos do painel (Fazer Pedido)</span><label><input type="checkbox" data-via-auto="balcao:cozinha"><i aria-hidden="true"></i>Cozinha</label><label><input type="checkbox" data-via-auto="balcao:completa"><i aria-hidden="true"></i>Estabelecimento</label><label><input type="checkbox" data-via-auto="balcao:delivery"><i aria-hidden="true"></i>Delivery <small>(só entregas)</small></label></div>
         </div>
         <button type="button" class="link link--claro auto-imp__ajuda" id="impAjuda">Imprimir sem a janela do Chrome</button>
         <div class="auto-imp__como" id="impComo" hidden>
@@ -82,6 +82,6 @@
   <script src="supabase.js"></script>
   <script src="xlsx.mini.min.js"></script>
   <script src="cardapio.js?v=74"></script>
-  <script src="painel.js?v=30"></script>
+  <script src="painel.js?v=31"></script>
 </body>
 </html>

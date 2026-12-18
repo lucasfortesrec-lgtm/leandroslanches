@@ -631,6 +631,16 @@
     return true;
   }
   // Zera carrinho, dados, endereço e número do pedido
+  // Fazer Pedido (painel): comandas que saem ao registrar. Começa com a escolha salva no menu Impressora.
+  const viasCx = () => [...document.querySelectorAll('#viasOp input')];
+  const viasMarcadas = () => viasCx().filter((c) => c.checked && (c.value !== 'delivery' || E.modo === 'Entrega')).map((c) => c.value);
+  function viasPadrao() {
+    let l = [];
+    try {
+      if (localStorage.getItem('ll_impressao_auto') === '1') l = (JSON.parse(localStorage.getItem('ll_vias_auto_3') || '{}')).balcao || ['cozinha', 'completa', 'delivery'];
+    } catch (e) { /* sem armazenamento: nada marcado */ }
+    viasCx().forEach((c) => { c.checked = l.includes(c.value); });
+  }
   let ultimoEnviado = null;
   function zerarPedido() {
     E = Object.assign({}, padrao, { form: {}, carrinho: [] });
@@ -690,6 +700,7 @@
     const b = $('#btnEnvio1'); b.disabled = false;
     if (!d.ok) { $('#falta').textContent = 'Não foi possível registrar: ' + (d.erro || 'tente de novo.'); $('#falta').hidden = false; return; }
     ultimoEnviado = d.numero;
+    viasPadrao();
     zerarPedido();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
@@ -701,7 +712,7 @@
       E.numero = String(d.getDate()).padStart(2, '0') + String(d.getMonth() + 1).padStart(2, '0') + '-B' + String(Math.floor(100 + Math.random() * 900));
       const reg = registroPedido(); reg.origem = 'balcao';
       esperando = E.numero; $('#btnEnvio1').disabled = true;
-      window.parent.postMessage({ tipo: 'balcao-pedido', pedido: reg }, location.origin);
+      window.parent.postMessage({ tipo: 'balcao-pedido', pedido: reg, vias: viasMarcadas() }, location.origin);
       setTimeout(() => { if (esperando === reg.numero) { atrasado = esperando; esperando = null; $('#btnEnvio1').disabled = false; $('#falta').textContent = 'O painel não respondeu. Confira em Pedidos se ele já foi registrado antes de tentar de novo.'; $('#falta').hidden = false; } }, 15000);
       return;
     }
@@ -736,6 +747,7 @@
 
   function renderEnvio() {
     $('#envioInfo').textContent = BALCAO ? 'O pedido é registrado no painel como Balcão (sem WhatsApp).' : 'O pedido abre no WhatsApp do Leandro\'s já escrito. É só tocar em enviar.';
+    $('#viaDelivery').hidden = E.modo !== 'Entrega';
     $('#envioOk').hidden = !(ultimoEnviado && !E.carrinho.length);
     $('#okNumero').textContent = ultimoEnviado ? '#' + ultimoEnviado : '';
     $('#btnNovo').hidden = !E.carrinho.length && !Object.values(E.form).some((v) => (v || '').trim());
@@ -749,6 +761,9 @@
   }
   if (BALCAO) {
     $('.aba[data-modo="Mesa"]').hidden = false;
+    $('#viasOp').hidden = false;
+    viasPadrao();
+    window.addEventListener('storage', (ev) => { if (ev.key === 'll_impressao_auto' || ev.key === 'll_vias_auto_3') viasPadrao(); });
     $('#nome').placeholder = 'Se não informar, fica como NÃO INFORMADO';
     $('#btnEnvio1 span').textContent = 'Registrar pedido do balcão';
     const ok = $('#envioOk');

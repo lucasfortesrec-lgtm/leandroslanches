@@ -508,3 +508,14 @@ label.molho:has(input:checked)::after { border-color: var(--amarelo); background
 .campo--mesa { margin-top: 12px; max-width: 220px; }
 @media (max-width: 520px) { .abas:has(.aba[data-modo="Mesa"]:not([hidden])) { flex-wrap: wrap; } .abas:has(.aba[data-modo="Mesa"]:not([hidden])) .aba { flex: 1 1 40%; } }
 
+/* Fazer Pedido (painel): comandas que saem ao registrar */
+.vias-op { margin: 0; padding: 12px 14px 14px; min-width: 0; border: 2px solid #6A6A6A; border-radius: 16px; color: #FFF; display: flex; flex-wrap: wrap; gap: 12px 22px; }
+.vias-op[hidden], .vias-op label[hidden] { display: none; }
+.vias-op legend { padding: 0 6px; font-size: 14px; font-weight: 800; color: #FFAA00; }
+.vias-op label { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; font-weight: 800; text-align: left; cursor: pointer; }
+.vias-op small { display: block; font-size: 12px; font-weight: 600; color: #D0D0D0; }
+.vias-op input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.vias-op__caixa { flex: none; width: 26px; height: 26px; border: 2px solid #BDBDBD; border-radius: 7px; display: grid; place-items: center; }
+.vias-op input:checked + .vias-op__caixa { background: #FFAA00; border-color: #FFAA00; }
+.vias-op input:checked + .vias-op__caixa::after { content: ''; width: 6px; height: 12px; margin-top: -3px; border: solid #111; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.vias-op input:focus-visible + .vias-op__caixa { outline: 3px solid #FFAA00; outline-offset: 3px; }

@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,600;0,700;0,800;0,900;1,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=87">
+  <link rel="stylesheet" href="style.css?v=88">
 </head>
 <body>
   <header class="topo">
@@ -154,6 +154,12 @@
 
           <div class="envio" id="envio">
             <p class="envio__falta" id="falta" hidden></p>
+            <fieldset class="vias-op" id="viasOp" hidden>
+              <legend>Imprimir ao registrar</legend>
+              <label><input type="checkbox" value="cozinha"><span class="vias-op__caixa" aria-hidden="true"></span><span>Cozinha <small>sem valores</small></span></label>
+              <label><input type="checkbox" value="completa"><span class="vias-op__caixa" aria-hidden="true"></span><span>Estabelecimento <small>completa</small></span></label>
+              <label id="viaDelivery"><input type="checkbox" value="delivery"><span class="vias-op__caixa" aria-hidden="true"></span><span>Delivery <small>para o entregador</small></span></label>
+            </fieldset>
             <p class="envio__info" id="envioInfo"></p>
             <button type="button" class="btn btn--whats" id="btnEnvio1">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"/></svg>
@@ -207,6 +213,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="cardapio.js?v=74"></script>
-  <script src="app.js?v=86"></script>
+  <script src="app.js?v=87"></script>
 </body>
 </html>
