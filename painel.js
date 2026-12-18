@@ -69,6 +69,7 @@
     $('#userEmail').textContent = $('#userEmailCel').textContent = s.user.email;
     souAdmin = !!data.admin;
     document.querySelectorAll('[data-rota="usuarios"]').forEach((a) => { a.hidden = !souAdmin; });
+    temSenhaSens = false; await conferirAcesso();
     mostrar('app');
     ouvirPedidosNovos();
     rotear();
@@ -210,10 +211,19 @@
   let libUser = null;
   try { localStorage.removeItem(LIB_KEY); } catch (e) { /* limpa a liberação antiga, que ficava salva */ }
   const CADEADO = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
-  const liberado = () => !!sessao && libUser === sessao.user.id;
-  const kpiSensivel = (nome, valor) => liberado()
-    ? `<div class="card"><div class="kpi__nome">${nome}</div><div class="kpi__valor">${valor}</div></div>`
-    : `<div class="card sensivel" data-desbloquear role="button" tabindex="0" title="Dados protegidos: toque para liberar"><div class="kpi__nome">${nome}<span class="sensivel__cad">${CADEADO}</span></div><div class="kpi__valor kpi__valor--oculto">R$ ••••</div><div class="kpi__extra">Toque para ver</div></div>`;
+  // Quem pode ver: administradores e quem recebeu do administrador uma senha de dados sensíveis.
+  // Para os demais, as somas em dinheiro nem aparecem (o valor de cada pedido continua, para atender e cobrar).
+  let temSenhaSens = false;
+  async function conferirAcesso() {
+    const { data, error } = await sb.rpc('senha_sensivel_definida');
+    if (!error) temSenhaSens = !!data;
+    if (!podeVer()) libUser = null;
+    return !error;
+  }
+  const podeVer = () => souAdmin || temSenhaSens;
+  const liberado = () => !!sessao && libUser === sessao.user.id && podeVer();
+  // Cartão de valor: some para quem não pode ver; para quem pode, fica oculto até liberar na Visão geral
+  const kpiSensivel = (nome, valor) => (podeVer() ? `<div class="card"><div class="kpi__nome">${nome}</div><div class="kpi__valor${liberado() ? '' : ' kpi__valor--oculto'}">${liberado() ? valor : 'R$ ••••'}</div></div>` : '');
   function ligarSensiveis(raiz) {
     raiz.querySelectorAll('[data-desbloquear]').forEach((c) => {
       c.addEventListener('click', (e) => { if (!e.target.closest('a')) pedirSenhaSensivel(); });
@@ -224,17 +234,23 @@
       aviso('Dados sensíveis ocultos.'); rotear();
     }));
   }
-  async function pedirSenhaSensivel() {
+  // Sem opções, libera os valores do painel; com "aprovada", só executa a ação (a planilha pede a senha a cada download)
+  async function pedirSenhaSensivel({ titulo = 'Dados protegidos', botao = 'Liberar', aprovada } = {}) {
+    const aprovar = aprovada || (() => { libUser = sessao.user.id; aviso('Dados liberados.'); rotear(); });
+    if ($('#senhaSens')) return;
+    if (!(await conferirAcesso())) return aviso('Não foi possível conferir agora. Tente de novo.');
+    if (!podeVer()) return aprovada ? aviso('Você não tem senha de dados sensíveis. Peça ao administrador.') : rotear();
+    if (!temSenhaSens) return aprovar(); // administrador sem senha criada
     if ($('#senhaSens')) return;
     const fundo = document.createElement('div');
     fundo.className = 'trava'; fundo.id = 'senhaSens';
     fundo.innerHTML = `<form class="trava__card" role="dialog" aria-modal="true" aria-labelledby="travaTit">
         <button type="button" class="trava__x" aria-label="Fechar">✕</button>
         <div class="trava__icone">${CADEADO}</div>
-        <h2 id="travaTit">Dados protegidos</h2>
-        <label class="campo" for="travaSenha">Senha<span class="senha"><input type="password" id="travaSenha" autocomplete="off" required><button type="button" class="olho" data-olho aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.1 1.5 12c1.2 2.9 5 7 10.5 7s9.3-4.1 10.5-7C21.3 9.1 17.5 5 12 5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path class="olho__risco" d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></span></label>
+        <h2 id="travaTit">${titulo}</h2>
+        <label class="campo" for="travaSenha">Senha de dados sensíveis<span class="senha"><input type="password" id="travaSenha" autocomplete="off" required><button type="button" class="olho" data-olho aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.1 1.5 12c1.2 2.9 5 7 10.5 7s9.3-4.1 10.5-7C21.3 9.1 17.5 5 12 5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path class="olho__risco" d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></span></label>
         <p class="trava__erro" id="travaErro" role="alert" hidden></p>
-        <button class="btn btn--amarelo" id="travaOk">Liberar</button>
+        <button class="btn btn--amarelo" id="travaOk">${botao}</button>
       </form>`;
     document.body.appendChild(fundo);
     const fechar = () => fundo.remove();
@@ -243,21 +259,13 @@
     const olho = fundo.querySelector('[data-olho]'), inp = $('#travaSenha'), err = $('#travaErro'), ok = $('#travaOk');
     olho.addEventListener('click', () => { const ver = inp.type === 'password'; inp.type = ver ? 'text' : 'password'; olho.setAttribute('aria-pressed', String(ver)); olho.setAttribute('aria-label', ver ? 'Ocultar senha' : 'Mostrar senha'); });
     inp.focus();
-    const { data: temSenha } = await sb.rpc('senha_sensivel_definida');
-    if (!temSenha) {
-      err.hidden = false;
-      err.innerHTML = souAdmin ? 'Você ainda não tem senha de acesso. Crie em <a href="#/usuarios">Usuários</a>.' : 'Você não tem senha de acesso aos dados. Peça ao administrador.';
-      err.querySelectorAll('a').forEach((a) => a.addEventListener('click', fechar));
-      inp.disabled = true; ok.disabled = true; return;
-    }
     fundo.querySelector('form').addEventListener('submit', async (e) => {
       e.preventDefault();
       ok.disabled = true; ok.textContent = 'Conferindo…'; err.hidden = true;
       const { data, error } = await sb.rpc('conferir_senha_sensivel', { senha: inp.value });
-      ok.disabled = false; ok.textContent = 'Liberar';
+      ok.disabled = false; ok.textContent = botao;
       if (error || !data) { err.hidden = false; err.textContent = error ? 'Não foi possível conferir agora. Tente de novo.' : 'Senha incorreta.'; inp.select(); return; }
-      libUser = sessao.user.id;
-      fechar(); aviso('Dados liberados.'); rotear();
+      fechar(); aprovar();
     });
   }
 
@@ -339,6 +347,7 @@
 
   async function telaInicio() {
     carregando();
+    if (!souAdmin) await conferirAcesso(); // senha criada ou removida pelo administrador vale sem precisar entrar de novo
     const abertos = porOrigem(await carregarAbertos());
     const lista = porOrigem(await carregar(filtro.periodo));
     const fat = lista.reduce((a, p) => a + n0(p.total), 0);
@@ -368,10 +377,10 @@
       <section class="faixa faixa--inicio">
         <div class="faixa__num">
           <div class="faixa__filtros">${filtrosHTML()}</div>
-          <div class="faixa__dados"${liberado() ? '' : ' data-desbloquear role="button" tabindex="0" title="Dados protegidos: toque para liberar"'}>
-          <h1 class="faixa__rotulo">Faturamento · ${per}${liberado() ? ` <button type="button" class="olhinho" data-bloquear aria-label="Ocultar valores">${IC.olho}</button>` : ''}</h1>
-          ${liberado() ? `<div class="faixa__valor">${brl(fat)}</div>` : `<div class="faixa__valor faixa__valor--oculto">R$ •••• <span>${CADEADO} Toque para ver</span></div>`}
-          <p class="faixa__linha"><span><b>${lista.length}</b> ${lista.length === 1 ? 'pedido' : 'pedidos'}</span><span><b>${liberado() ? brl(lista.length ? fat / lista.length : 0) : 'R$ ••'}</b> valor médio</span><span><b>${clientes.length}</b> ${clientes.length === 1 ? 'cliente' : 'clientes'}, ${novos} ${novos === 1 ? 'novo' : 'novos'}</span>${abertos.length ? `<span><b>${abertos.length}</b> ${abertos.length === 1 ? 'mesa aberta' : 'mesas abertas'}</span>` : ''}</p>
+          <div class="faixa__dados"${liberado() || !podeVer() ? '' : ' data-desbloquear role="button" tabindex="0" title="Dados protegidos: toque para liberar"'}>
+          ${!podeVer() ? `<h1 class="faixa__rotulo">Pedidos · ${per}</h1><div class="faixa__valor">${lista.length}</div>` : `<h1 class="faixa__rotulo">Faturamento · ${per}${liberado() ? ` <button type="button" class="olhinho" data-bloquear aria-label="Ocultar valores">${IC.olho}</button>` : ''}</h1>
+          ${liberado() ? `<div class="faixa__valor">${brl(fat)}</div>` : `<div class="faixa__valor faixa__valor--oculto">R$ •••• <span>${CADEADO} Toque para ver</span></div>`}`}
+          <p class="faixa__linha">${podeVer() ? `<span><b>${lista.length}</b> ${lista.length === 1 ? 'pedido' : 'pedidos'}</span><span><b>${liberado() ? brl(lista.length ? fat / lista.length : 0) : 'R$ ••'}</b> valor médio</span>` : ''}<span><b>${clientes.length}</b> ${clientes.length === 1 ? 'cliente' : 'clientes'}, ${novos} ${novos === 1 ? 'novo' : 'novos'}</span>${abertos.length ? `<span><b>${abertos.length}</b> ${abertos.length === 1 ? 'mesa aberta' : 'mesas abertas'}</span>` : ''}</p>
           </div>
         </div>
         ${picoH[1] ? `<div class="faixa__horas"><h2>Pedidos por hora · pico às ${picoH[0]}</h2>${colunas(horas)}</div>` : ''}
@@ -389,7 +398,7 @@
         <div class="card"><h2>Adicionais mais pedidos</h2>${barras(adic, ' un.')}</div>
         <div class="card"><h2>Molhos pedidos <small style="font-weight:700;color:#5C4A1F;font-size:13px">% dos pedidos do site</small></h2>${barras(molhos, '%', 100)}</div>
       </div>
-      <div class="card"><h2>Clientes que mais pedem</h2>${tabelaClientes(clientes.slice(0, 10), !liberado())}</div>`;
+      <div class="card"><h2>Clientes que mais pedem</h2>${tabelaClientes(clientes.slice(0, 10))}</div>`;
     ligarVaral(recentes);
     ligarFiltros(C());
     ligarSensiveis(C());
@@ -405,10 +414,10 @@
     const txt = n === 0 ? 'hoje' : String(n);
     return n >= 30 ? `<b class="sumido" title="Mais de 30 dias sem pedir">${txt}</b>` : txt;
   }
-  function tabelaClientes(cs, ocultarValores) {
+  function tabelaClientes(cs) {
     if (!cs.length) return '<p class="vazio">Nenhum cliente no período.</p>';
-    return `<div class="tabela-box"><table><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Bairro</th><th class="num">Pedidos</th><th class="num">Total gasto</th><th>Mais pede</th><th>Último pedido</th><th class="num">Dias sem pedir</th></tr></thead><tbody>` +
-      cs.map((c) => `<tr><td><a href="#/cliente/${c.tel}"><b>${esc(c.nome || 'NÃO INFORMADO')}</b></a></td><td style="white-space:nowrap">${c.tel === 'sem-telefone' ? '—' : esc(telFmt(c.tel))}</td><td>${esc(c.bairro || '—')}</td><td class="num"><b>${c.qtd}</b></td><td class="num">${ocultarValores ? 'R$ ••••' : brl(c.gasto)}</td><td>${esc(c.fav)}</td><td>${dataBR(c.ultimo)}</td><td class="num">${semPedir(c.ultimo)}</td></tr>`).join('') +
+    return `<div class="tabela-box"><table><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Bairro</th><th class="num">Pedidos</th>${podeVer() ? '<th class="num">Total gasto</th>' : ''}<th>Mais pede</th><th>Último pedido</th><th class="num">Dias sem pedir</th></tr></thead><tbody>` +
+      cs.map((c) => `<tr><td><a href="#/cliente/${c.tel}"><b>${esc(c.nome || 'NÃO INFORMADO')}</b></a></td><td style="white-space:nowrap">${c.tel === 'sem-telefone' ? '—' : esc(telFmt(c.tel))}</td><td>${esc(c.bairro || '—')}</td><td class="num"><b>${c.qtd}</b></td>${podeVer() ? `<td class="num">${liberado() ? brl(c.gasto) : 'R$ ••••'}</td>` : ''}<td>${esc(c.fav)}</td><td>${dataBR(c.ultimo)}</td><td class="num">${semPedir(c.ultimo)}</td></tr>`).join('') +
       '</tbody></table></div>';
   }
 
@@ -458,8 +467,8 @@
       </div>
       <div class="grade grade--kpi" style="--min:170px">
         <div class="card"><div class="kpi__nome">Pedidos</div><div class="kpi__valor">${c.qtd}</div></div>
-        <div class="card"><div class="kpi__nome">Total gasto</div><div class="kpi__valor">${brl(c.gasto)}</div></div>
-        <div class="card"><div class="kpi__nome">Ticket médio</div><div class="kpi__valor">${brl(c.gasto / c.qtd)}</div></div>
+        ${kpiSensivel('Total gasto', brl(c.gasto))}
+        ${kpiSensivel('Ticket médio', brl(c.gasto / c.qtd))}
         <div class="card"><div class="kpi__nome">Pede a cada</div><div class="kpi__valor">${intervalo == null ? '—' : intervalo + ' dias'}</div></div>
         <div class="card"><div class="kpi__nome">Último pedido</div><div class="kpi__valor">${desde <= 0 ? 'hoje' : desde === 1 ? 'ontem' : 'há ' + desde + ' dias'}</div></div>
       </div>
@@ -504,7 +513,7 @@
       $('#buscaLimpar').hidden = !termo;
       $('#pedResumo').textContent = termo
         ? `${n} ${n === 1 ? 'pedido encontrado' : 'pedidos encontrados'} para "${termo}" · ${per}`
-        : (abertos.length ? `${abertos.length} ${abertos.length === 1 ? 'mesa aberta' : 'mesas abertas'}, ${brl(abertos.reduce((a, p) => a + n0(p.total), 0))} até agora · ` : '') + `${fechados.length} ${fechados.length === 1 ? 'pedido' : 'pedidos'} · ${per}`;
+        : (abertos.length ? `${abertos.length} ${abertos.length === 1 ? 'mesa aberta' : 'mesas abertas'}${liberado() ? ', ' + brl(abertos.reduce((a, p) => a + n0(p.total), 0)) + ' até agora' : ''} · ` : '') + `${fechados.length} ${fechados.length === 1 ? 'pedido' : 'pedidos'} · ${per}`;
       // Comandas em aberto sempre na frente, da que espera há mais tempo para a mais nova
       const lista = mesas.concat(ps.slice(0, 300));
       $('#varal').innerHTML = lista.length ? lista.map(cardPedido).join('')
@@ -1116,13 +1125,16 @@
       <div class="card"><div class="topo" style="margin-bottom:12px"><h2 style="margin:0">O que vai na planilha</h2><div class="pilulas">${Object.keys(MODELOS).map((m) => `<button type="button" class="pilula" data-modelo="${m}">${m}</button>`).join('')}<button type="button" class="pilula" data-nenhuma>Limpar</button></div></div>
         <div class="grupos">${grupos.map((g) => `<fieldset><legend>${g}</legend>${catalogo.filter((c) => c[0] === g).map((c) => `<label class="check"><input type="checkbox" data-col="${c[1]}" ${sel.has(c[1]) ? 'checked' : ''}>${c[2]}</label>`).join('')}</fieldset>`).join('')}</div></div>
       <div class="card"><div class="topo" style="margin-bottom:12px"><h2 style="margin:0">Prévia · ${cols.length} colunas · ${linhas.length} linhas</h2><button type="button" class="btn btn--preto" id="btnBaixar" ${cols.length && linhas.length ? '' : 'disabled'}>Baixar planilha Excel (.xlsx)</button></div>
-        <div class="tabela-box larga"><table><thead><tr>${cols.map((c) => `<th>${c[2]}</th>`).join('')}</tr></thead><tbody>${linhas.slice(0, 5).map((l) => `<tr>${l.map((v) => `<td>${esc(typeof v === 'number' ? brlOuNum(v) : v)}</td>`).join('')}</tr>`).join('') || '<tr><td>Nenhum dado no período.</td></tr>'}</tbody></table></div></div>`;
+        <div class="tabela-box larga"><table><thead><tr>${cols.map((c) => `<th>${c[2]}</th>`).join('')}</tr></thead><tbody>${linhas.slice(0, 5).map((l) => `<tr>${l.map(() => `<td class="oculto">••••</td>`).join('')}</tr>`).join('') || '<tr><td>Nenhum dado no período.</td></tr>'}</tbody></table></div><p class="card__nota">Os dados ficam ocultos na tela. Ao baixar, o painel pede a senha de dados sensíveis.</p></div>`;
     ligarFiltros(C());
     C().querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('click', () => { X.modo = b.dataset.modo; telaExportar(); }));
     C().querySelectorAll('[data-modelo]').forEach((b) => b.addEventListener('click', () => { MODELOS[b.dataset.modelo](); telaExportar(); }));
     $('[data-nenhuma]').addEventListener('click', () => { sel.clear(); telaExportar(); });
     C().querySelectorAll('[data-col]').forEach((i) => i.addEventListener('change', () => { if (i.checked) sel.add(i.dataset.col); else sel.delete(i.dataset.col); telaExportar(); }));
-    $('#btnBaixar').addEventListener('click', async () => {
+    $('#btnBaixar').addEventListener('click', () => pedirSenhaSensivel({ titulo: 'Baixar planilha', botao: 'Baixar', aprovada: baixarPlanilha }));
+  }
+  async function baixarPlanilha() {
+    try {
       const r = await linhasExport();
       const ws = XLSX.utils.aoa_to_sheet([r.cols.map((c) => c[2])].concat(r.linhas));
       ws['!cols'] = r.cols.map((c, i) => ({ wch: Math.min(60, Math.max(c[2].length, ...r.linhas.slice(0, 200).map((l) => String(l[i] == null ? '' : l[i]).length)) + 2) }));
@@ -1131,9 +1143,8 @@
       const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: TZ }).split('/').reverse().join('-');
       XLSX.writeFile(wb, `leandros-lanches-${X.modo === 'cliente' ? 'clientes' : X.modo === 'produto' ? 'produtos' : 'pedidos'}-${hoje}.xlsx`);
       aviso('Planilha baixada.');
-    });
+    } catch (e) { aviso('Não foi possível baixar a planilha. Tente de novo.'); }
   }
-  const brlOuNum = (v) => (Number.isInteger(v) && v < 1000 ? String(v) : String(v).replace('.', ','));
 
   // ---------- Usuários do painel (só administradores) ----------
   async function fnUsuarios(corpo) {
@@ -1155,7 +1166,7 @@
     C().innerHTML = `<div class="topo"><div><h1>Usuários</h1><p>Quem pode entrar no painel. Crie o acesso com uma senha ou envie um convite por e-mail.</p></div></div>
       <form class="card" id="formSenhaSens" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:end">
         <h2 style="grid-column:1/-1;margin:0">Senha de acesso aos dados sensíveis</h2>
-        <p style="grid-column:1/-1;margin:0;color:#5C4A1F;font-size:13px">Cada usuário tem a própria senha. Quem não tiver senha não vê faturamento nem valores. A senha é enviada por e-mail para o usuário.</p>
+        <p style="grid-column:1/-1;margin:0;color:#5C4A1F;font-size:13px">Faturamento, valor médio, total gasto por cliente e o download da planilha são só para administradores e para quem receber uma senha aqui. Os demais usuários não veem essas informações. A senha é enviada por e-mail para o usuário.</p>
         <label class="campo" for="sensUsuario">Usuário<select id="sensUsuario" required>${usuarios.map((u) => `<option value="${u.user_id}">${esc(u.nome)} — ${esc(u.email)}${comSenha.has(u.user_id) ? ' (já tem senha)' : ''}</option>`).join('')}</select></label>
         <label class="campo" for="novaSenhaSens">Senha (letras, números e símbolos; mínimo 4)<span class="senha"><input type="password" id="novaSenhaSens" minlength="4" maxlength="72" autocomplete="new-password" required><button type="button" class="olho" data-olho aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.1 1.5 12c1.2 2.9 5 7 10.5 7s9.3-4.1 10.5-7C21.3 9.1 17.5 5 12 5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path class="olho__risco" d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></span></label>
         <button class="btn btn--amarelo" id="salvarSenhaSens" style="min-height:46px;white-space:normal;line-height:1.2">Criar senha e enviar</button>
@@ -1177,7 +1188,7 @@
       ${usuarios.map((u) => `<tr><td><b>${esc(u.nome)}</b>${u.eu ? ' <span class="tag">você</span>' : ''}</td><td>${esc(u.email)}</td>
         <td><label class="check" style="min-height:0"><input type="checkbox" data-uadmin="${u.user_id}" ${u.admin ? 'checked' : ''} ${u.eu ? 'disabled' : ''}>Admin</label></td>
         <td>${u.ativo ? 'Último acesso ' + dataHora(u.ultimo_acesso) : '<i>Ainda não entrou</i>'}</td>
-        <td style="white-space:nowrap">${comSenha.has(u.user_id) ? `✓ Com senha <button type="button" class="link" data-usensrem="${u.user_id}">remover</button>` : '<i>Sem senha</i>'}</td>
+        <td style="white-space:nowrap">${comSenha.has(u.user_id) ? `✓ Com senha <button type="button" class="link" data-usensrem="${u.user_id}">remover</button>` : u.admin ? 'Vê (administrador)' : '<i>Não vê</i>'}</td>
         <td class="num" style="white-space:nowrap"><button type="button" class="btn" data-ulink="${u.user_id}">${u.ativo ? 'Enviar link de nova senha' : 'Reenviar convite'}</button>
         ${u.eu ? '' : `<button type="button" class="btn btn--perigo" data-urem="${u.user_id}">Remover</button>`}</td></tr>`).join('')}
       </tbody></table></div></div>

@@ -572,3 +572,6 @@ body.tela-balcao .conteudo { min-height: 0; flex: 1 1 0; }
   .menu__imp { order: 2; margin-left: auto; }
   .menu__user { order: 3; }
 }
+
+.card__nota { margin: 14px 0 0; font-size: 14px; font-weight: 600; color: var(--texto2); }
+td.oculto { color: #8A867C; letter-spacing: .06em; }

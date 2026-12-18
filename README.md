@@ -42,6 +42,10 @@ Propriedades de um item em `CARDAPIO`:
 
 No painel, **Atendimento na mesa** registra o pedido com a conta em aberto (`aberto = true`, sem forma de pagamento). Exige o número da mesa ou o nome do cliente. As comandas abertas aparecem sempre primeiro no varal, da mais antiga para a mais nova, e só entram nas métricas e na planilha depois de fechadas. **Itens** acrescenta à mesma comanda (cada acréscimo guarda o horário em `em`) e a via da cozinha traz só o que foi acrescentado. **Fechar conta** registra o pagamento, que pode ser dividido.
 
+## Dados sensíveis (painel)
+
+Faturamento, valor médio, total das mesas abertas, total gasto e ticket médio por cliente só aparecem para administradores e para usuários que receberam uma senha de dados sensíveis em **Usuários**. Para eles, os valores começam ocultos e são liberados no bloco de faturamento da Visão geral (administrador sem senha criada libera com um toque). Para os demais, essas informações não são exibidas. Na planilha, a prévia fica oculta e o download pede a senha de dados sensíveis a cada vez. O valor de cada pedido continua visível a toda a equipe, para atender e cobrar.
+
 ## Arquivos
 
 | Arquivo | Conteúdo |
