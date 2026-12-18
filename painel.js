@@ -66,7 +66,7 @@
       mostrar('login');
       return;
     }
-    $('#userEmail').textContent = s.user.email;
+    $('#userEmail').textContent = $('#userEmailCel').textContent = s.user.email;
     souAdmin = !!data.admin;
     document.querySelectorAll('[data-rota="usuarios"]').forEach((a) => { a.hidden = !souAdmin; });
     mostrar('app');

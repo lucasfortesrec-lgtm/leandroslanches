@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="painel.css?v=30">
+  <link rel="stylesheet" href="painel.css?v=31">
 </head>
 <body>
   <!-- Login -->
@@ -88,7 +88,7 @@
       <a href="#/balcao" data-rota="balcao" class="abas-cel__mais" aria-label="Fazer Pedido"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
       <a href="#/clientes" data-rota="clientes"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Clientes</a>
       <button type="button" id="btnMais" aria-expanded="false" aria-controls="caixaMais"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/></svg>Mais</button>
-      <div class="abas-cel__caixa" id="caixaMais" hidden><a href="#/exportar" data-rota="exportar">Planilha</a><a href="#/usuarios" data-rota="usuarios" hidden>Usuários</a><button type="button" id="btnSairMais">Sair</button></div>
+      <div class="abas-cel__caixa" id="caixaMais" hidden><a href="#/exportar" data-rota="exportar">Planilha</a><a href="#/usuarios" data-rota="usuarios" hidden>Usuários</a><p id="userEmailCel"></p><button type="button" id="btnSairMais">Sair</button></div>
     </nav>
   </div>
 
@@ -97,6 +97,6 @@
   <script src="supabase.js"></script>
   <script src="xlsx.mini.min.js"></script>
   <script src="cardapio.js?v=74"></script>
-  <script src="painel.js?v=40"></script>
+  <script src="painel.js?v=41"></script>
 </body>
 </html>

@@ -348,7 +348,7 @@ fieldset { border-color: var(--borda); }
 .menu__caixa { position: absolute; right: 0; top: calc(100% + 8px); width: 320px; max-height: calc(100vh - 120px); overflow-y: auto; border-radius: 14px; background: #1F1F1F; box-shadow: 0 18px 40px rgba(20,20,20,.45); }
 .menu__caixa .auto-imp { padding: 18px; }
 .menu__user { margin: 0; display: flex; align-items: center; gap: 12px; word-break: normal; }
-.menu__user strong { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: #BDBDBD; }
+.menu__user strong { white-space: nowrap; font-weight: 600; color: #BDBDBD; }
 .menu__user .link { min-height: 44px; }
 .menu__fazer { min-height: 48px; font-size: 14px; font-weight: 800; }
 .menu__fazer.ativo { background: #FFF; border-color: #FFF; }
@@ -496,7 +496,7 @@ body.tela-balcao .conteudo { min-height: 0; flex: 1 1 0; }
 .balcao-site { background: var(--creme); }
 
 @media (hover: hover) { .varal .cmd:hover .cmd__papel { transform: rotate(0) translateY(3px); } .cmd .btn:not(:disabled):hover { box-shadow: none; filter: brightness(1.06); } }
-@media (max-width: 1180px) { .menu__user strong { display: none; } }
+@media (max-width: 1380px) { .menu { gap: 8px 12px; padding-left: 24px; padding-right: 24px; } .menu__links { gap: 0; } .menu__links a { padding: 12px 10px; } }
 
 /* Celular: marca em cima, abas embaixo */
 @media (max-width: 760px) {
@@ -532,6 +532,8 @@ body.tela-balcao .conteudo { min-height: 0; flex: 1 1 0; }
   .abas-cel__caixa { position: absolute; right: 8px; bottom: calc(100% + 8px); min-width: 180px; padding: 8px; border-radius: 14px; background: #1F1F1F; box-shadow: 0 12px 30px rgba(20,20,20,.4); }
   .abas-cel__caixa a, .abas-cel__caixa button { display: flex; align-items: center; width: 100%; min-height: 48px; padding: 0 14px; border: 0; border-radius: 10px; background: none; color: #F5F5F5; font-size: 15px; font-weight: 700; text-decoration: none; }
   .abas-cel__caixa .ativo { color: var(--amarelo); }
+  .abas-cel__caixa p { margin: 6px 0 0; padding: 12px 14px 4px; border-top: 1px solid #3A3A3A; font-size: 13px; color: #BDBDBD; overflow-wrap: anywhere; }
+  .abas-cel__caixa { max-width: calc(100vw - 16px); box-sizing: border-box; }
   body.tela-balcao .menu { display: none; }
   body.tela-balcao .conteudo { height: auto; padding: 0 0 calc(72px + env(safe-area-inset-bottom)); }
   body.tela-balcao .abas-cel__mais { margin-top: 0; width: 54px; height: 54px; border: 2px solid #FFF; }
@@ -563,4 +565,10 @@ body.tela-balcao .conteudo { min-height: 0; flex: 1 1 0; }
   .card--preto .btn:not(:disabled):hover { box-shadow: none; }
   .btn--preto:not(:disabled):hover { box-shadow: 3px 3px 0 var(--amarelo); filter: none; background: #2A2A2A; }
   .faixa .btn--preto:not(:disabled):hover, .conteudo > .topo:first-child .btn--amarelo:not(:disabled):hover { box-shadow: 3px 3px 0 #A86A00; }
+}
+/* Telas médias: "Fazer Pedido" fica na primeira linha; impressora e usuário, na segunda */
+@media (min-width: 761px) and (max-width: 1120px) {
+  .menu__fazer { order: 1; }
+  .menu__imp { order: 2; margin-left: auto; }
+  .menu__user { order: 3; }
 }
