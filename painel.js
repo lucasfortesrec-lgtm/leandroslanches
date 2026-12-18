@@ -146,7 +146,6 @@
   }
   const porOrigem = (lista) => (filtro.origem === 'todos' ? lista : lista.filter((p) => p.origem === filtro.origem));
 
-  const pedirCompleta = new Set(); // números dos pedidos do painel marcados para sair com valores
   // Pedidos deste painel ainda sendo salvos: a impressão espera a tela do pedido receber a resposta,
   // porque a janela de impressão do Chrome congela a página enquanto está aberta
   const salvando = new Map();
@@ -157,9 +156,9 @@
         cache = {};
         const p = msg.new || {};
         aviso('Novo pedido ' + (p.numero ? '#' + p.numero : '') + (p.origem === 'balcao' ? ' (balcão)' : ' pelo site') + ' — ' + brl(p.total));
-        // Automática: sempre a comanda da cozinha; completa só se foi marcada no Fazer Pedido deste painel
-        const completa = p.origem === 'balcao' && pedirCompleta.delete(p.numero);
-        if ((autoLigada() || completa) && p.id && !jaImpresso(p.id)) (salvando.get(p.numero) || Promise.resolve()).then(() => imprimir(p, completa));
+        // Automática: as vias escolhidas para a origem do pedido (site ou painel)
+        const vias = viasAuto(p.origem);
+        if (autoLigada() && vias.length && p.id && !jaImpresso(p.id)) (salvando.get(p.numero) || Promise.resolve()).then(() => imprimir(p, vias));
         if (/^#\/(|pedidos)$/.test(location.hash || '#/')) rotear();
       })
       .subscribe();
@@ -393,7 +392,7 @@
       $('#listaPedidos').innerHTML = ps.length ? ps.slice(0, 300).map(cardPedido).join('')
         : termo ? `<p class="vazio">Nenhum pedido encontrado para "${esc(termo)}" em ${esc(PERIODOS[filtro.periodo].toLowerCase())}.${filtro.periodo !== 'tudo' ? ' Tente o período "Tudo".' : ''}</p>`
         : '<p class="vazio">Nenhum pedido no período.</p>';
-      $('#listaPedidos').querySelectorAll('[data-imprimir]').forEach((b) => b.addEventListener('click', () => imprimir(ps.find((p) => p.id === b.dataset.imprimir))));
+      $('#listaPedidos').querySelectorAll('[data-imprimir]').forEach((b) => b.addEventListener('click', () => imprimir(ps.find((p) => p.id === b.dataset.imprimir), [b.dataset.via])));
       $('#listaPedidos').querySelectorAll('[data-apagar]').forEach((b) => b.addEventListener('click', async () => {
         if (!b.classList.contains('conf')) { b.classList.add('conf'); b.textContent = 'Confirmar exclusão?'; setTimeout(() => { b.classList.remove('conf'); b.textContent = 'Apagar'; }, 4000); return; }
         const { error } = await sb.from('pedidos').delete().eq('id', b.dataset.apagar);
@@ -416,14 +415,13 @@
       ${p.molhos && p.molhos.length ? `<div><b>Molhos:</b> ${esc(molhosTxt(p))}</div>` : ''}
       ${p.observacao ? `<div><i>Obs.: ${esc(p.observacao)}</i></div>` : ''}
       <div class="pedido__topo"><span><b>${brl(p.total)}</b> · ${esc(pagTxt(p))}${formasDe(p).includes('Dinheiro') && p.valor_pago ? ' · paga com ' + brl(p.valor_pago) + ', troco ' + brl(p.troco) : ''}</span>
-        <span class="pedido__acoes"><button type="button" class="btn btn--preto" data-imprimir="${p.id}">Imprimir</button><button type="button" class="btn btn--perigo" data-apagar="${p.id}">Apagar</button></span></div></article>`;
+        <span class="pedido__acoes"><button type="button" class="btn btn--preto" data-imprimir="${p.id}" data-via="cozinha" title="Comanda sem valores">Imprimir cozinha</button><button type="button" class="btn btn--preto" data-imprimir="${p.id}" data-via="completa" title="Comanda com valores e pagamento">Imprimir completa</button><button type="button" class="btn btn--perigo" data-apagar="${p.id}">Apagar</button></span></div></article>`;
   }
 
   // ---------- Comanda para impressora térmica 58 mm (POS-5890C, área útil 48 mm) ----------
-  // Tipo usado no botão Imprimir (fica salvo em cada computador): cozinha = sem valores; completa = com valores
-  const TIPO_KEY = 'll_comanda_tipo';
-  let comandaCompleta = false;
-  try { comandaCompleta = localStorage.getItem(TIPO_KEY) === 'completa'; } catch (e) { /* sem armazenamento: cozinha */ }
+  // Duas vias: "cozinha" (sem valores) e "completa" (com valores e pagamento). Saem juntas num só trabalho de impressão.
+  const NOME_VIA = { cozinha: 'VIA DA COZINHA', completa: 'VIA DO CAIXA' };
+  const viasHtml = (p, vias) => vias.map((v, i) => `<div class="c-bloco${i ? ' c-bloco--seguinte' : ''}"><p class="c-via">${NOME_VIA[v] || ''}</p>${comandaHtml(p, v === 'completa')}</div>`).join('');
   function comandaHtml(p, completa) {
     const itens = (p.itens || []).map((it) => {
       const sub = [];
@@ -455,28 +453,33 @@
       ${din ? `<p class="c-linha"><span>Paga com</span><span>${brl(p.valor_pago)}</span></p><p class="c-troco">${p.troco > 0 ? 'LEVAR TROCO: ' + brl(p.troco) : 'SEM TROCO'}</p>` : ''}` : ''}
       <p class="c-corte">- - - - - corte aqui - - - - -</p>`;
   }
-  const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 12.5px/1.22 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .5mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 1.3mm 0; } .comanda .c-loja { text-align: center; font-size: 13px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 22px; font-weight: 900; padding: .5mm 0; margin: .5mm 0; } .comanda .c-modo { text-align: center; font-size: 18px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 11.5px; } .comanda .c-cli { font-size: 14.5px; font-weight: 900; } .comanda .c-tel { font-size: 12px; font-weight: 700; white-space: nowrap; } .comanda .c-end { font-size: 13px; } .comanda .c-ref { font-size: 11.5px; } .comanda .c-item { margin-bottom: 1.3mm; } .comanda .c-nome { display: flex; justify-content: space-between; align-items: baseline; gap: 1.5mm; font-size: 14px; font-weight: 900; } .comanda .c-qtd { font-size: 15.5px; } .comanda .c-preco { flex: none; font-size: 12px; font-weight: 700; } .comanda .c-sub { font-size: 12.5px; padding-left: 3mm; } .comanda .c-sem { border: 2px solid #000; padding: .2mm 1mm; margin-left: 3mm; font-weight: 900; } .comanda .c-obs { font-style: italic; } .comanda .c-molhos { font-size: 12.5px; margin-top: 1mm; } .comanda .c-tit { font-size: 11px; letter-spacing: 1px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 19px; font-weight: 900; margin-bottom: 1mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 13px; } .comanda .c-troco { text-align: center; font-size: 14.5px; font-weight: 900; border: 2px solid #000; padding: .5mm 0; margin-top: 1mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin: 2mm 0 0; }`;
+  const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 12.5px/1.22 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .5mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 1.3mm 0; } .comanda .c-loja { text-align: center; font-size: 13px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 22px; font-weight: 900; padding: .5mm 0; margin: .5mm 0; } .comanda .c-modo { text-align: center; font-size: 18px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 11.5px; } .comanda .c-cli { font-size: 14.5px; font-weight: 900; } .comanda .c-tel { font-size: 12px; font-weight: 700; white-space: nowrap; } .comanda .c-end { font-size: 13px; } .comanda .c-ref { font-size: 11.5px; } .comanda .c-item { margin-bottom: 1.3mm; } .comanda .c-nome { display: flex; justify-content: space-between; align-items: baseline; gap: 1.5mm; font-size: 14px; font-weight: 900; } .comanda .c-qtd { font-size: 15.5px; } .comanda .c-preco { flex: none; font-size: 12px; font-weight: 700; } .comanda .c-sub { font-size: 12.5px; padding-left: 3mm; } .comanda .c-sem { border: 2px solid #000; padding: .2mm 1mm; margin-left: 3mm; font-weight: 900; } .comanda .c-obs { font-style: italic; } .comanda .c-molhos { font-size: 12.5px; margin-top: 1mm; } .comanda .c-tit { font-size: 11px; letter-spacing: 1px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 19px; font-weight: 900; margin-bottom: 1mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 13px; } .comanda .c-troco { text-align: center; font-size: 14.5px; font-weight: 900; border: 2px solid #000; padding: .5mm 0; margin-top: 1mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin: 2mm 0 0; } .comanda .c-via { text-align: center; font-size: 10.5px; letter-spacing: 1px; margin-bottom: 1mm; } .comanda .c-bloco--seguinte { margin-top: 12mm; break-before: avoid; }`;
   // Imprime só a comanda. Sem tamanho em @page: com um tamanho diferente do papel do driver, o Chrome
   // centraliza a página e sobra papel em cima e embaixo. Assim ela começa sempre no topo do papel.
   let filaImpressao = Promise.resolve();
-  function imprimirJanela(p, completa) {
+  function imprimirJanela(p, vias) {
     if (!p) return filaImpressao;
     filaImpressao = filaImpressao.then(() => new Promise((ok) => {
+      document.querySelectorAll('iframe.ll-imprimir').forEach((x) => x.remove()); // sobra de uma impressão anterior
       const fr = document.createElement('iframe');
+      fr.className = 'll-imprimir';
       fr.setAttribute('aria-hidden', 'true');
       fr.style.cssText = 'position:fixed;right:0;bottom:0;width:58mm;height:10px;border:0;opacity:0;pointer-events:none';
       document.body.appendChild(fr);
       const d = fr.contentDocument;
       d.open();
-      d.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido ${esc(p.numero)}</title><style>@page{margin:0}html,body{margin:0;padding:0;background:#fff}body{padding:0 5mm}.comanda p,.comanda .c-sem{break-inside:avoid}${COMANDA_CSS}</style></head><body><div class="comanda">${comandaHtml(p, completa)}</div></body></html>`);
+      d.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido ${esc(p.numero)}</title><style>@page{margin:0}html,body{margin:0;padding:0;background:#fff}body{padding:0 5mm}.comanda p,.comanda .c-sem{break-inside:avoid}${COMANDA_CSS}</style></head><body><div class="comanda">${viasHtml(p, vias)}</div></body></html>`);
       d.close();
       setTimeout(() => {
+        // A comanda só é removida quando a janela de impressão fecha (afterprint): removê-la antes
+        // deixa a visualização do Chrome travada. A fila anda quando a janela fecha (ou, por segurança, em 20 s).
         let feito = false;
-        const fim = () => { if (feito) return; feito = true; setTimeout(() => { fr.remove(); ok(); }, 500); };
-        fr.contentWindow.addEventListener('afterprint', fim);
+        const fim = () => { if (feito) return; feito = true; ok(); };
+        fr.contentWindow.addEventListener('afterprint', () => { fim(); setTimeout(() => fr.remove(), 1000); });
         fr.contentWindow.focus();
-        fr.contentWindow.print();
-        setTimeout(fim, 60000); // reserva: não remover a comanda com a prévia ainda aberta
+        const t0 = Date.now();
+        fr.contentWindow.print(); // com a janela do Chrome, só volta quando ela fecha
+        if (Date.now() - t0 > 400) fim(); else setTimeout(fim, 20000);
       }, 150);
     }));
     return filaImpressao;
@@ -501,7 +504,7 @@
     const st = $('#impStatus');
     st.textContent = msg || (usbDev ? '✓ ' + nomeUSB(usbDev) : 'Nenhuma impressora escolhida');
     st.classList.toggle('erro', !!erro);
-    $('#impTeste').hidden = !usbDev;
+    $('#impTeste').hidden = false;
     $('#impEscolher').textContent = usbDev ? 'Trocar impressora' : 'Selecionar impressora';
     renderAuto();
   }
@@ -529,10 +532,10 @@
   }
 
   // Desenha a comanda (mesmo layout aprovado) numa imagem de 384 pontos = 48 mm a 203 dpi
-  async function comandaImagem(p, completa) {
+  async function comandaImagem(p, vias) {
     const box = document.createElement('div');
     box.style.cssText = 'position:fixed;left:-9999px;top:0;background:#fff';
-    box.innerHTML = `<style>${COMANDA_CSS}</style><div class="comanda" xmlns="http://www.w3.org/1999/xhtml">${comandaHtml(p, completa)}</div>`;
+    box.innerHTML = `<style>${COMANDA_CSS}</style><div class="comanda" xmlns="http://www.w3.org/1999/xhtml">${viasHtml(p, vias)}</div>`;
     document.body.appendChild(box);
     const el = box.querySelector('.comanda'), w = el.offsetWidth, h = el.offsetHeight;
     const xml = new XMLSerializer().serializeToString(box.querySelector('.comanda'));
@@ -560,34 +563,53 @@
     partes.push(new Uint8Array([0x1B, 0x4A, 96])); // +12 mm: leva a linha de corte até a serrilha
     return partes;
   }
-  async function imprimirUSB(p, completa) {
-    const partes = escpos(await comandaImagem(p, completa));
+  async function imprimirUSB(p, vias) {
+    const partes = escpos(await comandaImagem(p, vias));
     for (const b of partes) await usbDev.transferOut(usbOut, b);
   }
-  function imprimir(p, completa = comandaCompleta) {
-    if (!p) return filaImpressao;
-    if (!usbDev) return imprimirJanela(p, completa);
-    filaImpressao = filaImpressao.then(() => imprimirUSB(p, completa)).catch(() => {
+  // vias: ['cozinha'], ['completa'] ou as duas
+  function imprimir(p, vias = ['cozinha', 'completa']) {
+    if (!p || !vias || !vias.length) return filaImpressao;
+    vias = ['cozinha', 'completa'].filter((v) => vias.includes(v));
+    if (!usbDev) return imprimirJanela(p, vias);
+    filaImpressao = filaImpressao.then(() => imprimirUSB(p, vias)).catch(() => {
       usbDev = null; renderImpressora('Falha ao imprimir na impressora USB. Imprimindo pela janela do Chrome.', true);
-      return imprimirJanela(p, completa);
+      return imprimirJanela(p, vias);
     });
     return filaImpressao;
   }
   $('#impEscolher').addEventListener('click', escolherImpressora);
-  document.querySelectorAll('[name="tipoComanda"]').forEach((r) => {
-    r.checked = (r.value === 'completa') === comandaCompleta;
-    r.addEventListener('change', () => {
-      if (!r.checked) return;
-      comandaCompleta = r.value === 'completa';
-      try { localStorage.setItem(TIPO_KEY, r.value); } catch (e) { /* vale até recarregar a página */ }
-      aviso(comandaCompleta ? 'Comanda completa, com valores.' : 'Comanda para cozinha, sem valores.');
+  // Vias automáticas por origem (fica salvo neste computador). Padrão: as duas vias para site e painel.
+  const VIAS_KEY = 'll_vias_auto';
+  const VIAS_PADRAO = { site: ['cozinha', 'completa'], balcao: ['cozinha', 'completa'] };
+  const lerVias = () => { try { return Object.assign({}, VIAS_PADRAO, JSON.parse(localStorage.getItem(VIAS_KEY) || '{}')); } catch (e) { return VIAS_PADRAO; } };
+  const viasAuto = (origem) => lerVias()[origem === 'balcao' ? 'balcao' : 'site'] || [];
+  document.querySelectorAll('[data-via-auto]').forEach((c) => {
+    const [org, via] = c.dataset.viaAuto.split(':');
+    c.checked = (lerVias()[org] || []).includes(via);
+    c.addEventListener('change', () => {
+      const v = lerVias(), l = (v[org] || []).filter((x) => x !== via);
+      if (c.checked) l.push(via);
+      v[org] = l;
+      try { localStorage.setItem(VIAS_KEY, JSON.stringify(v)); } catch (e) { /* vale até recarregar */ }
     });
   });
+  // Atalho do Windows: abre o painel no Chrome com impressão direta (sem a janela de confirmação)
+  $('#impAtalho').addEventListener('click', () => {
+    const bat = ['@echo off', 'echo Abrindo o painel do Leandro\'s com impressao direta...', 'taskkill /im chrome.exe /f >nul 2>&1', 'timeout /t 2 /nobreak >nul',
+      'start "" chrome.exe --kiosk-printing "' + location.origin + '/painel.html"', ''].join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([bat], { type: 'application/octet-stream' }));
+    a.download = 'Painel Leandros - impressao direta.bat';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  });
+  $('#impAjuda').addEventListener('click', () => { $('#impComo').hidden = !$('#impComo').hidden; });
   $('#impTeste').addEventListener('click', () => imprimir({
     id: 'teste', numero: 'TESTE', origem: 'balcao', recebimento: 'Retirada', criado_em: new Date().toISOString(), cliente_nome: 'Teste de impressão',
     itens: [{ qtd: 1, nome: 'X Salada', completo: false, sem: ['Tomate'], adicionais: ['Bacon'], obs: 'carne ao ponto', subtotal: 30 }],
     molhos: [], total: 30, pagamento: 'Pix', pagamentos: [{ forma: 'Pix', valor: 30 }]
-  }));
+  }, ['cozinha', 'completa']));
   reconectarUSB();
 
   // ---------- Impressão automática dos pedidos novos (liga/desliga por computador) ----------
@@ -629,12 +651,10 @@
     const d = ev.data || {};
     if (d.tipo !== 'balcao-pedido' || !d.pedido) return;
     const p = Object.assign({}, d.pedido, { origem: 'balcao' });
-    if (d.completa === true) pedirCompleta.add(p.numero);
     let liberar;
     salvando.set(p.numero, new Promise((ok) => { liberar = () => setTimeout(() => { salvando.delete(p.numero); ok(); }, 600); }));
     let error;
     try { ({ error } = await sb.from('pedidos').insert(p)); } catch (e) { error = { message: 'sem conexão. Confira em Pedidos antes de tentar de novo.' }; }
-    if (error) pedirCompleta.delete(p.numero);
     if (fr.contentWindow) fr.contentWindow.postMessage({ tipo: 'balcao-resposta', numero: p.numero, ok: !error, erro: error ? error.message : null }, location.origin);
     liberar();
     if (error) return aviso('Não foi possível salvar: ' + error.message);

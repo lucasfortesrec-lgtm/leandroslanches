@@ -690,7 +690,6 @@
     const b = $('#btnEnvio1'); b.disabled = false;
     if (!d.ok) { $('#falta').textContent = 'Não foi possível registrar: ' + (d.erro || 'tente de novo.'); $('#falta').hidden = false; return; }
     ultimoEnviado = d.numero;
-    $('#comandaCompleta').checked = false; // cada pedido começa na comanda da cozinha
     zerarPedido();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
@@ -702,7 +701,7 @@
       E.numero = String(d.getDate()).padStart(2, '0') + String(d.getMonth() + 1).padStart(2, '0') + '-B' + String(Math.floor(100 + Math.random() * 900));
       const reg = registroPedido(); reg.origem = 'balcao';
       esperando = E.numero; $('#btnEnvio1').disabled = true;
-      window.parent.postMessage({ tipo: 'balcao-pedido', pedido: reg, completa: $('#comandaCompleta').checked }, location.origin);
+      window.parent.postMessage({ tipo: 'balcao-pedido', pedido: reg }, location.origin);
       setTimeout(() => { if (esperando === reg.numero) { atrasado = esperando; esperando = null; $('#btnEnvio1').disabled = false; $('#falta').textContent = 'O painel não respondeu. Confira em Pedidos se ele já foi registrado antes de tentar de novo.'; $('#falta').hidden = false; } }, 15000);
       return;
     }
@@ -730,7 +729,6 @@
     clearTimeout(tLimpar);
     b.classList.remove('confirmar'); b.textContent = 'Novo pedido';
     ultimoEnviado = null;
-    $('#comandaCompleta').checked = false;
     zerarPedido();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     aviso('Pedido apagado. Pode começar um novo ✓');
@@ -751,7 +749,6 @@
   }
   if (BALCAO) {
     $('.aba[data-modo="Mesa"]').hidden = false;
-    $('#comandaOp').hidden = false;
     $('#nome').placeholder = 'Se não informar, fica como NÃO INFORMADO';
     $('#btnEnvio1 span').textContent = 'Registrar pedido do balcão';
     const ok = $('#envioOk');
