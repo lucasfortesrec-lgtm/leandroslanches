@@ -555,3 +555,12 @@ body.tela-balcao .conteudo { min-height: 0; flex: 1 1 0; }
 
 /* Espaço para a etiqueta que aparece ao passar o mouse nas barras, sem cobrir o título */
 @media (min-width: 761px) { .faixa__horas .colunas { padding-top: 48px; } }
+
+/* Cartão e botões pretos: sombra amarela, porque a preta se confunde com eles */
+.card--preto .btn:not(.btn--amarelo) { border-color: #FFF; }
+@media (hover: hover) {
+  .card--preto:hover { box-shadow: 6px 6px 0 var(--amarelo); }
+  .card--preto .btn:not(:disabled):hover { box-shadow: none; }
+  .btn--preto:not(:disabled):hover { box-shadow: 3px 3px 0 var(--amarelo); filter: none; background: #2A2A2A; }
+  .faixa .btn--preto:not(:disabled):hover, .conteudo > .topo:first-child .btn--amarelo:not(:disabled):hover { box-shadow: 3px 3px 0 #A86A00; }
+}
