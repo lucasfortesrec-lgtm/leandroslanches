@@ -340,7 +340,7 @@
   });
 
   // ---------- Recebimento, dados e pagamento ----------
-  const CAMPOS = ['nome', 'tel', 'cep', 'rua', 'numero', 'bairro', 'comp', 'ref', 'troco'];
+  const CAMPOS = ['nome', 'tel', 'mesa', 'cep', 'rua', 'numero', 'bairro', 'comp', 'ref', 'troco'];
   CAMPOS.forEach((c) => {
     const el = $('#' + c);
     el.value = E.form[c] || '';
@@ -446,8 +446,10 @@
   });
 
   function renderOpcoes() {
+    if (!BALCAO && E.modo === 'Mesa') E.modo = 'Entrega'; // atendimento na mesa só existe no painel
     const entrega = E.modo === 'Entrega';
     document.querySelectorAll('.aba').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.modo === E.modo)));
+    $('#mesaBox').hidden = E.modo !== 'Mesa';
     const fs = formas();
     $('#dividir').checked = !!E.dividir;
     $('.pagamentos').classList.toggle('pagamentos--dividir', !!E.dividir);
@@ -457,7 +459,7 @@
     $('#blocoEndereco').hidden = !comEnd;
     $('#tituloEndereco').textContent = '4. ' + (entrega ? 'Endereço de entrega' : 'Endereço do cliente') + (BALCAO ? ' (opcional)' : '');
     $('#tituloPagamento').textContent = (comEnd ? '5' : '4') + '. Forma de pagamento';
-    document.querySelectorAll('[data-pag="Débito"] small, [data-pag="Crédito"] small').forEach((s) => { s.textContent = entrega ? 'Na entrega, na maquininha' : 'Na retirada, na maquininha'; });
+    document.querySelectorAll('[data-pag="Débito"] small, [data-pag="Crédito"] small').forEach((s) => { s.textContent = entrega ? 'Na entrega, na maquininha' : E.modo === 'Mesa' ? 'Na mesa, na maquininha' : 'Na retirada, na maquininha'; });
     renderTroco();
   }
 
@@ -644,8 +646,9 @@
     const comEndereco = entrega || BALCAO;
     const limpa = (t, n) => ((t || '').trim().slice(0, n) || null);
     return {
-      numero: E.numero, origem: 'site', recebimento: entrega ? 'Entrega' : 'Retirada',
-      cliente_nome: limpa(f.nome, 120), cliente_tel: (f.tel || '').replace(/\D/g, '').slice(0, 13) || null,
+      numero: E.numero, origem: 'site', recebimento: entrega ? 'Entrega' : (BALCAO && E.modo === 'Mesa') ? 'Mesa' : 'Retirada',
+      cliente_nome: limpa(f.nome, 120) || (BALCAO ? 'NÃO INFORMADO' : null), cliente_tel: (f.tel || '').replace(/\D/g, '').slice(0, 13) || null,
+      mesa: E.modo === 'Mesa' ? limpa(f.mesa, 10) : null,
       rua: comEndereco ? limpa(f.rua, 200) : null, numero_end: comEndereco ? limpa(f.numero, 20) : null,
       complemento: comEndereco && !f.semComp ? limpa(f.comp, 120) : null, sem_complemento: !!(comEndereco && f.semComp && (f.rua || '').trim()),
       bairro: comEndereco ? limpa(f.bairro, 120) : null, referencia: comEndereco ? limpa(f.ref, 200) : null,
@@ -745,6 +748,8 @@
     renderTudo();
   }
   if (BALCAO) {
+    $('.aba[data-modo="Mesa"]').hidden = false;
+    $('#nome').placeholder = 'Se não informar, fica como NÃO INFORMADO';
     $('#btnEnvio1 span').textContent = 'Registrar pedido do balcão';
     const ok = $('#envioOk');
     ok.querySelector('strong').innerHTML = 'Pedido <b id="okNumero"></b> registrado! ✓';

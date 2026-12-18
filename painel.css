@@ -255,3 +255,10 @@ body.tela-balcao .conteudo { padding: 0; gap: 0; height: 100%; }
 .tipo-comanda input:checked + .tipo-comanda__caixa { background: var(--amarelo); border-color: var(--amarelo); }
 .tipo-comanda input:checked + .tipo-comanda__caixa::after { content: ''; width: 5px; height: 11px; margin-top: -3px; border: solid #111; border-width: 0 3px 3px 0; transform: rotate(45deg); }
 .tipo-comanda input:focus-visible + .tipo-comanda__caixa { outline: 3px solid var(--amarelo); outline-offset: 2px; }
+
+/* Olho para ocultar Faturamento / Valor médio */
+.kpi--olho { position: relative; }
+.kpi--olho .kpi__olho { top: 10px; right: 8px; transform: none; color: var(--texto2); }
+.kpi--olho .kpi__nome { padding-right: 44px; }
+.kpi__valor--oculto { letter-spacing: .04em; }
+.kpi--olho .kpi__olho:hover, .kpi--olho .kpi__olho:focus-visible { color: var(--preto); }

@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,600;0,700;0,800;0,900;1,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=83">
+  <link rel="stylesheet" href="style.css?v=85">
 </head>
 <body>
   <header class="topo">
@@ -87,7 +87,9 @@
           <div class="abas" role="radiogroup" aria-label="Forma de recebimento">
             <button type="button" class="aba" data-modo="Entrega" role="radio">Entrega</button>
             <button type="button" class="aba" data-modo="Retirada" role="radio">Retirada no food truck</button>
+            <button type="button" class="aba" data-modo="Mesa" role="radio" hidden>Atendimento na mesa</button>
           </div>
+          <label class="campo campo--mesa" id="mesaBox" hidden>Número da mesa <small>(opcional)</small><input id="mesa" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="Ex.: 5"></label>
 
           <h3>3. Seus dados</h3>
           <div class="campos">
@@ -205,6 +207,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="cardapio.js?v=74"></script>
-  <script src="app.js?v=82"></script>
+  <script src="app.js?v=83"></script>
 </body>
 </html>

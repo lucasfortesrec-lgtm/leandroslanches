@@ -482,6 +482,8 @@ label.molho:has(input:checked)::after { border-color: var(--amarelo); background
 .modo-balcao .cats { border-radius: 24px 24px 0 0; }
 .modo-balcao .layout { padding-top: 4px; }
 .modo-balcao .finalizar { max-width: 760px; margin: 0 auto; border-radius: 0 0 24px 24px; }
+.modo-balcao .layout { padding-bottom: 26px; }
+.modo-balcao .secao:last-child { border-bottom: 0; }
 .modo-balcao .finalizar__in { padding-bottom: 130px; }
 
 /* CEP */
@@ -501,3 +503,7 @@ label.molho:has(input:checked)::after { border-color: var(--amarelo); background
 .pagamentos .pag[aria-checked="true"] + .troco .campo { padding-top: 2px; }
 .pagamentos .pag[aria-checked="true"] + .parte .parte__campo input,
 .pagamentos .pag[aria-checked="true"] + .troco .campo input { background: #2A2A2A; }
+
+/* Atendimento na mesa (só no painel) */
+.campo--mesa { margin-top: 12px; max-width: 220px; }
+@media (max-width: 520px) { .abas:has(.aba[data-modo="Mesa"]:not([hidden])) { flex-wrap: wrap; } .abas:has(.aba[data-modo="Mesa"]:not([hidden])) .aba { flex: 1 1 40%; } }

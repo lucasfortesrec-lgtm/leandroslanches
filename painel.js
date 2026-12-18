@@ -17,6 +17,7 @@
     if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
     return d;
   };
+  const recebTxt = (p) => (p.recebimento === 'Mesa' ? 'Mesa' + (p.mesa ? ' ' + p.mesa : '') : p.recebimento);
   const chaveTel = (t) => String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
   const nomeItem = (it) => it.nome + (it.variante ? ' (' + it.variante + ')' : '');
   const endereco = (p) => [p.rua && (p.rua + (p.numero_end ? ', ' + p.numero_end : '')), p.complemento, p.bairro].filter(Boolean).join(' — ');
@@ -158,6 +159,23 @@
       .subscribe();
   }
 
+  // Faturamento e Valor médio: olho para ocultar/mostrar (fica guardado neste aparelho)
+  const KPI_KEY = 'll_kpi_ocultos';
+  const kpiOcultos = () => { try { return JSON.parse(localStorage.getItem(KPI_KEY) || '[]'); } catch (e) { return []; } };
+  function ligarOlhosKpi(raiz) {
+    const aplicar = () => {
+      const oc = kpiOcultos();
+      raiz.querySelectorAll('[data-kpi]').forEach((v) => { const esc_ = oc.includes(v.dataset.kpi); v.textContent = esc_ ? 'R$ ••••' : v.dataset.v; v.classList.toggle('kpi__valor--oculto', esc_); });
+      raiz.querySelectorAll('[data-kpi-olho]').forEach((b) => { const esc_ = oc.includes(b.dataset.kpiOlho); b.setAttribute('aria-pressed', String(!esc_)); b.setAttribute('aria-label', esc_ ? 'Mostrar valor' : 'Ocultar valor'); });
+    };
+    raiz.querySelectorAll('[data-kpi-olho]').forEach((b) => b.addEventListener('click', () => {
+      const oc = kpiOcultos(), id = b.dataset.kpiOlho;
+      const novo = oc.includes(id) ? oc.filter((x) => x !== id) : oc.concat(id);
+      try { localStorage.setItem(KPI_KEY, JSON.stringify(novo)); } catch (e) { /* sem armazenamento */ }
+      aplicar();
+    }));
+    aplicar();
+  }
   // ---------- Métricas ----------
   function contar(lista, chave, peso) {
     const m = new Map();
@@ -167,9 +185,9 @@
   function clientesDe(lista) {
     const m = new Map();
     lista.slice().sort((a, b) => a.criado_em.localeCompare(b.criado_em)).forEach((p) => {
-      const k = chaveTel(p.cliente_tel); if (!k) return;
+      const k = chaveTel(p.cliente_tel) || 'sem-telefone'; // sem telefone: todos juntos como NÃO INFORMADO
       const c = m.get(k) || { tel: k, nome: '', pedidos: [], gasto: 0 };
-      c.nome = p.cliente_nome || c.nome; c.pedidos.push(p); c.gasto += n0(p.total);
+      c.nome = k === 'sem-telefone' ? 'NÃO INFORMADO' : (p.cliente_nome || c.nome); c.pedidos.push(p); c.gasto += n0(p.total);
       if (p.bairro) c.bairro = p.bairro;
       if (p.rua) c.ultimoEnd = p;
       m.set(k, c);
@@ -234,8 +252,8 @@
       <div class="topo">${filtrosHTML()}</div>
       <div class="grade grade--kpi" style="--min:190px">
         <div class="card"><div class="kpi__nome">Pedidos</div><div class="kpi__valor">${lista.length}</div></div>
-        <div class="card"><div class="kpi__nome">Faturamento</div><div class="kpi__valor">${brl(fat)}</div></div>
-        <div class="card"><div class="kpi__nome">Ticket médio</div><div class="kpi__valor">${brl(lista.length ? fat / lista.length : 0)}</div></div>
+        <div class="card kpi--olho"><div class="kpi__nome">Faturamento</div><button type="button" class="olho kpi__olho" data-kpi-olho="fat" aria-label="Ocultar valor" aria-pressed="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.1 1.5 12c1.2 2.9 5 7 10.5 7s9.3-4.1 10.5-7C21.3 9.1 17.5 5 12 5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path class="olho__risco" d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><div class="kpi__valor" data-kpi="fat" data-v="${esc(brl(fat))}">${brl(fat)}</div></div>
+        <div class="card kpi--olho"><div class="kpi__nome">Valor médio</div><button type="button" class="olho kpi__olho" data-kpi-olho="medio" aria-label="Ocultar valor" aria-pressed="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.1 1.5 12c1.2 2.9 5 7 10.5 7s9.3-4.1 10.5-7C21.3 9.1 17.5 5 12 5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path class="olho__risco" d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><div class="kpi__valor" data-kpi="medio" data-v="${esc(brl(lista.length ? fat / lista.length : 0))}">${brl(lista.length ? fat / lista.length : 0)}</div></div>
         <div class="card"><div class="kpi__nome">Clientes</div><div class="kpi__valor">${clientes.length}</div><div class="kpi__extra">${novos} novos no período</div></div>
       </div>
       <div class="grade" style="--min:380px">
@@ -254,6 +272,7 @@
       </div>
       <div class="card"><h2>Clientes que mais pedem</h2>${tabelaClientes(clientes.slice(0, 10))}</div>`;
     ligarFiltros(C());
+    ligarOlhosKpi(C());
   }
 
   // Dias de calendário (fuso de Brasília) desde o último pedido
@@ -267,9 +286,9 @@
     return n >= 30 ? `<b class="sumido" title="Mais de 30 dias sem pedir">${txt}</b>` : txt;
   }
   function tabelaClientes(cs) {
-    if (!cs.length) return '<p class="vazio">Nenhum cliente com telefone no período.</p>';
+    if (!cs.length) return '<p class="vazio">Nenhum cliente no período.</p>';
     return `<div class="tabela-box"><table><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Bairro</th><th class="num">Pedidos</th><th class="num">Total gasto</th><th>Mais pede</th><th>Último pedido</th><th class="num">Dias sem pedir</th></tr></thead><tbody>` +
-      cs.map((c) => `<tr><td><a href="#/cliente/${c.tel}"><b>${esc(c.nome || 'Sem nome')}</b></a></td><td style="white-space:nowrap">${esc(telFmt(c.tel))}</td><td>${esc(c.bairro || '—')}</td><td class="num"><b>${c.qtd}</b></td><td class="num">${brl(c.gasto)}</td><td>${esc(c.fav)}</td><td>${dataBR(c.ultimo)}</td><td class="num">${semPedir(c.ultimo)}</td></tr>`).join('') +
+      cs.map((c) => `<tr><td><a href="#/cliente/${c.tel}"><b>${esc(c.nome || 'NÃO INFORMADO')}</b></a></td><td style="white-space:nowrap">${c.tel === 'sem-telefone' ? '—' : esc(telFmt(c.tel))}</td><td>${esc(c.bairro || '—')}</td><td class="num"><b>${c.qtd}</b></td><td class="num">${brl(c.gasto)}</td><td>${esc(c.fav)}</td><td>${dataBR(c.ultimo)}</td><td class="num">${semPedir(c.ultimo)}</td></tr>`).join('') +
       '</tbody></table></div>';
   }
 
@@ -313,9 +332,9 @@
       <a href="#/clientes" style="font-weight:800">← Clientes</a>
       <div class="card" style="background:#141414;color:#FFF;display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px;align-items:center">
         <div><h1 style="margin:0;font-size:26px">${esc(c.nome || 'Sem nome')}</h1>
-          <p style="margin:4px 0 0;color:#D6D6D6">${esc(telFmt(c.tel))}${e ? ' · ' + esc(endereco(e)) : ''}</p>
+          <p style="margin:4px 0 0;color:#D6D6D6">${c.tel === 'sem-telefone' ? 'Pedidos sem nome e sem telefone' : esc(telFmt(c.tel))}${e ? ' · ' + esc(endereco(e)) : ''}</p>
           <p style="margin:4px 0 0;color:#FFAA01;font-size:13px">Cliente desde ${dataBR(c.primeiro)}</p></div>
-        <div class="pilulas">${e ? `<a class="btn" href="${esc(mapa(e))}" target="_blank" rel="noopener">Ver no mapa</a>` : ''}<a class="btn btn--amarelo" href="https://wa.me/55${c.tel}" target="_blank" rel="noopener">Chamar no WhatsApp</a></div>
+        <div class="pilulas">${e ? `<a class="btn" href="${esc(mapa(e))}" target="_blank" rel="noopener">Ver no mapa</a>` : ''}${c.tel === 'sem-telefone' ? '' : `<a class="btn btn--amarelo" href="https://wa.me/55${c.tel}" target="_blank" rel="noopener">Chamar no WhatsApp</a>`}</div>
       </div>
       <div class="grade grade--kpi" style="--min:170px">
         <div class="card"><div class="kpi__nome">Pedidos</div><div class="kpi__valor">${c.qtd}</div></div>
@@ -334,7 +353,7 @@
 
   function tabelaPedidos(ps) {
     return `<div class="tabela-box"><table><thead><tr><th>Pedido</th><th>Data</th><th>Itens</th><th>Recebimento</th><th>Pagamento</th><th class="num">Total</th></tr></thead><tbody>` +
-      ps.map((p) => `<tr><td><b>#${esc(p.numero)}</b></td><td style="white-space:nowrap">${dataBR(p.criado_em)} ${horaBR(p.criado_em)}</td><td>${(p.itens || []).map((it) => esc(it.qtd + '× ' + nomeItem(it) + (personalizacao(it) ? ' (' + personalizacao(it) + ')' : ''))).join('<br>')}</td><td>${esc(p.recebimento)}</td><td>${esc(pagTxt(p))}</td><td class="num"><b>${brl(p.total)}</b></td></tr>`).join('') +
+      ps.map((p) => `<tr><td><b>#${esc(p.numero)}</b></td><td style="white-space:nowrap">${dataBR(p.criado_em)} ${horaBR(p.criado_em)}</td><td>${(p.itens || []).map((it) => esc(it.qtd + '× ' + nomeItem(it) + (personalizacao(it) ? ' (' + personalizacao(it) + ')' : ''))).join('<br>')}</td><td>${esc(recebTxt(p))}</td><td>${esc(pagTxt(p))}</td><td class="num"><b>${brl(p.total)}</b></td></tr>`).join('') +
       '</tbody></table></div>';
   }
 
@@ -385,7 +404,7 @@
   function cardPedido(p) {
     const tel = chaveTel(p.cliente_tel);
     return `<article class="pedido"><div class="pedido__topo"><span class="pedido__num">#${esc(p.numero)} <span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span>${/^SIM-/.test(p.numero) ? ' <span class="tag tag--sim">Simulação</span>' : ''}</span><span>${dataBR(p.criado_em)} · ${horaBR(p.criado_em)}</span></div>
-      <div>${p.cliente_nome ? (tel ? `<a href="#/cliente/${tel}"><b>${esc(p.cliente_nome)}</b></a>` : `<b>${esc(p.cliente_nome)}</b>`) : '<b>Cliente não informado</b>'}${tel ? ' · ' + esc(telFmt(tel)) : ''} · ${esc(p.recebimento)}</div>
+      <div>${p.cliente_nome ? (tel ? `<a href="#/cliente/${tel}"><b>${esc(p.cliente_nome)}</b></a>` : `<b>${esc(p.cliente_nome)}</b>`) : '<b>NÃO INFORMADO</b>'}${tel ? ' · ' + esc(telFmt(tel)) : ''} · ${esc(recebTxt(p))}</div>
       ${p.rua ? `<div>${esc(endereco(p))}${p.sem_complemento ? ' (sem complemento)' : ''}${p.referencia ? ' · Ref.: ' + esc(p.referencia) : ''} · <a href="${esc(mapa(p))}" target="_blank" rel="noopener">mapa</a></div>` : ''}
       <ul>${(p.itens || []).map((it) => `<li>${esc(it.qtd + '× ' + nomeItem(it))}${it.adicionais && it.adicionais.length ? ' + ' + esc(it.adicionais.join(', ')) : ''}${personalizacao(it) ? ' — <i>' + esc(personalizacao(it)) + '</i>' : ''}</li>`).join('')}</ul>
       ${p.molhos && p.molhos.length ? `<div><b>Molhos:</b> ${esc(molhosTxt(p))}</div>` : ''}
@@ -417,7 +436,7 @@
     const end = entrega && p.rua ? [`${esc(p.rua)}, ${esc(p.numero_end || '')}${p.complemento ? ' - ' + esc(p.complemento) : ''}`, esc(p.bairro || '')].filter(Boolean) : [];
     return `<p class="c-loja">LEANDRO'S LANCHES</p>
       <p class="c-num">PEDIDO #${esc(p.numero)}</p>
-      <p class="c-modo">${entrega ? 'ENTREGA' : 'RETIRADA'}</p>
+      <p class="c-modo">${entrega ? 'ENTREGA' : p.recebimento === 'Mesa' ? 'MESA' + (p.mesa ? ' ' + esc(p.mesa) : '') : 'RETIRADA'}</p>
       <p class="c-data">${dataBR(p.criado_em)} às ${horaBR(p.criado_em)} · ${p.origem === 'balcao' ? 'Balcão' : 'Site'}</p>
       <hr>
       ${p.cliente_nome ? `<p class="c-cli">${esc(p.cliente_nome)}${p.cliente_tel ? ` <span class="c-tel">${esc(telFmt(p.cliente_tel))}</span>` : ''}</p>` : (p.cliente_tel ? `<p>${esc(telFmt(p.cliente_tel))}</p>` : '')}
@@ -620,7 +639,7 @@
     ['Pedido', 'data', 'Data', (p) => dataBR(p.criado_em)],
     ['Pedido', 'hora', 'Hora', (p) => horaBR(p.criado_em)],
     ['Pedido', 'origem', 'Origem', (p) => (p.origem === 'balcao' ? 'Balcão' : 'Site')],
-    ['Pedido', 'receb', 'Recebimento', (p) => p.recebimento],
+    ['Pedido', 'receb', 'Recebimento', (p) => recebTxt(p)],
     ['Cliente', 'nome', 'Nome', (p) => p.cliente_nome || ''],
     ['Cliente', 'whats', 'WhatsApp', (p) => telFmt(p.cliente_tel)],
     ['Endereço', 'rua', 'Rua e número', (p) => (p.rua ? p.rua + ', ' + (p.numero_end || '') : '')],
