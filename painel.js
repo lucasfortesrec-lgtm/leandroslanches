@@ -100,6 +100,7 @@
     if (data.session) entrouComSessao(data.session); else mostrar('login');
   });
   $('#btnSair').addEventListener('click', async () => {
+    try { localStorage.removeItem(LIB_KEY); } catch (e) { /* */ }
     if (canal) { sb.removeChannel(canal); canal = null; }
     await sb.auth.signOut();
     sessao = null; cache = {};
@@ -168,23 +169,61 @@
       .subscribe();
   }
 
-  // Faturamento e Valor médio: olho para ocultar/mostrar (fica guardado neste aparelho)
-  const KPI_KEY = 'll_kpi_ocultos';
-  const kpiOcultos = () => { try { return JSON.parse(localStorage.getItem(KPI_KEY) || '[]'); } catch (e) { return []; } };
-  function ligarOlhosKpi(raiz) {
-    const aplicar = () => {
-      const oc = kpiOcultos();
-      raiz.querySelectorAll('[data-kpi]').forEach((v) => { const esc_ = oc.includes(v.dataset.kpi); v.textContent = esc_ ? 'R$ ••••' : v.dataset.v; v.classList.toggle('kpi__valor--oculto', esc_); });
-      raiz.querySelectorAll('[data-kpi-olho]').forEach((b) => { const esc_ = oc.includes(b.dataset.kpiOlho); b.setAttribute('aria-pressed', String(!esc_)); b.setAttribute('aria-label', esc_ ? 'Mostrar valor' : 'Ocultar valor'); });
-    };
-    raiz.querySelectorAll('[data-kpi-olho]').forEach((b) => b.addEventListener('click', () => {
-      const oc = kpiOcultos(), id = b.dataset.kpiOlho;
-      const novo = oc.includes(id) ? oc.filter((x) => x !== id) : oc.concat(id);
-      try { localStorage.setItem(KPI_KEY, JSON.stringify(novo)); } catch (e) { /* sem armazenamento */ }
-      aplicar();
+  // ---------- Dados sensíveis (faturamento, valores): ocultos até digitar a senha definida pelo administrador ----------
+  // A liberação vale para este aparelho até sair do painel ou tocar em "Ocultar".
+  const LIB_KEY = 'll_sensivel_liberado';
+  const CADEADO = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
+  const liberado = () => { try { return !!sessao && localStorage.getItem(LIB_KEY) === sessao.user.id; } catch (e) { return false; } };
+  const kpiSensivel = (nome, valor) => liberado()
+    ? `<div class="card"><div class="kpi__nome">${nome}</div><div class="kpi__valor">${valor}</div></div>`
+    : `<div class="card sensivel" data-desbloquear role="button" tabindex="0" title="Dados protegidos: toque para liberar"><div class="kpi__nome">${nome}<span class="sensivel__cad">${CADEADO}</span></div><div class="kpi__valor kpi__valor--oculto">R$ ••••</div><div class="kpi__extra">Toque para ver</div></div>`;
+  function ligarSensiveis(raiz) {
+    raiz.querySelectorAll('[data-desbloquear]').forEach((c) => {
+      c.addEventListener('click', (e) => { if (!e.target.closest('a')) pedirSenhaSensivel(); });
+      c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pedirSenhaSensivel(); } });
+    });
+    raiz.querySelectorAll('[data-bloquear]').forEach((b) => b.addEventListener('click', () => {
+      try { localStorage.removeItem(LIB_KEY); } catch (e) { /* */ }
+      aviso('Dados sensíveis ocultos.'); rotear();
     }));
-    aplicar();
   }
+  async function pedirSenhaSensivel() {
+    if ($('#senhaSens')) return;
+    const fundo = document.createElement('div');
+    fundo.className = 'trava'; fundo.id = 'senhaSens';
+    fundo.innerHTML = `<form class="trava__card" role="dialog" aria-modal="true" aria-labelledby="travaTit">
+        <button type="button" class="trava__x" aria-label="Fechar">✕</button>
+        <div class="trava__icone">${CADEADO}</div>
+        <h2 id="travaTit">Dados protegidos</h2>
+        <label class="campo" for="travaSenha">Senha<span class="senha"><input type="password" id="travaSenha" autocomplete="off" required><button type="button" class="olho" data-olho aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.1 1.5 12c1.2 2.9 5 7 10.5 7s9.3-4.1 10.5-7C21.3 9.1 17.5 5 12 5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path class="olho__risco" d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></span></label>
+        <p class="trava__erro" id="travaErro" role="alert" hidden></p>
+        <button class="btn btn--amarelo" id="travaOk">Liberar</button>
+      </form>`;
+    document.body.appendChild(fundo);
+    const fechar = () => fundo.remove();
+    fundo.addEventListener('click', (e) => { if (e.target === fundo || e.target.closest('.trava__x')) fechar(); });
+    fundo.addEventListener('keydown', (e) => { if (e.key === 'Escape') fechar(); });
+    const olho = fundo.querySelector('[data-olho]'), inp = $('#travaSenha'), err = $('#travaErro'), ok = $('#travaOk');
+    olho.addEventListener('click', () => { const ver = inp.type === 'password'; inp.type = ver ? 'text' : 'password'; olho.setAttribute('aria-pressed', String(ver)); olho.setAttribute('aria-label', ver ? 'Ocultar senha' : 'Mostrar senha'); });
+    inp.focus();
+    const { data: temSenha } = await sb.rpc('senha_sensivel_definida');
+    if (!temSenha) {
+      err.hidden = false;
+      err.innerHTML = souAdmin ? 'Você ainda não tem senha de acesso. Crie em <a href="#/usuarios">Usuários</a>.' : 'Você não tem senha de acesso aos dados. Peça ao administrador.';
+      err.querySelectorAll('a').forEach((a) => a.addEventListener('click', fechar));
+      inp.disabled = true; ok.disabled = true; return;
+    }
+    fundo.querySelector('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      ok.disabled = true; ok.textContent = 'Conferindo…'; err.hidden = true;
+      const { data, error } = await sb.rpc('conferir_senha_sensivel', { senha: inp.value });
+      ok.disabled = false; ok.textContent = 'Liberar';
+      if (error || !data) { err.hidden = false; err.textContent = error ? 'Não foi possível conferir agora. Tente de novo.' : 'Senha incorreta.'; inp.select(); return; }
+      try { localStorage.setItem(LIB_KEY, sessao.user.id); } catch (e2) { /* */ }
+      fechar(); aviso('Dados liberados neste aparelho.'); rotear();
+    });
+  }
+
   // ---------- Métricas ----------
   function contar(lista, chave, peso) {
     const m = new Map();
@@ -261,8 +300,8 @@
       <div class="topo">${filtrosHTML()}</div>
       <div class="grade grade--kpi" style="--min:190px">
         <div class="card"><div class="kpi__nome">Pedidos</div><div class="kpi__valor">${lista.length}</div></div>
-        <div class="card kpi--olho"><div class="kpi__nome">Faturamento</div><button type="button" class="olho kpi__olho" data-kpi-olho="fat" aria-label="Ocultar valor" aria-pressed="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.1 1.5 12c1.2 2.9 5 7 10.5 7s9.3-4.1 10.5-7C21.3 9.1 17.5 5 12 5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path class="olho__risco" d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><div class="kpi__valor" data-kpi="fat" data-v="${esc(brl(fat))}">${brl(fat)}</div></div>
-        <div class="card kpi--olho"><div class="kpi__nome">Valor médio</div><button type="button" class="olho kpi__olho" data-kpi-olho="medio" aria-label="Ocultar valor" aria-pressed="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.1 1.5 12c1.2 2.9 5 7 10.5 7s9.3-4.1 10.5-7C21.3 9.1 17.5 5 12 5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path class="olho__risco" d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><div class="kpi__valor" data-kpi="medio" data-v="${esc(brl(lista.length ? fat / lista.length : 0))}">${brl(lista.length ? fat / lista.length : 0)}</div></div>
+        ${kpiSensivel('Faturamento', brl(fat))}
+        ${kpiSensivel('Valor médio', brl(lista.length ? fat / lista.length : 0))}
         <div class="card"><div class="kpi__nome">Clientes</div><div class="kpi__valor">${clientes.length}</div><div class="kpi__extra">${novos} novos no período</div></div>
       </div>
       <div class="grade" style="--min:380px">
@@ -279,9 +318,10 @@
         <div class="card"><h2>Adicionais mais pedidos</h2>${barras(adic, ' un.')}</div>
         <div class="card"><h2>Molhos pedidos <small style="font-weight:700;color:#5C4A1F;font-size:13px">% dos pedidos do site</small></h2>${barras(molhos, '%', 100)}</div>
       </div>
-      <div class="card"><h2>Clientes que mais pedem</h2>${tabelaClientes(clientes.slice(0, 10))}</div>`;
+      <div class="card${liberado() ? '' : ' sensivel'}" ${liberado() ? '' : 'data-desbloquear role="button" tabindex="0" title="Dados protegidos: toque para liberar"'}><h2>Clientes que mais pedem</h2>${tabelaClientes(clientes.slice(0, 10), !liberado())}</div>
+      ${liberado() ? '<p class="sensivel__rodape"><button type="button" class="link" data-bloquear>' + CADEADO + ' Ocultar os dados sensíveis de novo</button></p>' : ''}`;
     ligarFiltros(C());
-    ligarOlhosKpi(C());
+    ligarSensiveis(C());
   }
 
   // Dias de calendário (fuso de Brasília) desde o último pedido
@@ -294,10 +334,10 @@
     const txt = n === 0 ? 'hoje' : String(n);
     return n >= 30 ? `<b class="sumido" title="Mais de 30 dias sem pedir">${txt}</b>` : txt;
   }
-  function tabelaClientes(cs) {
+  function tabelaClientes(cs, ocultarValores) {
     if (!cs.length) return '<p class="vazio">Nenhum cliente no período.</p>';
     return `<div class="tabela-box"><table><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Bairro</th><th class="num">Pedidos</th><th class="num">Total gasto</th><th>Mais pede</th><th>Último pedido</th><th class="num">Dias sem pedir</th></tr></thead><tbody>` +
-      cs.map((c) => `<tr><td><a href="#/cliente/${c.tel}"><b>${esc(c.nome || 'NÃO INFORMADO')}</b></a></td><td style="white-space:nowrap">${c.tel === 'sem-telefone' ? '—' : esc(telFmt(c.tel))}</td><td>${esc(c.bairro || '—')}</td><td class="num"><b>${c.qtd}</b></td><td class="num">${brl(c.gasto)}</td><td>${esc(c.fav)}</td><td>${dataBR(c.ultimo)}</td><td class="num">${semPedir(c.ultimo)}</td></tr>`).join('') +
+      cs.map((c) => `<tr><td><a href="#/cliente/${c.tel}"><b>${esc(c.nome || 'NÃO INFORMADO')}</b></a></td><td style="white-space:nowrap">${c.tel === 'sem-telefone' ? '—' : esc(telFmt(c.tel))}</td><td>${esc(c.bairro || '—')}</td><td class="num"><b>${c.qtd}</b></td><td class="num">${ocultarValores ? 'R$ ••••' : brl(c.gasto)}</td><td>${esc(c.fav)}</td><td>${dataBR(c.ultimo)}</td><td class="num">${semPedir(c.ultimo)}</td></tr>`).join('') +
       '</tbody></table></div>';
   }
 
@@ -831,8 +871,17 @@
   async function telaUsuarios() {
     carregando();
     const { usuarios } = await fnUsuarios({ acao: 'listar' });
+    const { data: idsSenha } = await sb.rpc('quem_tem_senha_sensivel');
+    const comSenha = new Set(idsSenha || []);
     const dataHora = (iso) => (iso ? dataBR(iso) + ' ' + horaBR(iso) : '');
     C().innerHTML = `<div class="topo"><div><h1>Usuários</h1><p>Quem pode entrar no painel. Crie o acesso com uma senha ou envie um convite por e-mail.</p></div></div>
+      <form class="card" id="formSenhaSens" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:end">
+        <h2 style="grid-column:1/-1;margin:0">Senha de acesso aos dados sensíveis</h2>
+        <p style="grid-column:1/-1;margin:0;color:#5C4A1F;font-size:13px">Cada usuário tem a própria senha. Quem não tiver senha não vê faturamento nem valores. A senha é enviada por e-mail para o usuário.</p>
+        <label class="campo" for="sensUsuario">Usuário<select id="sensUsuario" required>${usuarios.map((u) => `<option value="${u.user_id}">${esc(u.nome)} — ${esc(u.email)}${comSenha.has(u.user_id) ? ' (já tem senha)' : ''}</option>`).join('')}</select></label>
+        <label class="campo" for="novaSenhaSens">Senha (letras, números e símbolos; mínimo 4)<span class="senha"><input type="password" id="novaSenhaSens" minlength="4" maxlength="72" autocomplete="new-password" required><button type="button" class="olho" data-olho aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.1 1.5 12c1.2 2.9 5 7 10.5 7s9.3-4.1 10.5-7C21.3 9.1 17.5 5 12 5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path class="olho__risco" d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></span></label>
+        <button class="btn btn--amarelo" id="salvarSenhaSens" style="min-height:46px;white-space:normal;line-height:1.2">Criar senha e enviar</button>
+      </form>
       <form class="card" id="formConvite" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end">
         <h2 style="grid-column:1/-1;margin:0">Criar novo usuário</h2>
         <div class="pilulas" role="radiogroup" aria-label="Como criar" style="grid-column:1/-1">
@@ -846,10 +895,11 @@
         <label class="check"><input type="checkbox" id="uAdmin">Administrador (pode gerenciar usuários)</label>
         <button class="btn btn--amarelo" id="uEnviar" style="min-height:46px">Criar usuário</button>
       </form>
-      <div class="card"><h2>Equipe (${usuarios.length})</h2><div class="tabela-box"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Tipo</th><th>Situação</th><th></th></tr></thead><tbody>
+      <div class="card"><h2>Equipe (${usuarios.length})</h2><div class="tabela-box"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Tipo</th><th>Situação</th><th>Dados sensíveis</th><th></th></tr></thead><tbody>
       ${usuarios.map((u) => `<tr><td><b>${esc(u.nome)}</b>${u.eu ? ' <span class="tag">você</span>' : ''}</td><td>${esc(u.email)}</td>
         <td><label class="check" style="min-height:0"><input type="checkbox" data-uadmin="${u.user_id}" ${u.admin ? 'checked' : ''} ${u.eu ? 'disabled' : ''}>Admin</label></td>
         <td>${u.ativo ? 'Último acesso ' + dataHora(u.ultimo_acesso) : '<i>Ainda não entrou</i>'}</td>
+        <td style="white-space:nowrap">${comSenha.has(u.user_id) ? `✓ Com senha <button type="button" class="link" data-usensrem="${u.user_id}">remover</button>` : '<i>Sem senha</i>'}</td>
         <td class="num" style="white-space:nowrap"><button type="button" class="btn" data-ulink="${u.user_id}">${u.ativo ? 'Enviar link de nova senha' : 'Reenviar convite'}</button>
         ${u.eu ? '' : `<button type="button" class="btn btn--perigo" data-urem="${u.user_id}">Remover</button>`}</td></tr>`).join('')}
       </tbody></table></div></div>
@@ -886,6 +936,30 @@
       b.setAttribute('aria-pressed', String(ver)); b.setAttribute('aria-label', ver ? 'Ocultar senha' : 'Mostrar senha');
     }));
     renderModo();
+    C().querySelectorAll('#formSenhaSens [data-olho]').forEach((b) => b.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      const i = b.parentElement.querySelector('input'), ver = i.type === 'password';
+      i.type = ver ? 'text' : 'password'; b.setAttribute('aria-pressed', String(ver));
+    }));
+    $('#formSenhaSens').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const alvo = $('#sensUsuario').value, senha = $('#novaSenhaSens').value;
+      const u = usuarios.find((x) => x.user_id === alvo) || {};
+      const b = $('#salvarSenhaSens'), txt = b.textContent; b.disabled = true; b.textContent = 'Salvando…';
+      const { error } = await sb.rpc('definir_senha_sensivel', { alvo, nova: senha });
+      if (error) { b.disabled = false; b.textContent = txt; return aviso(error.message.replace(/^.*?:\s*/, '')); }
+      // E-mail com a senha para o usuário
+      let enviado = false, motivo = '';
+      try { const r = await fnUsuarios({ acao: 'email_senha_sensivel', user_id: alvo, senha }); enviado = !!r.enviado; motivo = r.motivo || ''; } catch (e) { motivo = e.message; }
+      aviso(enviado ? `Senha criada e enviada para ${u.email}.` : `Senha criada para ${u.nome}, mas o e-mail não foi enviado${motivo ? ': ' + motivo : ''}. Passe a senha pessoalmente.`);
+      telaUsuarios();
+    });
+    C().querySelectorAll('[data-usensrem]').forEach((b) => b.addEventListener('click', async () => {
+      if (!b.classList.contains('conf')) { b.classList.add('conf'); b.textContent = 'confirmar?'; setTimeout(() => { b.classList.remove('conf'); b.textContent = 'remover'; }, 4000); return; }
+      const { error } = await sb.rpc('remover_senha_sensivel', { alvo: b.dataset.usensrem });
+      if (error) return aviso(error.message);
+      aviso('Senha de acesso removida.'); telaUsuarios();
+    }));
     $('#formConvite').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const b = $('#uEnviar'), txt = b.textContent; b.disabled = true; b.textContent = modo === 'senha' ? 'Criando…' : 'Enviando…';

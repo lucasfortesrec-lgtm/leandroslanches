@@ -245,7 +245,8 @@
       // Itens principais não saem: os fixos do cardápio e a opção escolhida (ex.: o frango da Torrada Especial)
       // A opção de "Escolha uma opção" é sempre o item principal e não pode ser tirada
       const itM = ITENS[M.id], variante = itM.variantes && M.v >= 0 && temGrupo(itM) ? itM.variantes[M.v].nome : null;
-      const fixos = (itM.fixos || []).map((n) => (n === principalBase(itM) ? principalNome(itM, M.v) : n))
+      // No painel (Fazer Pedido) o lanche é 100% personalizável: nenhum item é obrigatório
+      const fixos = BALCAO ? [] : (itM.fixos || []).map((n) => (n === principalBase(itM) ? principalNome(itM, M.v) : n))
         .concat(variante ? [variante.charAt(0).toUpperCase() + variante.slice(1)] : []);
       M.sem = M.sem.filter((n) => lista.includes(n) && !fixos.includes(n));
       caixa.firstElementChild.innerHTML = `
@@ -344,13 +345,24 @@
   });
 
   // ---------- Recebimento, dados e pagamento ----------
+  // Valores em dinheiro no formato brasileiro: 1.234,50 (pontos nos milhares, vírgula nos centavos)
+  function mascaraDinheiro(v, final) {
+    v = String(v || ''); // ponto é só separador de milhar (o teclado do celular já mostra a vírgula)
+    const temVirg = v.includes(',');
+    const [i0, d0 = ''] = v.replace(/[^\d,]/g, '').split(',');
+    let int = i0.replace(/^0+(?=\d)/, ''), dec = d0.replace(/,/g, '').slice(0, 2);
+    if (!int && !dec && !temVirg) return '';
+    if (final) { if (!int && !dec) return ''; int = int || '0'; dec = dec.padEnd(2, '0'); }
+    const milhar = (int || (temVirg ? '0' : '')).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return milhar + (temVirg || final ? ',' + dec : '');
+  }
   const CAMPOS = ['nome', 'tel', 'mesa', 'cep', 'rua', 'numero', 'bairro', 'comp', 'ref', 'troco'];
   CAMPOS.forEach((c) => {
     const el = $('#' + c);
     el.value = E.form[c] || '';
     el.addEventListener('input', () => {
       if (c === 'tel') el.value = mascaraTel(el.value);
-      if (c === 'troco') el.value = el.value.replace(/[^\d,.]/g, '');
+      if (c === 'troco') el.value = mascaraDinheiro(el.value);
       if (c === 'cep') { const d = el.value.replace(/\D/g, '').slice(0, 8); el.value = d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d; }
       E.form[c] = el.value; el.classList.remove('erro');
       mudou(true);
@@ -443,11 +455,13 @@
   });
   document.querySelectorAll('[data-valor]').forEach((el) => {
     el.addEventListener('input', () => {
-      el.value = el.value.replace(/[^\d,.]/g, '');
+      el.value = mascaraDinheiro(el.value);
       E.form['v_' + el.dataset.valor] = el.value; el.classList.remove('erro');
       salvar(); renderTroco(); $('#falta').hidden = true;
     });
+    el.addEventListener('blur', () => { el.value = mascaraDinheiro(el.value, true); E.form['v_' + el.dataset.valor] = el.value; salvar(); renderTroco(); });
   });
+  $('#troco').addEventListener('blur', () => { const el = $('#troco'); el.value = mascaraDinheiro(el.value, true); E.form.troco = el.value; salvar(); renderTroco(); });
 
   function renderOpcoes() {
     if (!BALCAO && E.modo === 'Mesa') E.modo = 'Entrega'; // atendimento na mesa só existe no painel
