@@ -361,7 +361,7 @@
       .map(([k, v]) => [k, Math.round(v / (lista.filter((p) => p.origem === 'site').length || 1) * 100)]);
     const adic = contar([].concat(...itens.map((it) => (it.adicionais || []).map((a) => ({ a, q: it.qtd })))), (x) => x.a, (x) => x.q).slice(0, 8);
 
-    const recentes = abertos.concat(lista.slice(0, Math.max(5 - abertos.length, 2)));
+    const recentes = abertos.concat(lista.slice(0, Math.max(5 - abertos.length, 0)));
     const picoH = horas.reduce((a, x) => (x[1] > a[1] ? x : a), horas[0]);
     const per = esc(PERIODOS[filtro.periodo].toLowerCase());
     C().innerHTML = `
@@ -537,7 +537,7 @@
     const itens = (p.itens || []).map((it) => `<li>${esc(it.qtd + '× ' + nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</li>`).join('');
     const extra = (p.molhos && p.molhos.length ? `<p class="cmd__obs">Molhos: ${esc(molhosTxt(p))}</p>` : '') + (p.observacao ? `<p class="cmd__obs">Obs.: ${esc(p.observacao)}</p>` : '');
     if (p.aberto) return `<article class="cmd cmd--aberta" data-abrir="${p.id}" tabindex="0" aria-label="${esc(nomeMesa(p))}, comanda aberta"><div class="cmd__papel">
-        <div class="cmd__topo"><strong class="cmd__num">${esc(nomeMesa(p))}</strong><span class="tag tag--aberta">Aberta</span></div>
+        <div class="cmd__topo"><strong class="cmd__num">${esc(nomeMesa(p))}</strong>${/^SIM-/.test(p.numero) ? '<span class="tag tag--sim">Simulação</span>' : '<span class="tag tag--aberta">Aberta</span>'}</div>
         <div class="cmd__quem"><span>${nome}</span><span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></div>
         <ul>${itens}</ul>${extra}
         <div class="cmd__total"><span>Até agora</span><b>${brl(p.total)}</b></div>
