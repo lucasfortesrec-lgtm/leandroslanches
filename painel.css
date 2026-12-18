@@ -254,7 +254,17 @@ body.tela-balcao .conteudo { padding: 0; gap: 0; height: 100%; }
 .kpi__valor--oculto { letter-spacing: .04em; }
 .kpi--olho .kpi__olho:hover, .kpi--olho .kpi__olho:focus-visible { color: var(--preto); }
 
-/* Impressão: ajuda */
+/* Impressão: vias automáticas e ajuda */
+.vias { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
+.vias__tit { margin: 0; font-size: 12px; font-weight: 700; color: #BDBDBD; }
+.vias__linha { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 4px 8px; font-size: 13px; font-weight: 800; color: #F5F5F5; }
+.vias__linha > span { grid-column: 1 / -1; color: #BDBDBD; font-weight: 700; font-size: 12px; }
+.vias label { position: relative; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.vias input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.vias i { flex: none; width: 20px; height: 20px; border: 2px solid #8A8A8A; border-radius: 6px; display: grid; place-items: center; }
+.vias input:checked + i { background: var(--amarelo); border-color: var(--amarelo); }
+.vias input:checked + i::after { content: ''; width: 5px; height: 10px; margin-top: -3px; border: solid #111; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.vias input:focus-visible + i { outline: 3px solid var(--amarelo); outline-offset: 2px; }
 .auto-imp__ajuda { align-self: flex-start; padding: 2px 0; font-size: 12px; }
 .auto-imp__como { display: flex; flex-direction: column; gap: 8px; font-size: 12px; line-height: 1.4; color: #E0E0E0; }
 .auto-imp__como p, .auto-imp__como ol { margin: 0; }
