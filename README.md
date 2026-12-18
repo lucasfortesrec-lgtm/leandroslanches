@@ -48,7 +48,7 @@ Faturamento, valor médio, total das mesas abertas, total gasto e ticket médio 
 
 ## Acesso da conta comum (painel)
 
-Usuário que não é administrador vê só os pedidos do dia, que vai das 02:00 às 02:00 do dia seguinte (horário de Brasília), e as mesas ainda abertas. Pedido de outra data aparece apenas ao pesquisar o número completo em Pedidos, para ver e imprimir, sem editar ou apagar. A regra fica no banco (políticas de `pedidos` e funções `inicio_do_dia` e `buscar_pedido`); a coluna `fechado_em` mantém visível no dia a mesa que abriu antes da virada e fechou depois.
+Usuário que não é administrador vê só os pedidos do dia, que recomeça no horário definido pelo administrador em **Usuários → Fim da noite** (de 00:00 a 06:00, horário de Brasília; tabela `config_painel`, padrão 02:00). O mesmo horário vale para os filtros de período e os dias da semana das métricas. A conta comum vê também as mesas ainda abertas. Pedido de outra data aparece apenas ao pesquisar o número completo em Pedidos, para ver e imprimir, sem editar ou apagar. A regra fica no banco (políticas de `pedidos` e funções `inicio_do_dia` e `buscar_pedido`); a coluna `fechado_em` mantém visível no dia a mesa que abriu antes da virada e fechou depois.
 
 ## Arquivos
 

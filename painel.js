@@ -9,7 +9,10 @@
   const TZ = 'America/Sao_Paulo';
   const dataBR = (iso) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: TZ });
   const horaBR = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
-  const diaSemana = (iso) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: TZ, weekday: 'short' }).replace('.', '');
+  // Hora em que a noite de trabalho termina (definida pelo administrador em Usuários): um pedido de 0h20 conta na noite anterior
+  let virada = 2;
+  const noite = (t) => new Date(new Date(t) - virada * 36e5);
+  const diaSemana = (iso) => noite(iso).toLocaleDateString('pt-BR', { timeZone: TZ, weekday: 'short' }).replace('.', '');
   const horaNum = (iso) => Number(new Date(iso).toLocaleString('pt-BR', { timeZone: TZ, hour: '2-digit', hour12: false }));
   const telFmt = (t) => {
     const d = String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
@@ -70,7 +73,8 @@
     souAdmin = !!data.admin;
     filtro.periodo = souAdmin ? '30' : 'hoje'; filtro.busca = ''; achados.clear(); // conta comum: só os pedidos do dia
     document.querySelectorAll('[data-rota="usuarios"]').forEach((a) => { a.hidden = !souAdmin; });
-    temSenhaSens = false; await conferirAcesso();
+    temSenhaSens = false; await Promise.all([conferirAcesso(), lerVirada().catch(() => {})]);
+    diaTela = diaEquipe();
     mostrar('app');
     ouvirPedidosNovos();
     rotear();
@@ -135,8 +139,8 @@
   const filtro = { periodo: '30', origem: 'todos', busca: '' };
   function inicioPeriodo(per) {
     const agora = new Date();
-    const hojeBR = new Date(agora.toLocaleString('en-US', { timeZone: TZ }));
-    const desloc = agora - hojeBR; // diferença do fuso para voltar a UTC
+    const hojeBR = new Date(noite(agora).toLocaleString('en-US', { timeZone: TZ }));
+    const desloc = agora - hojeBR; // diferença do fuso e da hora da virada para voltar a UTC
     const ini = new Date(hojeBR); ini.setHours(0, 0, 0, 0);
     if (per === 'hoje') return new Date(ini.getTime() + desloc);
     if (per === '7') { ini.setDate(ini.getDate() - 6); return new Date(ini.getTime() + desloc); }
@@ -169,14 +173,23 @@
     (data || []).forEach((p) => achados.set(p.id, p));
     return data || [];
   }
-  // Virada do dia da equipe (02:00, igual a inicio_do_dia() no banco): as listas da conta comum recomeçam sem interromper um pedido em andamento
-  const diaEquipe = () => dataBR(Date.now() - 2 * 36e5);
+  // Horário da virada, guardado no banco (o mesmo que inicio_do_dia() usa)
+  async function lerVirada() {
+    const { data, error } = await sb.from('config_painel').select('virada_hora').maybeSingle();
+    if (error || !data || data.virada_hora === virada) return false;
+    virada = data.virada_hora;
+    return true;
+  }
+  // Na virada, ou se o horário mudar em outro aparelho, as listas recomeçam sem interromper um pedido em andamento
+  const diaEquipe = () => dataBR(noite(Date.now()));
   let diaTela = diaEquipe();
-  setInterval(() => {
+  let voltas = 0;
+  setInterval(async () => {
+    const mudou = sessao && ++voltas % 15 === 0 && await lerVirada().catch(() => false); // a cada 5 minutos
     const d = diaEquipe();
-    if (d === diaTela) return;
+    if (d === diaTela && !mudou) return;
     diaTela = d;
-    if (!sessao || souAdmin) return;
+    if (!sessao) return;
     cache = {}; achados.clear();
     if (/^#\/(|pedidos|clientes|exportar)$/.test(location.hash || '#/')) rotear();
   }, 20000);
@@ -427,7 +440,7 @@
 
   // Dias de calendário (fuso de Brasília) desde o último pedido
   function diasDesde(iso) {
-    const dia = (d) => Date.parse(new Date(d).toLocaleDateString('en-CA', { timeZone: TZ }));
+    const dia = (d) => Date.parse(noite(d).toLocaleDateString('en-CA', { timeZone: TZ }));
     return Math.max(0, Math.round((dia(Date.now()) - dia(iso)) / 864e5));
   }
   function semPedir(iso) {
@@ -1195,10 +1208,17 @@
   async function telaUsuarios() {
     carregando();
     const { usuarios } = await fnUsuarios({ acao: 'listar' });
+    await lerVirada();
     const { data: idsSenha } = await sb.rpc('quem_tem_senha_sensivel');
     const comSenha = new Set(idsSenha || []);
     const dataHora = (iso) => (iso ? dataBR(iso) + ' ' + horaBR(iso) : '');
     C().innerHTML = `<div class="topo"><div><h1>Usuários</h1><p>Quem pode entrar no painel. Crie o acesso com uma senha ou envie um convite por e-mail.</p></div></div>
+      <form class="card" id="formVirada" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:end">
+        <h2 style="grid-column:1/-1;margin:0">Fim da noite</h2>
+        <p style="grid-column:1/-1;margin:0;color:#5C4A1F;font-size:13px">Os pedidos feitos até este horário contam na mesma noite, nos filtros de período e nas métricas. Depois dele, a lista de hoje recomeça e o usuário comum só encontra os pedidos anteriores pelo número completo. Mesas abertas continuam no varal.</p>
+        <label class="campo" for="viradaHora">A noite termina às<select id="viradaHora">${[0, 1, 2, 3, 4, 5, 6].map((h) => `<option value="${h}"${h === virada ? ' selected' : ''}>0${h}:00${h === 0 ? ' (meia-noite)' : ''}</option>`).join('')}</select></label>
+        <button class="btn btn--amarelo" id="salvarVirada" style="min-height:46px">Salvar horário</button>
+      </form>
       <form class="card" id="formSenhaSens" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:end">
         <h2 style="grid-column:1/-1;margin:0">Senha de acesso aos dados sensíveis</h2>
         <p style="grid-column:1/-1;margin:0;color:#5C4A1F;font-size:13px">Faturamento, valor médio, total gasto por cliente e o download da planilha são só para administradores e para quem receber uma senha aqui. Os demais usuários não veem essas informações. A senha é enviada por e-mail para o usuário.</p>
@@ -1241,6 +1261,16 @@
       const { error } = await sb.from('pedidos').delete().like('numero', 'SIM-%');
       if (error) { b.disabled = false; return aviso('Não foi possível apagar: ' + error.message); }
       cache = {}; aviso('Dados de simulação apagados.'); telaUsuarios();
+    });
+    $('#formVirada').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const h = Number($('#viradaHora').value), b = $('#salvarVirada');
+      b.disabled = true;
+      const { data, error } = await sb.from('config_painel').update({ virada_hora: h }).eq('id', true).select('virada_hora');
+      b.disabled = false;
+      if (error || !data || !data.length) return aviso('Não foi possível salvar o horário. Tente de novo.');
+      virada = h; cache = {}; diaTela = diaEquipe();
+      aviso('Pronto: a noite termina às 0' + h + ':00.');
     });
     let modo = 'senha';
     const renderModo = () => {
