@@ -552,3 +552,6 @@ body.tela-balcao .conteudo { min-height: 0; flex: 1 1 0; }
 /* Senha dos dados sensíveis: só este bloco pede */
 .faixa__dados[data-desbloquear] { width: fit-content; max-width: 100%; cursor: pointer; border-radius: 12px; }
 .faixa__dados[data-desbloquear]:focus-visible { outline: 3px solid var(--preto); outline-offset: 6px; }
+
+/* Espaço para a etiqueta que aparece ao passar o mouse nas barras, sem cobrir o título */
+@media (min-width: 761px) { .faixa__horas .colunas { padding-top: 48px; } }
