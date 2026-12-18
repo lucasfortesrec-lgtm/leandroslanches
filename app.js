@@ -681,12 +681,12 @@
   }
 
   // Balcão: o pedido é registrado pelo Painel (sem WhatsApp)
-  let esperando = null;
+  let esperando = null, atrasado = null; // atrasado: passou do tempo, mas a resposta ainda vale
   window.addEventListener('message', (ev) => {
-    if (!BALCAO || ev.source !== window.parent || ev.origin !== location.origin || !esperando) return;
+    if (!BALCAO || ev.source !== window.parent || ev.origin !== location.origin) return;
     const d = ev.data || {};
-    if (d.tipo !== 'balcao-resposta' || d.numero !== esperando) return;
-    esperando = null;
+    if (d.tipo !== 'balcao-resposta' || !d.numero || d.numero !== (esperando || atrasado)) return;
+    esperando = atrasado = null; $('#falta').hidden = true;
     const b = $('#btnEnvio1'); b.disabled = false;
     if (!d.ok) { $('#falta').textContent = 'Não foi possível registrar: ' + (d.erro || 'tente de novo.'); $('#falta').hidden = false; return; }
     ultimoEnviado = d.numero;
@@ -703,7 +703,7 @@
       const reg = registroPedido(); reg.origem = 'balcao';
       esperando = E.numero; $('#btnEnvio1').disabled = true;
       window.parent.postMessage({ tipo: 'balcao-pedido', pedido: reg, completa: $('#comandaCompleta').checked }, location.origin);
-      setTimeout(() => { if (esperando === reg.numero) { esperando = null; $('#btnEnvio1').disabled = false; $('#falta').textContent = 'O painel não respondeu. Tente de novo.'; $('#falta').hidden = false; } }, 15000);
+      setTimeout(() => { if (esperando === reg.numero) { atrasado = esperando; esperando = null; $('#btnEnvio1').disabled = false; $('#falta').textContent = 'O painel não respondeu. Confira em Pedidos se ele já foi registrado antes de tentar de novo.'; $('#falta').hidden = false; } }, 15000);
       return;
     }
     E.numero = novoNumero();

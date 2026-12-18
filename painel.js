@@ -147,6 +147,9 @@
   const porOrigem = (lista) => (filtro.origem === 'todos' ? lista : lista.filter((p) => p.origem === filtro.origem));
 
   const pedirCompleta = new Set(); // números dos pedidos do painel marcados para sair com valores
+  // Pedidos deste painel ainda sendo salvos: a impressão espera a tela do pedido receber a resposta,
+  // porque a janela de impressão do Chrome congela a página enquanto está aberta
+  const salvando = new Map();
   function ouvirPedidosNovos() {
     if (canal) return;
     canal = sb.channel('pedidos-novos')
@@ -156,7 +159,7 @@
         aviso('Novo pedido ' + (p.numero ? '#' + p.numero : '') + (p.origem === 'balcao' ? ' (balcão)' : ' pelo site') + ' — ' + brl(p.total));
         // Automática: sempre a comanda da cozinha; completa só se foi marcada no Fazer Pedido deste painel
         const completa = p.origem === 'balcao' && pedirCompleta.delete(p.numero);
-        if ((autoLigada() || completa) && p.id && !jaImpresso(p.id)) imprimir(p, completa);
+        if ((autoLigada() || completa) && p.id && !jaImpresso(p.id)) (salvando.get(p.numero) || Promise.resolve()).then(() => imprimir(p, completa));
         if (/^#\/(|pedidos)$/.test(location.hash || '#/')) rotear();
       })
       .subscribe();
@@ -627,9 +630,13 @@
     if (d.tipo !== 'balcao-pedido' || !d.pedido) return;
     const p = Object.assign({}, d.pedido, { origem: 'balcao' });
     if (d.completa === true) pedirCompleta.add(p.numero);
-    const { error } = await sb.from('pedidos').insert(p);
+    let liberar;
+    salvando.set(p.numero, new Promise((ok) => { liberar = () => setTimeout(() => { salvando.delete(p.numero); ok(); }, 600); }));
+    let error;
+    try { ({ error } = await sb.from('pedidos').insert(p)); } catch (e) { error = { message: 'sem conexão. Confira em Pedidos antes de tentar de novo.' }; }
     if (error) pedirCompleta.delete(p.numero);
-    fr.contentWindow.postMessage({ tipo: 'balcao-resposta', numero: p.numero, ok: !error, erro: error ? error.message : null }, location.origin);
+    if (fr.contentWindow) fr.contentWindow.postMessage({ tipo: 'balcao-resposta', numero: p.numero, ok: !error, erro: error ? error.message : null }, location.origin);
+    liberar();
     if (error) return aviso('Não foi possível salvar: ' + error.message);
     cache = {};
     aviso('Pedido #' + p.numero + ' registrado como Balcão.');
