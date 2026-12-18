@@ -169,10 +169,11 @@
     (data || []).forEach((p) => achados.set(p.id, p));
     return data || [];
   }
-  // Virada do dia (00:00): as listas da conta comum recomeçam sem interromper um pedido em andamento
-  let diaTela = dataBR(Date.now());
+  // Virada do dia da equipe (02:00, igual a inicio_do_dia() no banco): as listas da conta comum recomeçam sem interromper um pedido em andamento
+  const diaEquipe = () => dataBR(Date.now() - 2 * 36e5);
+  let diaTela = diaEquipe();
   setInterval(() => {
-    const d = dataBR(Date.now());
+    const d = diaEquipe();
     if (d === diaTela) return;
     diaTela = d;
     if (!sessao || souAdmin) return;
