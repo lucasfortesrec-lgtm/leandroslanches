@@ -52,6 +52,7 @@ No painel, **Atendimento na mesa** registra o pedido com a conta em aberto (`abe
 | `app.js` | Cardápio interativo, tela do produto, carrinho, validação e montagem da mensagem |
 | `logo-leandros.png` | Logo do topo |
 | `papel.png` | Estampa do fundo, em faixas de 380 × 1520 px alinhadas às bordas da coluna do cardápio |
+| `papel-lucasfortes.png` | Estampa do fundo do painel (440 × 560 px), com a marca de quem desenvolveu |
 | `pacifico.woff2` | Fonte do slogan |
 | `favicon-hamburguer.png` | Ícone da aba do navegador (emoji de hambúrguer) |
 | `icon-192.png` | Ícone do atalho na tela inicial |

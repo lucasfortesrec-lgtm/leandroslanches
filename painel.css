@@ -319,7 +319,7 @@ body.tela-balcao .conteudo:has(.editando) { display: flex; flex-direction: colum
    Visual "Comanda": menu no topo, faixa amarela e varal de pedidos
    ========================================================= */
 :root { --creme: #F7F6F2; --borda: #DDD9CE; --texto2: #57534A; --aberta: #FFBE3D; }
-body { background: var(--creme) url(papel.png?v=62) center top / 380px auto; font-variant-numeric: tabular-nums; }
+body { background: var(--creme) url(papel-lucasfortes.png?v=1) center top / 440px auto; font-variant-numeric: tabular-nums; }
 .app { flex-direction: column; }
 .card { border-radius: 14px; padding: 22px 24px; }
 .card h2 { font-size: 19px; }
