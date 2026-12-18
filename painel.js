@@ -436,6 +436,11 @@
       $('#listaPedidos').innerHTML = ps.length ? ps.slice(0, 300).map(cardPedido).join('')
         : termo ? `<p class="vazio">Nenhum pedido encontrado para "${esc(termo)}" em ${esc(PERIODOS[filtro.periodo].toLowerCase())}.${filtro.periodo !== 'tudo' ? ' Tente o período "Tudo".' : ''}</p>`
         : '<p class="vazio">Nenhum pedido no período.</p>';
+      // Toque no card (fora dos botões e links) abre a página do pedido
+      $('#listaPedidos').querySelectorAll('[data-abrir]').forEach((c) => {
+        c.addEventListener('click', (e) => { if (!e.target.closest('a, button')) location.hash = '#/pedido/' + c.dataset.abrir; });
+        c.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === c) location.hash = '#/pedido/' + c.dataset.abrir; });
+      });
       $('#listaPedidos').querySelectorAll('[data-imprimir]').forEach((b) => b.addEventListener('click', () => imprimir(ps.find((p) => p.id === b.dataset.imprimir), b.dataset.via === 'todas' ? VIAS : [b.dataset.via])));
       $('#listaPedidos').querySelectorAll('[data-apagar]').forEach((b) => b.addEventListener('click', async () => {
         if (!b.classList.contains('conf')) { b.classList.add('conf'); b.textContent = 'Confirmar exclusão?'; setTimeout(() => { b.classList.remove('conf'); b.textContent = 'Apagar'; }, 4000); return; }
@@ -452,7 +457,7 @@
   }
   function cardPedido(p) {
     const tel = chaveTel(p.cliente_tel);
-    return `<article class="pedido"><div class="pedido__topo"><span class="pedido__num">#${esc(p.numero)} <span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span>${/^SIM-/.test(p.numero) ? ' <span class="tag tag--sim">Simulação</span>' : ''}</span><span>${dataBR(p.criado_em)} · ${horaBR(p.criado_em)}</span></div>
+    return `<article class="pedido pedido--abre" data-abrir="${p.id}" tabindex="0" aria-label="Abrir o pedido #${esc(p.numero)}"><div class="pedido__topo"><span class="pedido__num">#${esc(p.numero)} <span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span>${/^SIM-/.test(p.numero) ? ' <span class="tag tag--sim">Simulação</span>' : ''}</span><span>${dataBR(p.criado_em)} · ${horaBR(p.criado_em)}</span></div>
       <div>${p.cliente_nome ? (tel ? `<a href="#/cliente/${tel}"><b>${esc(p.cliente_nome)}</b></a>` : `<b>${esc(p.cliente_nome)}</b>`) : '<b>NÃO INFORMADO</b>'}${tel ? ' · ' + esc(telFmt(tel)) : ''} · ${esc(recebTxt(p))}</div>
       ${p.rua ? `<div>${esc(endereco(p))}${p.sem_complemento ? ' (sem complemento)' : ''}${p.referencia ? ' · Ref.: ' + esc(p.referencia) : ''} · <a href="${esc(mapa(p))}" target="_blank" rel="noopener">mapa</a></div>` : ''}
       <ul>${(p.itens || []).map((it) => `<li>${esc(it.qtd + '× ' + nomeItem(it))}${it.adicionais && it.adicionais.length ? ' + ' + esc(it.adicionais.join(', ')) : ''}${personalizacao(it) ? ' — <i>' + esc(personalizacao(it)) + '</i>' : ''}</li>`).join('')}</ul>
@@ -460,6 +465,56 @@
       ${p.observacao ? `<div><i>Obs.: ${esc(p.observacao)}</i></div>` : ''}
       <div class="pedido__topo"><span><b>${brl(p.total)}</b> · ${esc(pagTxt(p))}${formasDe(p).includes('Dinheiro') && p.valor_pago ? ' · paga com ' + brl(p.valor_pago) + ', troco ' + brl(p.troco) : ''}</span>
         <span class="pedido__acoes"><span class="pedido__imp">Imprimir:</span>${[...viasDe(p).map((v) => [v, NOME_VIA[v]]), ['todas', 'Todas']].map(([v, n]) => `<button type="button" class="btn btn--preto" data-imprimir="${p.id}" data-via="${v}" aria-label="Imprimir: ${n}">${n}</button>`).join('')}<a class="btn btn--amarelo" href="#/editar/${p.id}" aria-label="Editar o pedido #${esc(p.numero)}">Editar</a><button type="button" class="btn btn--perigo" data-apagar="${p.id}">Apagar</button></span></div></article>`;
+  }
+
+  // ---------- Página de um pedido (aberta ao tocar no card em Pedidos) ----------
+  async function telaPedido(id) {
+    carregando();
+    const { data: p, error } = await sb.from('pedidos').select('*').eq('id', id).maybeSingle();
+    if (error) throw error;
+    if (!p) { C().innerHTML = '<div class="card"><h2>Pedido não encontrado</h2><p class="vazio">Ele pode ter sido apagado.</p><a class="btn" href="#/pedidos">Voltar para Pedidos</a></div>'; return; }
+    const tel = chaveTel(p.cliente_tel), ps = Array.isArray(p.pagamentos) ? p.pagamentos : [];
+    const linha = (rot, val) => (val ? `<div class="ped__linha"><span>${rot}</span><b>${val}</b></div>` : '');
+    const itens = (p.itens || []).map((it) => `<tr>
+        <td class="num"><b>${esc(it.qtd)}×</b></td>
+        <td><b>${esc(nomeItem(it))}</b>${it.adicionais && it.adicionais.length ? `<div class="ped__sub">+ ${esc(it.adicionais.join(', '))}</div>` : ''}${it.completo ? '<div class="ped__sub">Completo</div>' : ''}${it.sem && it.sem.length && !it.completo ? `<div class="ped__sub ped__sem">SEM: ${esc(it.sem.join(', '))}</div>` : ''}${it.ingredientes && !it.completo && !(it.sem && it.sem.length) ? `<div class="ped__sub">Só com: ${esc(it.ingredientes.join(', '))}</div>` : ''}${it.obs ? `<div class="ped__sub"><i>Preparo: ${esc(it.obs)}</i></div>` : ''}</td>
+        <td class="num">${brl(it.subtotal)}</td></tr>`).join('');
+    const formas = ps.length > 1 ? ps.map((x) => linha(esc(x.forma), brl(x.valor))).join('') : linha('Forma', esc(p.pagamento));
+    C().innerHTML = `
+      <div class="topo"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a>
+        <h1>Pedido #${esc(p.numero)} <span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span></h1>
+        <p>${dataBR(p.criado_em)} às ${horaBR(p.criado_em)} · ${esc(recebTxt(p))}</p></div>
+        <div class="pilulas"><a class="btn btn--amarelo" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" id="pedApagar">Apagar</button></div></div>
+      <div class="grade" style="--min:280px">
+        <div class="card"><h2>Cliente</h2>
+          <p class="ped__nome">${p.cliente_nome ? (tel ? `<a href="#/cliente/${tel}">${esc(p.cliente_nome)}</a>` : esc(p.cliente_nome)) : 'NÃO INFORMADO'}</p>
+          ${tel ? `<p>${esc(telFmt(tel))} · <a href="https://wa.me/55${tel}" target="_blank" rel="noopener">WhatsApp</a></p>` : '<p class="vazio">Sem telefone</p>'}
+          ${linha('Recebimento', esc(recebTxt(p)))}
+        </div>
+        <div class="card"><h2>${p.recebimento === 'Entrega' ? 'Endereço de entrega' : 'Endereço'}</h2>
+          ${p.rua ? `<p class="ped__nome">${esc(p.rua)}${p.numero_end ? ', ' + esc(p.numero_end) : ''}</p>
+            ${p.complemento ? `<p>${esc(p.complemento)}</p>` : p.sem_complemento ? '<p>Sem complemento</p>' : ''}
+            ${p.bairro ? `<p>${esc(p.bairro)}</p>` : ''}${p.referencia ? `<p>Ref.: ${esc(p.referencia)}</p>` : ''}
+            <p><a href="${esc(mapa(p))}" target="_blank" rel="noopener">Abrir no mapa</a></p>` : '<p class="vazio">Sem endereço</p>'}
+        </div>
+      </div>
+      <div class="card"><h2>Itens</h2><div class="tabela-box"><table><thead><tr><th class="num">Qtd</th><th>Item</th><th class="num">Valor</th></tr></thead><tbody>${itens}</tbody></table></div>
+        ${p.molhos && p.molhos.length ? `<p style="margin:12px 0 0"><b>Molhos:</b> ${esc(molhosTxt(p))}</p>` : ''}
+        ${p.observacao ? `<p style="margin:8px 0 0"><b>Observação:</b> ${esc(p.observacao)}</p>` : ''}</div>
+      <div class="grade" style="--min:280px">
+        <div class="card"><h2>Pagamento${ps.length > 1 ? ' dividido' : ''}</h2>${formas}
+          ${formasDe(p).includes('Dinheiro') && p.valor_pago ? linha('Paga com', brl(p.valor_pago)) + linha('Troco', p.troco > 0 ? brl(p.troco) : 'Sem troco') : ''}
+          <div class="ped__linha ped__total"><span>Total</span><b>${brl(p.total)}</b></div></div>
+        <div class="card"><h2>Imprimir</h2><div class="pilulas">${[...viasDe(p).map((v) => [v, NOME_VIA[v]]), ['todas', 'Todas']].map(([v, n]) => `<button type="button" class="btn btn--preto" data-via="${v}">${n}</button>`).join('')}</div></div>
+      </div>`;
+    C().querySelectorAll('[data-via]').forEach((b) => b.addEventListener('click', () => imprimir(p, b.dataset.via === 'todas' ? VIAS : [b.dataset.via])));
+    const ap = $('#pedApagar');
+    ap.addEventListener('click', async () => {
+      if (!ap.classList.contains('conf')) { ap.classList.add('conf'); ap.textContent = 'Confirmar exclusão?'; setTimeout(() => { ap.classList.remove('conf'); ap.textContent = 'Apagar'; }, 4000); return; }
+      const { error: e2 } = await sb.from('pedidos').delete().eq('id', p.id);
+      if (e2) return aviso('Não foi possível apagar: ' + e2.message);
+      cache = {}; aviso('Pedido apagado.'); location.hash = '#/pedidos';
+    });
   }
 
   // ---------- Comanda para impressora térmica 58 mm (POS-5890C, área útil 48 mm) ----------
@@ -1007,7 +1062,7 @@
   function rotear() {
     if (!sessao) return;
     const h = location.hash.replace(/^#/, '') || '/';
-    const nome = h.startsWith('/cliente/') ? 'clientes' : h.startsWith('/editar/') ? 'pedidos' : (h.slice(1) || 'inicio');
+    const nome = h.startsWith('/cliente/') ? 'clientes' : (h.startsWith('/editar/') || h.startsWith('/pedido/')) ? 'pedidos' : (h.slice(1) || 'inicio');
     document.querySelectorAll('[data-rota]').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));
     document.body.classList.toggle('tela-balcao', nome === 'balcao' || h.startsWith('/editar/'));
     const ativo = document.querySelector('[data-rota].ativo'), faixa = document.querySelector('.menu__links');
@@ -1020,6 +1075,7 @@
     let p;
     if (h.startsWith('/cliente/')) p = telaCliente(h.split('/')[2]);
     else if (h.startsWith('/editar/')) p = telaEditar(h.split('/')[2]);
+    else if (h.startsWith('/pedido/')) p = telaPedido(h.split('/')[2]);
     else if (h === '/pedidos') p = telaPedidos();
     else if (h === '/balcao') p = telaBalcao();
     else if (h === '/clientes') p = telaClientes();

@@ -302,3 +302,15 @@ body.tela-balcao .conteudo:has(.editando) { display: flex; flex-direction: colum
 .trava__x { position: absolute; top: 8px; right: 10px; width: 40px; height: 40px; border: 0; border-radius: 10px; background: none; font-size: 20px; font-weight: 900; cursor: pointer; }
 .trava__x:hover { background: #F2E6C8; }
 .trava .btn { min-height: 48px; }
+
+/* Pedido: card clicável e página do pedido */
+.pedido--abre { cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.pedido--abre:hover, .pedido--abre:focus-visible { transform: translateY(-2px); box-shadow: 0 6px 0 var(--preto); outline: none; }
+.ped__voltar { display: inline-block; margin-bottom: 6px; font-weight: 800; color: var(--preto); }
+.ped__nome { margin: 0 0 6px; font-size: 18px; font-weight: 800; }
+.ped__nome a { color: var(--preto); }
+.ped__linha { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #EADFC2; }
+.ped__linha:last-child { border-bottom: 0; }
+.ped__total { font-size: 20px; border-top: 2px solid var(--preto); border-bottom: 0; margin-top: 4px; }
+.ped__sub { font-size: 13px; color: #5C4A1F; margin-top: 2px; }
+.ped__sem { color: #B5160C; font-weight: 800; }
