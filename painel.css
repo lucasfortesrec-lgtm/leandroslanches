@@ -541,3 +541,8 @@ body.tela-balcao .conteudo { min-height: 0; flex: 1 1 0; }
 .topo h1 .tag { font-size: 14px; letter-spacing: 0; vertical-align: middle; border-radius: 6px; }
 .pilula[aria-pressed="true"]:hover, .pilula[aria-checked="true"]:hover, .faixa .pilula[aria-pressed="true"]:hover { background: #2A2A2A; color: var(--amarelo); }
 .faixa .pilula:not([aria-pressed="true"]):hover { background: #FFC44D; }
+
+/* Com poucas comandas elas mantêm a largura, e o trilho continua de ponta a ponta */
+.varal { position: relative; }
+.varal::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 16px; border-radius: 8px; background: linear-gradient(#3A3A3A, var(--preto) 60%); }
+@media (min-width: 761px) { .varal--inicio { grid-template-columns: repeat(auto-fill, minmax(244px, 1fr)); } }
