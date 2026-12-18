@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="painel.css?v=17">
+  <link rel="stylesheet" href="painel.css?v=18">
 </head>
 <body>
   <!-- Login -->
@@ -55,11 +55,6 @@
         <div class="auto-imp__botoes"><button type="button" class="btn btn--amarelo btn--peq" id="impEscolher">Selecionar impressora</button><button type="button" class="btn btn--peq" id="impTeste" hidden>Imprimir teste</button></div>
         <label class="auto-imp__chave"><input type="checkbox" id="autoImp"><span class="auto-imp__trilho" aria-hidden="true"></span><span>Imprimir novos pedidos automaticamente</span></label>
         <p class="auto-imp__dica" id="autoImpDica" hidden>Ligado só neste computador. Deixe o painel aberto.</p>
-        <div class="vias" id="viasAuto">
-          <p class="vias__tit">Vias que saem sozinhas</p>
-          <div class="vias__linha"><span>Pedidos do site</span><label><input type="checkbox" data-via-auto="site:cozinha"><i aria-hidden="true"></i>Cozinha</label><label><input type="checkbox" data-via-auto="site:completa"><i aria-hidden="true"></i>Completa</label></div>
-          <div class="vias__linha"><span>Pedidos do painel (Fazer Pedido)</span><label><input type="checkbox" data-via-auto="balcao:cozinha"><i aria-hidden="true"></i>Cozinha</label><label><input type="checkbox" data-via-auto="balcao:completa"><i aria-hidden="true"></i>Completa</label></div>
-        </div>
         <button type="button" class="link link--claro auto-imp__ajuda" id="impAjuda">Imprimir sem a janela do Chrome</button>
         <div class="auto-imp__como" id="impComo" hidden>
           <p>No computador do balcão (Windows), use este atalho para abrir o painel. Com ele, a comanda vai direto para a impressora padrão, sem a janela de confirmação.</p>
@@ -82,6 +77,6 @@
   <script src="supabase.js"></script>
   <script src="xlsx.mini.min.js"></script>
   <script src="cardapio.js?v=74"></script>
-  <script src="painel.js?v=27"></script>
+  <script src="painel.js?v=28"></script>
 </body>
 </html>
