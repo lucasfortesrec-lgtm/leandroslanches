@@ -395,14 +395,18 @@
   }
 
   // ---------- Comanda para impressora térmica 58 mm (POS-5890C, área útil 48 mm) ----------
-  function comandaHtml(p) {
+  // Tipo escolhido no menu (fica salvo em cada computador): cozinha = sem valores; completa = com valores
+  const TIPO_KEY = 'll_comanda_tipo';
+  let comandaCompleta = false;
+  try { comandaCompleta = localStorage.getItem(TIPO_KEY) === 'completa'; } catch (e) { /* sem armazenamento: cozinha */ }
+  function comandaHtml(p, completa = comandaCompleta) {
     const itens = (p.itens || []).map((it) => {
       const sub = [];
       if (!it.completo && it.sem && it.sem.length) sub.push(`<p class="c-sub c-sem">SEM: ${esc(it.sem.join(', ').toUpperCase())}</p>`);
       else if (!it.completo && it.ingredientes) sub.push(`<p class="c-sub">SÓ COM: ${esc(it.ingredientes.join(', '))}</p>`);
       if (it.adicionais && it.adicionais.length) sub.push(`<p class="c-sub">+ ${esc(it.adicionais.join(', '))}</p>`);
       if (it.obs) sub.push(`<p class="c-sub c-obs">Preparo: ${esc(it.obs)}</p>`);
-      return `<div class="c-item"><p class="c-nome"><span><span class="c-qtd">${esc(it.qtd)}x</span> ${esc(nomeItem(it).toUpperCase())}</span><span class="c-preco">${brl(it.subtotal).replace('R$ ', '')}</span></p>${sub.join('')}</div>`;
+      return `<div class="c-item"><p class="c-nome"><span><span class="c-qtd">${esc(it.qtd)}x</span> ${esc(nomeItem(it).toUpperCase())}</span>${completa ? `<span class="c-preco">${brl(it.subtotal).replace('R$ ', '')}</span>` : ''}</p>${sub.join('')}</div>`;
     }).join('');
     const entrega = p.recebimento === 'Entrega';
     const dividido = Array.isArray(p.pagamentos) && p.pagamentos.length > 1;
@@ -421,9 +425,9 @@
       <hr>${itens}
       ${p.molhos && p.molhos.length ? `<p class="c-molhos"><b>MOLHOS:</b> ${esc(molhosTxt(p))}</p>` : ''}
       ${p.observacao ? `<p class="c-molhos"><b>OBS.:</b> ${esc(p.observacao)}</p>` : ''}
-      <hr><p class="c-total"><span>TOTAL</span><span>${brl(p.total)}</span></p>
+      ${completa ? `<hr><p class="c-total"><span>TOTAL</span><span>${brl(p.total)}</span></p>
       ${dividido ? '<p class="c-tit">PAGAMENTO DIVIDIDO</p>' : ''}${pags}
-      ${din ? `<p class="c-linha"><span>Paga com</span><span>${brl(p.valor_pago)}</span></p><p class="c-troco">${p.troco > 0 ? 'LEVAR TROCO: ' + brl(p.troco) : 'SEM TROCO'}</p>` : ''}
+      ${din ? `<p class="c-linha"><span>Paga com</span><span>${brl(p.valor_pago)}</span></p><p class="c-troco">${p.troco > 0 ? 'LEVAR TROCO: ' + brl(p.troco) : 'SEM TROCO'}</p>` : ''}` : ''}
       <p class="c-corte">- - - - - corte aqui - - - - -</p>`;
   }
   const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 12.5px/1.22 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .5mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 1.3mm 0; } .comanda .c-loja { text-align: center; font-size: 13px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 22px; font-weight: 900; padding: .5mm 0; margin: .5mm 0; } .comanda .c-modo { text-align: center; font-size: 18px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 11.5px; } .comanda .c-cli { font-size: 14.5px; font-weight: 900; } .comanda .c-tel { font-size: 12px; font-weight: 700; white-space: nowrap; } .comanda .c-end { font-size: 13px; } .comanda .c-ref { font-size: 11.5px; } .comanda .c-item { margin-bottom: 1.3mm; } .comanda .c-nome { display: flex; justify-content: space-between; align-items: baseline; gap: 1.5mm; font-size: 14px; font-weight: 900; } .comanda .c-qtd { font-size: 15.5px; } .comanda .c-preco { flex: none; font-size: 12px; font-weight: 700; } .comanda .c-sub { font-size: 12.5px; padding-left: 3mm; } .comanda .c-sem { border: 2px solid #000; padding: .2mm 1mm; margin-left: 3mm; font-weight: 900; } .comanda .c-obs { font-style: italic; } .comanda .c-molhos { font-size: 12.5px; margin-top: 1mm; } .comanda .c-tit { font-size: 11px; letter-spacing: 1px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 19px; font-weight: 900; margin-bottom: 1mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 13px; } .comanda .c-troco { text-align: center; font-size: 14.5px; font-weight: 900; border: 2px solid #000; padding: .5mm 0; margin-top: 1mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin: 2mm 0 0; }`;
@@ -548,6 +552,15 @@
     return filaImpressao;
   }
   $('#impEscolher').addEventListener('click', escolherImpressora);
+  document.querySelectorAll('[name="tipoComanda"]').forEach((r) => {
+    r.checked = (r.value === 'completa') === comandaCompleta;
+    r.addEventListener('change', () => {
+      if (!r.checked) return;
+      comandaCompleta = r.value === 'completa';
+      try { localStorage.setItem(TIPO_KEY, r.value); } catch (e) { /* vale até recarregar a página */ }
+      aviso(comandaCompleta ? 'Comanda completa, com valores.' : 'Comanda para cozinha, sem valores.');
+    });
+  });
   $('#impTeste').addEventListener('click', () => imprimir({
     id: 'teste', numero: 'TESTE', origem: 'balcao', recebimento: 'Retirada', criado_em: new Date().toISOString(), cliente_nome: 'Teste de impressão',
     itens: [{ qtd: 1, nome: 'X Salada', completo: false, sem: ['Tomate'], adicionais: ['Bacon'], obs: 'carne ao ponto', subtotal: 30 }],
