@@ -4,7 +4,7 @@
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--creme); color: var(--preto); font: 600 15px/1.4 Montserrat, 'Segoe UI', system-ui, sans-serif; }
 a { color: var(--preto); }
-button { font: inherit; }
+button { font: inherit; color: inherit; -webkit-text-fill-color: currentColor; }
 .link { background: none; border: 0; padding: 0; color: var(--amarelo); font-weight: 700; text-decoration: underline; cursor: pointer; }
 .link--claro { color: #BDBDBD; }
 
@@ -325,7 +325,8 @@ body { background: var(--creme) url(papel-lucasfortes.png?v=1) center top / 440p
 .card h2 { font-size: 19px; }
 .card__sub { margin: -8px 0 16px; font-size: 13px; color: var(--texto2); }
 .btn, .pilula, .campo input, .campo select { border-radius: 10px; }
-.pilula { min-height: 44px; font-size: 14px; }
+.pilula { min-height: 44px; font-size: 14px; color: var(--preto); }
+.menu__tit { display: none; }
 .busca input { border-radius: 10px; }
 .barra__trilho { background: #ECEAE3; }
 .barra:nth-child(n+2) .barra__cheio { background: var(--preto); }
@@ -501,6 +502,7 @@ body.tela-balcao .conteudo { min-height: 0; flex: 1 1 0; }
 @media (max-width: 760px) {
   .menu { position: static; padding: 8px 16px; box-shadow: none; }
   .menu__logo { width: 84px; }
+  .menu__tit { display: block; margin: 0 0 0 auto; color: #FFF; font-size: 15px; font-weight: 800; letter-spacing: .08em; white-space: nowrap; }
   .menu__links, .menu__imp, .menu__fazer, .menu__user { display: none; }
   .conteudo { padding: 0 16px 120px; gap: 16px; }
   .faixa, .conteudo > .topo:first-child { margin: 0 -16px; padding: 18px 16px 40px; gap: 14px; }
@@ -546,3 +548,7 @@ body.tela-balcao .conteudo { min-height: 0; flex: 1 1 0; }
 .varal { position: relative; }
 .varal::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 16px; border-radius: 8px; background: linear-gradient(#3A3A3A, var(--preto) 60%); }
 @media (min-width: 761px) { .varal--inicio { grid-template-columns: repeat(auto-fill, minmax(244px, 1fr)); } }
+
+/* Senha dos dados sensíveis: só este bloco pede */
+.faixa__dados[data-desbloquear] { width: fit-content; max-width: 100%; cursor: pointer; border-radius: 12px; }
+.faixa__dados[data-desbloquear]:focus-visible { outline: 3px solid var(--preto); outline-offset: 6px; }

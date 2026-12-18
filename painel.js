@@ -175,9 +175,23 @@
   function ouvirPedidosNovos() {
     if (canal) return;
     canal = sb.channel('pedidos-novos')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'pedidos' }, (msg) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, (msg) => {
         cache = {};
         const p = msg.new || {};
+        const noVaral = /^#\/(|pedidos)$/.test(location.hash || '#/');
+        // Pedido de simulação (SIM-): atualiza a tela sem avisar nem imprimir
+        if (/^SIM-/.test(p.numero || '')) {
+          clearTimeout(ouvirPedidosNovos.t);
+          if (noVaral) ouvirPedidosNovos.t = setTimeout(rotear, 700);
+          return;
+        }
+        if (msg.eventType === 'DELETE') { if (noVaral) rotear(); return; }
+        // Comanda alterada ou fechada em outro aparelho: atualiza o varal e a mesa que estiver na tela
+        if (msg.eventType === 'UPDATE') {
+          if (noVaral) rotear();
+          else if (mesaTela && location.hash === '#/pedido/' + p.id && mesaTela.id === p.id && (!p.aberto || n0(p.total) !== mesaTela.total)) rotear();
+          return;
+        }
         aviso(p.aberto ? nomeMesa(p) + ' aberta — ' + brl(p.total) : 'Novo pedido ' + (p.numero ? '#' + p.numero : '') + (p.origem === 'balcao' ? ' (balcão)' : ' pelo site') + ' — ' + brl(p.total));
         // Automática: as vias escolhidas para a origem do pedido (site ou painel)
         // Pedido feito neste painel: exatamente o que foi marcado antes de registrar, mesmo com a automática desligada
@@ -185,18 +199,7 @@
         viasEscolhidas.delete(p.numero);
         const vias = marcadas || (autoLigada() ? viasAuto(p.origem) : []);
         if (vias.length && p.id && !jaImpresso(p.id)) (salvando.get(p.numero) || Promise.resolve()).then(() => imprimir(p, vias));
-        if (/^#\/(|pedidos)$/.test(location.hash || '#/')) rotear();
-      })
-      // Comanda alterada, fechada ou apagada em outro aparelho: atualiza o varal e a mesa que estiver na tela
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'pedidos' }, (msg) => {
-        const p = msg.new || {};
-        cache = {};
-        if (/^#\/(|pedidos)$/.test(location.hash || '#/')) rotear();
-        else if (mesaTela && location.hash === '#/pedido/' + p.id && mesaTela.id === p.id && (!p.aberto || n0(p.total) !== mesaTela.total)) rotear();
-      })
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'pedidos' }, () => {
-        cache = {};
-        if (/^#\/(|pedidos)$/.test(location.hash || '#/')) rotear();
+        if (noVaral) rotear();
       })
       .subscribe();
   }
@@ -365,11 +368,13 @@
       <section class="faixa faixa--inicio">
         <div class="faixa__num">
           <div class="faixa__filtros">${filtrosHTML()}</div>
+          <div class="faixa__dados"${liberado() ? '' : ' data-desbloquear role="button" tabindex="0" title="Dados protegidos: toque para liberar"'}>
           <h1 class="faixa__rotulo">Faturamento · ${per}${liberado() ? ` <button type="button" class="olhinho" data-bloquear aria-label="Ocultar valores">${IC.olho}</button>` : ''}</h1>
-          ${liberado() ? `<div class="faixa__valor">${brl(fat)}</div>` : `<div class="faixa__valor faixa__valor--oculto" data-desbloquear role="button" tabindex="0" title="Dados protegidos: toque para liberar">R$ •••• <span>${CADEADO} Toque para ver</span></div>`}
+          ${liberado() ? `<div class="faixa__valor">${brl(fat)}</div>` : `<div class="faixa__valor faixa__valor--oculto">R$ •••• <span>${CADEADO} Toque para ver</span></div>`}
           <p class="faixa__linha"><span><b>${lista.length}</b> ${lista.length === 1 ? 'pedido' : 'pedidos'}</span><span><b>${liberado() ? brl(lista.length ? fat / lista.length : 0) : 'R$ ••'}</b> valor médio</span><span><b>${clientes.length}</b> ${clientes.length === 1 ? 'cliente' : 'clientes'}, ${novos} ${novos === 1 ? 'novo' : 'novos'}</span>${abertos.length ? `<span><b>${abertos.length}</b> ${abertos.length === 1 ? 'mesa aberta' : 'mesas abertas'}</span>` : ''}</p>
+          </div>
         </div>
-        <div class="faixa__horas"><h2>Pedidos por hora${picoH[1] ? ' · pico às ' + picoH[0] : ''}</h2>${colunas(horas)}</div>
+        ${picoH[1] ? `<div class="faixa__horas"><h2>Pedidos por hora · pico às ${picoH[0]}</h2>${colunas(horas)}</div>` : ''}
       </section>
       <div class="varal varal--inicio" id="varal">${recentes.map(cardPedido).join('') || '<p class="vazio">Nenhum pedido no período.</p>'}</div>
       ${lista.length ? `<a class="btn varal__todos" href="#/pedidos">Ver todos os pedidos</a>` : ''}
@@ -384,7 +389,7 @@
         <div class="card"><h2>Adicionais mais pedidos</h2>${barras(adic, ' un.')}</div>
         <div class="card"><h2>Molhos pedidos <small style="font-weight:700;color:#5C4A1F;font-size:13px">% dos pedidos do site</small></h2>${barras(molhos, '%', 100)}</div>
       </div>
-      <div class="card${liberado() ? '' : ' sensivel'}" ${liberado() ? '' : 'data-desbloquear role="button" tabindex="0" title="Dados protegidos: toque para liberar"'}><h2>Clientes que mais pedem</h2>${tabelaClientes(clientes.slice(0, 10), !liberado())}</div>`;
+      <div class="card"><h2>Clientes que mais pedem</h2>${tabelaClientes(clientes.slice(0, 10), !liberado())}</div>`;
     ligarVaral(recentes);
     ligarFiltros(C());
     ligarSensiveis(C());
