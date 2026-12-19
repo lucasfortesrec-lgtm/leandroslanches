@@ -644,3 +644,4 @@ td.oculto { color: #8A867C; letter-spacing: .06em; }
 .conta__status--erro { background: #FDE4E1; color: var(--vermelho); }
 .conta__status svg { flex: none; }
 @media (max-width: 560px) { .conta__topo { grid-template-columns: 1fr 44px; } .conta__valor { grid-column: 1 / -1; grid-row: 2; } .conta__din { grid-template-columns: 1fr; } }
+.conta__status--falta { background: #FDE4E1; color: var(--vermelho); }
