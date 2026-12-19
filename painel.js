@@ -886,9 +886,10 @@
     const mensal = ehMensal(p), quandoG = (iso) => (mensal ? dataBR(iso).slice(0, 5) + ' ' : '') + horaBR(iso);
     const linhas = (l) => l.map((it) => `<div class="mesa__item"><span>${esc(it.qtd)}×</span><span>${esc(nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</span><b>${brl(it.subtotal)}</b></div>`).join('');
     // Pagamento como no caixa: cada forma tocada vira uma linha com o valor (já vem com o que falta pagar)
-    const F = { linhas: [], recebido: '', desconto: '' };
+    const F = { linhas: [], recebido: '', desconto: '', entrega: '' };
+    const taxa = () => lerValor(F.entrega); // taxa de entrega somada à conta (sai na comanda)
     const desc = () => Math.min(lerValor(F.desconto), n0(p.total));
-    const aPagar = () => r2(n0(p.total) - desc());
+    const aPagar = () => r2(n0(p.total) - desc() + taxa());
     C().innerHTML = `<section class="faixa"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a><h1>${esc(mensal ? p.cliente_nome || 'Mensalista' : nomeMesa(p))}</h1><p>${mensal ? 'Conta de mensalista' : esc(p.cliente_nome || 'NÃO INFORMADO')} · aberta ${mensal ? 'em ' + dataBR(p.criado_em).slice(0, 5) + ' às' : 'às'} ${horaBR(p.criado_em)}, <span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></p></div>
         <div class="pilulas"><a class="btn btn--preto" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" id="mesaApagar">${mensal ? 'Cancelar conta' : 'Cancelar mesa'}</button></div></section>
       <div class="mesa"><div class="mesa__comanda"><div class="cmd cmd--aberta cmd--grande${mensal ? ' cmd--mensal' : ''}"><div class="cmd__papel">
@@ -898,7 +899,7 @@
           <a class="btn" href="#/adicionar/${p.id}">${IC.mais}Adicionar itens</a><p class="mesa__nota">Na cozinha sai só o que for acrescentado.</p></div></div></div>
         <form class="card mesa__conta" id="formConta"><h2>Fechar conta</h2>
           <div class="mesa__total"><span>Total</span><b id="contaTotal">${brl(p.total)}</b></div>
-          <div class="mesa__desc"><label class="campo">Desconto <small>(opcional, em R$)</small><input inputmode="numeric" autocomplete="off" placeholder="0,00" data-dinheiro id="contaDesconto"></label><p class="mesa__soma" id="contaDescInfo" aria-live="polite" hidden></p></div>
+          <div class="mesa__desc"><label class="campo">Desconto <small>(opcional, em R$)</small><input inputmode="numeric" autocomplete="off" placeholder="0,00" data-dinheiro id="contaDesconto"></label><label class="campo">Taxa de entrega <small>(opcional, em R$)</small><input inputmode="numeric" autocomplete="off" placeholder="0,00" data-dinheiro id="contaEntrega"></label><p class="mesa__soma" id="contaDescInfo" aria-live="polite" hidden></p></div>
           <p class="conta__pergunta">Como o cliente vai pagar?<small>Toque numa forma. Se ele for pagar parte em outra, toque em outra forma também.</small></p>
           <div class="mesa__formas" id="contaFormas" role="group" aria-label="Formas de pagamento"></div>
           <div class="conta__linhas" id="contaLinhas"></div>
@@ -914,9 +915,9 @@
     const falta = () => r2(aPagar() - pago());
     const emDinheiro = () => (partes().find((x) => x.forma === 'Dinheiro') || { valor: 0 }).valor;
     function resumo() {
-      const di = $('#contaDescInfo'), dd = lerValor(F.desconto);
-      di.hidden = !dd; di.classList.toggle('erro', dd >= n0(p.total));
-      di.textContent = dd >= n0(p.total) ? 'O desconto precisa ser menor que o total da mesa.' : brl(p.total) + ' − ' + brl(desc()) + ' de desconto = ' + brl(aPagar());
+      const di = $('#contaDescInfo'), dd = lerValor(F.desconto), tx = taxa();
+      di.hidden = !dd && !tx; di.classList.toggle('erro', dd >= n0(p.total));
+      di.textContent = dd >= n0(p.total) ? 'O desconto precisa ser menor que o total da mesa.' : brl(p.total) + (dd ? ' − ' + brl(desc()) + ' de desconto' : '') + (tx ? ' + ' + brl(tx) + ' de entrega' : '') + ' = ' + brl(aPagar());
       $('#contaTotal').textContent = brl(aPagar());
       const t = $('#contaTroco');
       if (t) { const rec = lerValor(F.recebido), d = r2(rec - emDinheiro()); t.innerHTML = `<span>Troco</span><b>${!rec || d === 0 ? 'Sem troco' : d > 0 ? brl(d) : 'Faltam ' + brl(-d)}</b>`; }
@@ -955,15 +956,15 @@
       resumo();
       if (foco != null) { const i = $(`[data-linha="${foco}"]`); if (i) { i.focus(); i.select(); } }
     }
-    $('#contaDesconto').addEventListener('input', (e) => {
-      F.desconto = e.target.value; erro();
+    [['#contaDesconto', 'desconto'], ['#contaEntrega', 'entrega']].forEach(([sel, k]) => $(sel).addEventListener('input', (e) => {
+      F[k] = e.target.value; erro();
       if (F.linhas.length === 1) { F.linhas[0].valor = valorTxt(aPagar()); const i = $('[data-linha="0"]'); if (i) i.value = F.linhas[0].valor; }
       resumo();
-    });
+    }));
     // A conta impressa mostra o desconto e as formas de pagamento escolhidas na tela (com troco, se tiver dinheiro)
     $('#contaImprimir').addEventListener('click', () => {
       const ps = partes().filter((x) => x.valor > 0), din = ps.some((x) => x.forma === 'Dinheiro'), rec = lerValor(F.recebido) || emDinheiro();
-      const conta = Object.assign({}, p, { total: aPagar(), desconto: r2(n0(p.desconto) + desc()) });
+      const conta = Object.assign({}, p, { total: aPagar(), desconto: r2(n0(p.desconto) + desc()), taxa_entrega: r2(n0(p.taxa_entrega) + taxa()) });
       if (ps.length) Object.assign(conta, { aberto: false, pagamento: ps.map((x) => x.forma).join(' + '), pagamentos: ps, valor_pago: din ? rec : null, troco: din ? Math.max(0, r2(rec - emDinheiro())) : null });
       imprimir(conta, ['completa'], true);
     });
@@ -982,7 +983,7 @@
       let data, error;
       // Só fecha se a comanda ainda estiver aberta e com o mesmo total que está na tela
       try {
-        ({ data, error } = await sb.from('pedidos').update({ ...(mensal ? { criado_em: new Date().toISOString(), itens: (p.itens || []).map((it) => (it.em ? it : Object.assign({}, it, { em: p.criado_em }))) } : {}), aberto: false, total: aPagar(), desconto: r2(n0(p.desconto) + desc()), pagamento: ps.map((x) => x.forma).join(' + '), pagamentos: ps.map((x) => ({ forma: x.forma, valor: x.valor })), valor_pago: pago, troco: din ? r2(pago - emDinheiro()) : null })
+        ({ data, error } = await sb.from('pedidos').update({ ...(mensal ? { criado_em: new Date().toISOString(), itens: (p.itens || []).map((it) => (it.em ? it : Object.assign({}, it, { em: p.criado_em }))) } : {}), aberto: false, total: aPagar(), desconto: r2(n0(p.desconto) + desc()), taxa_entrega: r2(n0(p.taxa_entrega) + taxa()), pagamento: ps.map((x) => x.forma).join(' + '), pagamentos: ps.map((x) => ({ forma: x.forma, valor: x.valor })), valor_pago: pago, troco: din ? r2(pago - emDinheiro()) : null })
           .eq('id', p.id).eq('aberto', true).eq('total', p.total).select('*'));
       } catch (e) { error = { message: 'sem conexão. Confira em Pedidos antes de tentar de novo.' }; }
       if (error) { b.disabled = false; return erro('Não foi possível fechar: ' + error.message); }
@@ -1057,7 +1058,7 @@
         ${p.molhos && p.molhos.length ? `<p style="margin:12px 0 0"><b>Molhos:</b> ${esc(molhosTxt(p))}</p>` : ''}
         ${p.observacao ? `<p style="margin:8px 0 0"><b>Observação:</b> ${esc(p.observacao)}</p>` : ''}</div>
       <div class="grade" style="--min:280px">
-        <div class="card"><h2>Pagamento${ps.length > 1 ? ' dividido' : ''}</h2>${n0(p.desconto) > 0 ? linha('Subtotal', brl(n0(p.total) + n0(p.desconto))) + linha('Desconto', '− ' + brl(p.desconto)) : ''}${formas}
+        <div class="card"><h2>Pagamento${ps.length > 1 ? ' dividido' : ''}</h2>${n0(p.desconto) > 0 || n0(p.taxa_entrega) > 0 ? linha('Subtotal', brl(n0(p.total) + n0(p.desconto) - n0(p.taxa_entrega))) + (n0(p.desconto) > 0 ? linha('Desconto', '− ' + brl(p.desconto)) : '') + (n0(p.taxa_entrega) > 0 ? linha('Entrega', '+ ' + brl(p.taxa_entrega)) : '') : ''}${formas}
           ${formasDe(p).includes('Dinheiro') && p.valor_pago ? linha('Din. Espécie', brl(p.valor_pago)) + linha('Troco', p.troco > 0 ? brl(p.troco) : 'Sem troco') : ''}
           <div class="ped__linha ped__total"><span>Total</span><b>${brl(p.total)}</b></div></div>
         <div class="card"><h2>Imprimir</h2><div class="pilulas">${[...VIAS.map((v) => [v, NOME_VIA[v]]), ['todas', 'Todas']].map(([v, n]) => `<button type="button" class="btn btn--preto" data-via="${v}">${n}</button>`).join('')}</div></div>
@@ -1224,7 +1225,9 @@
   const NOME_VIA = { cozinha: 'Cozinha', completa: 'Estabelecimento', delivery: 'Delivery' };
   const viasDe = (p) => VIAS.filter((v) => v !== 'delivery' || p.recebimento === 'Entrega');
   const viasHtml = (p, vias) => vias.map((v, i) => `<div class="c-bloco${i ? ' c-bloco--seguinte' : ''}">${comandaHtml(p, v)}</div>`).join('');
-  const linhasDesconto = (p) => (n0(p.desconto) > 0 ? `<p class="c-linha"><span>Subtotal</span><b>${brl(n0(p.total) + n0(p.desconto))}</b></p><p class="c-linha"><span>Desconto</span><b>− ${brl(p.desconto)}</b></p>` : '');
+  // Subtotal, desconto e taxa de entrega antes do total (só quando houver algum deles)
+  const linhasDesconto = (p) => (n0(p.desconto) > 0 || n0(p.taxa_entrega) > 0 ? `<p class="c-linha"><span>Subtotal</span><b>${brl(n0(p.total) + n0(p.desconto) - n0(p.taxa_entrega))}</b></p>`
+    + (n0(p.desconto) > 0 ? `<p class="c-linha"><span>Desconto</span><b>− ${brl(p.desconto)}</b></p>` : '') + (n0(p.taxa_entrega) > 0 ? `<p class="c-linha"><span>Entrega</span><b>+ ${brl(p.taxa_entrega)}</b></p>` : '') : '');
   // Pagamento na comanda, igual em todas as vias: cada forma com o valor. O dinheiro fica por último e,
   // logo abaixo, uma linha de apoio mostra quanto o cliente entregou (ou com quanto vai pagar) e o troco
   // (na via do entregador, um lembrete embaixo do Pix e do cartão)
@@ -1608,6 +1611,7 @@
     ['Produtos', 'pers', 'Observações e personalização', (p, it) => (it ? personalizacao(it) : [(p.itens || []).map(personalizacao).filter(Boolean).join(' | '), p.observacao || ''].filter(Boolean).join(' | '))],
     ['Pagamento', 'total', 'Valor', (p, it) => (it ? n0(it.subtotal) : n0(p.total))],
     ['Pagamento', 'desc', 'Desconto', (p) => (n0(p.desconto) > 0 ? n0(p.desconto) : '')],
+    ['Pagamento', 'taxa', 'Taxa de entrega', (p) => (n0(p.taxa_entrega) > 0 ? n0(p.taxa_entrega) : '')],
     ['Pagamento', 'pag', 'Forma de pagamento', (p) => p.pagamento],
     ['Pagamento', 'divisao', 'Divisão do pagamento', (p) => (Array.isArray(p.pagamentos) && p.pagamentos.length > 1 ? pagTxt(p) : '')],
     ['Pagamento', 'pago', 'Pago com (dinheiro)', (p) => (p.valor_pago ? n0(p.valor_pago) : '')],
