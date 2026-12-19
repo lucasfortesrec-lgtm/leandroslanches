@@ -372,10 +372,10 @@
     const soma = pares.reduce((a, p) => a + p[1], 0) || 1;
     return '<div class="colunas">' + pares.map(([nome, v]) => `<div class="coluna"><b data-dica="${v} ${v === 1 ? 'pedido' : 'pedidos'} · ${Math.round(v / soma * 100)}%">${v || ''}</b><div class="coluna__barra${v === max && v ? ' pico' : ''}" style="height:calc(var(--alt, 130px) * ${(v / max).toFixed(3)})"></div><span>${esc(nome)}</span></div>`).join('') + '</div>';
   }
-  function filtrosHTML() {
+  function filtrosHTML(comResumo) {
     return `${!souAdmin ? '' : `<div class="pilulas" role="group" aria-label="Período">${['hoje', '7', '30', 'mes', 'tudo'].map((k) => [k, PERIODOS[k]]).map(([k, v]) => `<button type="button" class="pilula" data-per="${k}" aria-pressed="${filtro.periodo === k}">${v}</button>`).join('')}</div>`}
       <div class="pilulas" role="group" aria-label="Origem">${[['todos', 'Todos'], ['mesa', 'Mesas'], ['site', 'Só site'], ['balcao', 'Só balcão']].map(([k, v]) => `<button type="button" class="pilula" data-ori="${k}" aria-pressed="${filtro.origem === k}">${v}</button>`).join('')}</div>
-      ${podeVer() ? `<button type="button" class="btn btn--preto btn--resumo" data-resumo>${IC.imp}Resumo da noite</button>` : ''}`;
+      ${comResumo && podeVer() ? `<button type="button" class="btn btn--preto btn--resumo" data-resumo>${IC.imp}Resumo da noite</button>` : ''}`;
   }
   function ligarFiltros(el) {
     el.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => { filtro.periodo = b.dataset.per; rotear(); }));
@@ -714,7 +714,7 @@
     const fechados = porOrigem(await carregar(filtro.periodo));
     C().innerHTML = `<section class="faixa"><div><h1>Pedidos</h1><p id="pedResumo"></p></div>
         <div class="faixa__busca"><label class="busca"><span class="sr">Pesquisar pedido</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" id="buscaPedido" placeholder="${souAdmin ? 'Número, nome, mesa, telefone, bairro ou item' : 'Pedido de hoje ou nº completo'}" autocomplete="off" value="${esc(filtro.busca || '')}"><button type="button" class="busca__limpar" id="buscaLimpar" aria-label="Limpar pesquisa" hidden>✕</button></label>
-        <div class="faixa__filtros">${filtrosHTML()}</div></div></section>
+        <div class="faixa__filtros">${filtrosHTML(true)}</div></div></section>
       <div id="varal" class="varal"></div>`;
     ligarFiltros(C());
     let antigos = { cod: '', ps: [], estado: '' }; // conta comum: pedido de outra data achado pelo número completo
@@ -853,8 +853,11 @@
       }));
       $('#contaLinhas').querySelectorAll('[data-linha]').forEach((i) => i.addEventListener('input', () => { F.linhas[i.dataset.linha].valor = i.value; erro(); resumo(); }));
       $('#contaLinhas').querySelectorAll('[data-tirar]').forEach((b) => b.addEventListener('click', () => {
-        F.linhas.splice(Number(b.dataset.tirar), 1);
-        if (F.linhas.length === 1) F.linhas[0].valor = valorTxt(aPagar()); // sobrou uma forma: ela paga tudo
+        const saiu = F.linhas.splice(Number(b.dataset.tirar), 1)[0];
+        // Tirou uma forma: o total é dividido por igual entre as que ficaram (centavos que sobram vão para as primeiras)
+        const n = F.linhas.length, cent = Math.round(aPagar() * 100);
+        F.linhas.forEach((l, i) => { l.valor = valorTxt((Math.floor(cent / n) + (i < cent % n ? 1 : 0)) / 100); });
+        if (saiu.forma === 'Dinheiro' || lerValor(F.recebido) < emDinheiro()) F.recebido = '';
         erro(); desenhar();
       }));
       const rec = $('#contaRecebido'); if (rec) rec.addEventListener('input', () => { F.recebido = rec.value; erro(); resumo(); });
@@ -962,9 +965,8 @@
         ${p.molhos && p.molhos.length ? `<p style="margin:12px 0 0"><b>Molhos:</b> ${esc(molhosTxt(p))}</p>` : ''}
         ${p.observacao ? `<p style="margin:8px 0 0"><b>Observação:</b> ${esc(p.observacao)}</p>` : ''}</div>
       <div class="grade" style="--min:280px">
-        <div class="card"><h2>Pagamento${ps.length > 1 ? ' dividido' : ''}</h2>${formas}
-          ${formasDe(p).includes('Dinheiro') && p.valor_pago ? linha('Paga com', brl(p.valor_pago)) + linha('Troco', p.troco > 0 ? brl(p.troco) : 'Sem troco') : ''}
-          ${n0(p.desconto) > 0 ? linha('Subtotal', brl(n0(p.total) + n0(p.desconto))) + linha('Desconto', '− ' + brl(p.desconto)) : ''}
+        <div class="card"><h2>Pagamento${ps.length > 1 ? ' dividido' : ''}</h2>${n0(p.desconto) > 0 ? linha('Subtotal', brl(n0(p.total) + n0(p.desconto))) + linha('Desconto', '− ' + brl(p.desconto)) : ''}${formas}
+          ${formasDe(p).includes('Dinheiro') && p.valor_pago ? linha('Din. Espécie', brl(p.valor_pago)) + linha('Troco', p.troco > 0 ? brl(p.troco) : 'Sem troco') : ''}
           <div class="ped__linha ped__total"><span>Total</span><b>${brl(p.total)}</b></div></div>
         <div class="card"><h2>Imprimir</h2><div class="pilulas">${[...VIAS.map((v) => [v, NOME_VIA[v]]), ['todas', 'Todas']].map(([v, n]) => `<button type="button" class="btn btn--preto" data-via="${v}">${n}</button>`).join('')}</div></div>
       </div>`;
@@ -1530,7 +1532,7 @@
     const grupos = [...new Set(catalogo.map((c) => c[0]))];
     const { cols, linhas } = await linhasExport();
     C().innerHTML = `<div class="topo"><div><h1>Exportar planilha</h1><p>${souAdmin ? 'Escolha o período e as colunas.' : 'Pedidos de hoje. Escolha as colunas.'} O arquivo abre no Excel.</p></div></div>
-      <div class="card" style="display:flex;flex-direction:column;gap:12px">${filtrosHTML()}
+      <div class="card" style="display:flex;flex-direction:column;gap:12px">${filtrosHTML(true)}
         <div class="pilulas" role="group" aria-label="Cada linha é">${[['pedido', 'Uma linha por pedido'], ['cliente', 'Uma linha por cliente'], ['produto', 'Uma linha por produto']].map(([k, v]) => `<button type="button" class="pilula" data-modo="${k}" aria-pressed="${X.modo === k}">${v}</button>`).join('')}</div></div>
       <div class="card"><div class="topo" style="margin-bottom:12px"><h2 style="margin:0">O que vai na planilha</h2><div class="pilulas">${Object.keys(MODELOS).map((m) => `<button type="button" class="pilula" data-modelo="${m}">${m}</button>`).join('')}<button type="button" class="pilula" data-nenhuma>Limpar</button></div></div>
         <div class="grupos">${grupos.map((g) => `<fieldset><legend>${g}</legend>${catalogo.filter((c) => c[0] === g).map((c) => `<label class="check"><input type="checkbox" data-col="${c[1]}" ${sel.has(c[1]) ? 'checked' : ''}>${c[2]}</label>`).join('')}</fieldset>`).join('')}</div></div>
@@ -1587,6 +1589,7 @@
         <label class="campo" for="sensUsuario">Usuário<select id="sensUsuario" required>${usuarios.map((u) => `<option value="${u.user_id}">${esc(u.nome)} — ${esc(u.email)}${comSenha.has(u.user_id) ? ' (já tem senha)' : ''}</option>`).join('')}</select></label>
         <label class="campo" for="novaSenhaSens">Senha (letras, números e símbolos; mínimo 4)<span class="senha"><input type="password" id="novaSenhaSens" minlength="4" maxlength="72" autocomplete="new-password" required><button type="button" class="olho" data-olho aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.1 1.5 12c1.2 2.9 5 7 10.5 7s9.3-4.1 10.5-7C21.3 9.1 17.5 5 12 5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path class="olho__risco" d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></span></label>
         <button class="btn btn--amarelo" id="salvarSenhaSens" style="min-height:46px;white-space:normal;line-height:1.2">Criar senha e enviar</button>
+        <div class="sens-remover" id="sensRemoverBox" style="grid-column:1/-1"><span id="sensSituacao"></span><button type="button" class="btn btn--perigo btn--peq" id="sensRemover">Remover a senha deste usuário</button></div>
       </form>
       <form class="card" id="formConvite" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end">
         <h2 style="grid-column:1/-1;margin:0">Criar novo usuário</h2>
@@ -1669,6 +1672,23 @@
       try { const r = await fnUsuarios({ acao: 'email_senha_sensivel', user_id: alvo, senha }); enviado = !!r.enviado; motivo = r.motivo || ''; } catch (e) { motivo = e.message; }
       aviso(enviado ? `Senha criada e enviada para ${u.email}.` : `Senha criada para ${u.nome}, mas o e-mail não foi enviado${motivo ? ': ' + motivo : ''}. Passe a senha pessoalmente.`);
       telaUsuarios();
+    });
+    // Remover a senha do usuário escolhido (a conta dele continua)
+    const situacaoSens = () => {
+      const id = $('#sensUsuario').value, u = usuarios.find((x) => x.user_id === id) || {}, tem = comSenha.has(id);
+      $('#sensSituacao').textContent = tem ? `${u.nome || 'Este usuário'} tem senha de dados sensíveis.` : `${u.nome || 'Este usuário'} ainda não tem senha de dados sensíveis.`;
+      const r = $('#sensRemover'); r.hidden = !tem; r.classList.remove('conf'); r.textContent = 'Remover a senha deste usuário';
+    };
+    $('#sensUsuario').addEventListener('change', situacaoSens);
+    situacaoSens();
+    $('#sensRemover').addEventListener('click', async () => {
+      const r = $('#sensRemover'), id = $('#sensUsuario').value, u = usuarios.find((x) => x.user_id === id) || {};
+      if (!r.classList.contains('conf')) { r.classList.add('conf'); r.textContent = `Confirmar: remover a senha de ${u.nome || 'este usuário'}?`; setTimeout(() => { if (r.isConnected) situacaoSens(); }, 5000); return; }
+      r.disabled = true;
+      const { error } = await sb.rpc('remover_senha_sensivel', { alvo: id });
+      r.disabled = false;
+      if (error) return aviso('Não foi possível remover: ' + error.message);
+      aviso(`Senha de dados sensíveis de ${u.nome || 'usuário'} removida. A conta continua ativa.`); telaUsuarios();
     });
     C().querySelectorAll('[data-usensrem]').forEach((b) => b.addEventListener('click', async () => {
       if (!b.classList.contains('conf')) { b.classList.add('conf'); b.textContent = 'confirmar?'; setTimeout(() => { b.classList.remove('conf'); b.textContent = 'remover'; }, 4000); return; }

@@ -585,7 +585,10 @@
       $('#falta').hidden = true;
       if (b.dataset.cxTirar != null) {
         E.linhas.splice(Number(b.dataset.cxTirar), 1);
-        if (!E.linhas.some((l) => l.forma === 'Dinheiro')) E.form.troco = '';
+        // Tirou uma forma: o total é dividido por igual entre as que ficaram (centavos que sobram vão para as primeiras)
+        const n = E.linhas.length, cent = Math.round(total() * 100);
+        E.linhas.forEach((l, i) => { l.valor = valorTxt((Math.floor(cent / n) + (i < cent % n ? 1 : 0)) / 100); });
+        if (!E.linhas.some((l) => l.forma === 'Dinheiro') || numero(E.form.troco) < parteDe('Dinheiro')) E.form.troco = '';
         salvar(); renderCaixa(); renderEnvio(); return;
       }
       const f = b.dataset.cxForma, ja = E.linhas.findIndex((l) => l.forma === f);
