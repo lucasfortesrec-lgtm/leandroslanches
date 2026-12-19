@@ -698,7 +698,7 @@
     // Dividido: digita o valor das primeiras formas; a última fica com o que falta (igual ao site)
     const nomeF = (f) => (f === 'Pix' || f === 'Dinheiro' ? f : f.toLowerCase());
     const partes = () => {
-      if (F.formas.length === 1) return [{ forma: F.formas[0], valor: aPagar() }];
+      if (F.formas.length === 1) return [{ forma: F.formas[0], valor: F.dividir ? lerValor(F.valores[F.formas[0]]) : aPagar() }];
       const prim = F.formas.slice(0, -1).map((f) => ({ forma: f, valor: lerValor(F.valores[f]) }));
       return prim.concat({ forma: F.formas[F.formas.length - 1], valor: r2(aPagar() - prim.reduce((a, x) => a + x.valor, 0)), resto: true });
     };
@@ -706,7 +706,7 @@
     function resumo() {
       const t = $('#contaTroco'), s = $('#contaSoma');
       if (t) { const rec = lerValor(F.recebido), d = r2(rec - emDinheiro()); t.innerHTML = `<span>Troco</span><b>${!rec || d === 0 ? 'Sem troco' : d > 0 ? brl(d) : 'Faltam ' + brl(-d)}</b>`; }
-      const pd = $('#contaParteDin'); if (pd) pd.textContent = (F.formas.length > 1 ? 'Parte em dinheiro: ' : 'Total: ') + brl(Math.max(0, emDinheiro()));
+      const pd = $('#contaParteDin'); if (pd) pd.textContent = (F.dividir ? 'Parte em dinheiro: ' : 'Total: ') + brl(Math.max(0, emDinheiro()));
       const ult = partes().find((x) => x.resto), rs = $('#contaResto');
       if (ult && rs) { rs.textContent = brl(Math.max(0, ult.valor)); rs.parentElement.classList.toggle('erro', ult.valor <= 0); }
       const di = $('#contaDescInfo'), dd = lerValor(F.desconto);
@@ -714,7 +714,13 @@
       di.textContent = dd >= n0(p.total) ? 'O desconto precisa ser menor que o total da mesa.' : brl(p.total) + ' − ' + brl(desc()) + ' de desconto = ' + brl(aPagar());
       $('#contaTotal').textContent = brl(aPagar());
       if (s) {
-        const ps = partes(), ok = ps.every((x) => x.valor > 0);
+        const ps = partes(), ok = ps.length > 1 && ps.every((x) => x.valor > 0);
+        if (ps.length === 1) {
+          const falta = r2(aPagar() - ps[0].valor);
+          s.classList.toggle('erro', falta < 0);
+          s.textContent = !ps[0].valor ? 'Digite quanto vai no ' + nomeF(ps[0].forma) + '. Depois escolha a forma do restante.' : falta > 0 ? 'Faltam ' + brl(falta) + '. Toque na forma de pagamento do restante.' : falta < 0 ? 'Passou ' + brl(-falta) + ' do total.' : 'Esse valor já é o total. Desmarque "Dividir o pagamento".';
+          return;
+        }
         s.classList.toggle('erro', !ok);
         s.textContent = ok ? ps.map((x) => x.forma + ' ' + brl(x.valor)).join(' + ') + ' = ' + brl(aPagar()) + ' ✓'
           : ult && ult.valor <= 0 ? 'Os valores passam do total. Diminua para sobrar algo no ' + nomeF(ult.forma) + '.' : 'Digite quanto vai em cada forma.';
@@ -724,14 +730,15 @@
       $('#contaFormas').setAttribute('role', F.dividir ? 'group' : 'radiogroup');
       $('#contaFormas').setAttribute('aria-label', 'Forma de pagamento');
       $('#contaFormas').innerHTML = FORMAS.map((f) => `<button type="button" class="pilula" role="${F.dividir ? 'checkbox' : 'radio'}" aria-checked="${F.formas.includes(f)}" data-forma="${f}">${f}</button>`).join('');
-      const varias = F.dividir && F.formas.length > 1;
+      const varias = F.dividir && F.formas.length > 0; // dividindo: o campo já aparece com a primeira forma escolhida
       $('#contaCampos').innerHTML = (varias ? `<div class="mesa__campos">${F.formas.map((f, i) => (i < F.formas.length - 1
           ? `<label class="campo">Quanto no ${nomeF(f)}?<input inputmode="numeric" autocomplete="off" placeholder="0,00" data-dinheiro data-parte="${f}" value="${esc(F.valores[f] || '')}"></label>`
+          : F.formas.length === 1 ? `<label class="campo">Quanto no ${nomeF(f)}?<input inputmode="numeric" autocomplete="off" placeholder="0,00" data-dinheiro data-parte="${f}" value="${esc(F.valores[f] || '')}"></label>`
           : `<div class="campo mesa__resto"><span>Restante no ${nomeF(f)}</span><b id="contaResto"></b></div>`)).join('')}</div><p class="mesa__soma" id="contaSoma" aria-live="polite"></p>` : '') +
         (F.formas.includes('Dinheiro') ? `<div class="mesa__campos"><label class="campo">Quanto o cliente entrega em dinheiro? <small id="contaParteDin"></small><input inputmode="numeric" autocomplete="off" placeholder="Valor certo, sem troco" data-dinheiro id="contaRecebido" value="${esc(F.recebido)}"></label><p class="mesa__troco" id="contaTroco" aria-live="polite"></p></div>` : '');
       $('#contaFormas').querySelectorAll('[data-forma]').forEach((b) => b.addEventListener('click', () => {
         const f = b.dataset.forma;
-        F.formas = !F.dividir ? [f] : F.formas.includes(f) ? F.formas.filter((x) => x !== f) : FORMAS.filter((x) => x === f || F.formas.includes(x));
+        F.formas = !F.dividir ? [f] : F.formas.includes(f) ? F.formas.filter((x) => x !== f) : F.formas.concat(f); // na ordem em que foram tocadas
         erro(); desenhar();
         const n = $('#contaFormas').querySelector(`[data-forma="${f}"]`); if (n) n.focus({ preventScroll: true });
       }));
