@@ -352,16 +352,12 @@
   });
 
   // ---------- Recebimento, dados e pagamento ----------
-  // Valores em dinheiro no formato brasileiro: 1.234,50 (pontos nos milhares, vírgula nos centavos)
-  function mascaraDinheiro(v, final) {
-    v = String(v || ''); // ponto é só separador de milhar (o teclado do celular já mostra a vírgula)
-    const temVirg = v.includes(',');
-    const [i0, d0 = ''] = v.replace(/[^\d,]/g, '').split(',');
-    let int = i0.replace(/^0+(?=\d)/, ''), dec = d0.replace(/,/g, '').slice(0, 2);
-    if (!int && !dec && !temVirg) return '';
-    if (final) { if (!int && !dec) return ''; int = int || '0'; dec = dec.padEnd(2, '0'); }
-    const milhar = (int || (temVirg ? '0' : '')).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    return milhar + (temVirg || final ? ',' + dec : '');
+  // Valor em dinheiro digitado como numa maquininha: os números entram pela direita (5 → 0,05 · 500 → 5,00 · 123456 → 1.234,56)
+  function mascaraDinheiro(v) {
+    const d = String(v || '').replace(/\D/g, '').replace(/^0+/, '').slice(0, 9);
+    if (!d) return '';
+    const t = d.padStart(3, '0');
+    return t.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + t.slice(-2);
   }
   const CAMPOS = ['nome', 'tel', 'mesa', 'cep', 'rua', 'numero', 'bairro', 'comp', 'ref', 'troco', 'desconto'];
   CAMPOS.forEach((c) => {

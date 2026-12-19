@@ -615,3 +615,8 @@ td.oculto { color: #8A867C; letter-spacing: .06em; }
 .vbarras__col span { font-size: 13px; font-weight: 700; }
 .vbarras__barra { width: 100%; border-radius: 10px 10px 4px 4px; transform-origin: center bottom; animation: cresceY .6s cubic-bezier(.2,.8,.2,1) backwards; }
 .card__topo + .card__sub { margin-top: 10px !important; }
+.mesa__resto { justify-content: space-between; min-height: 52px; padding: 0 14px; border-radius: 12px; background: #F2EFE6; display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; align-self: end; }
+.mesa__resto b { font-size: 18px; font-weight: 900; }
+.mesa__resto.erro b { color: var(--vermelho); }
+#contaParteDin { display: block; font-size: 12px; font-weight: 700; color: var(--texto2); }
+.mesa__resto span { font-size: 13px; font-weight: 700; } .mesa__resto b { white-space: nowrap; }

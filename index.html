@@ -115,7 +115,7 @@
         <div class="bloco">
           <h3 id="tituloPagamento">5. Forma de pagamento</h3>
           <div class="conta-aberta" id="contaAberta" hidden><strong>A conta fica aberta</strong><span>O cliente paga no final. Até lá, dá para acrescentar itens quando quiser.</span></div>
-          <div class="desconto" id="descontoBox" hidden><label class="campo">Desconto <small>(opcional, em R$)</small><input id="desconto" inputmode="decimal" autocomplete="off" placeholder="0,00"></label><p class="desconto__info" id="descontoInfo" aria-live="polite" hidden></p></div>
+          <div class="desconto" id="descontoBox" hidden><label class="campo">Desconto <small>(opcional, em R$)</small><input id="desconto" inputmode="numeric" autocomplete="off" placeholder="0,00"></label><p class="desconto__info" id="descontoInfo" aria-live="polite" hidden></p></div>
           <label class="dividir"><input type="checkbox" id="dividir"><span><strong>Dividir o pagamento</strong><small>Pague uma parte em cada forma (ex.: Pix + dinheiro)</small></span></label>
           <div class="pagamentos" role="radiogroup" aria-label="Forma de pagamento">
             <button type="button" class="pag pag--pix" data-pag="Pix" role="radio">
@@ -123,7 +123,7 @@
               <span class="pag__txt"><strong>Pix</strong><small>Mais rápido e sem maquininha</small></span>
             </button>
             <div class="parte" data-parte="Pix" hidden>
-              <label class="campo campo--full parte__campo">Quanto no Pix?<input data-valor="Pix" inputmode="decimal" autocomplete="off" placeholder="Ex.: 30,00"></label>
+              <label class="campo campo--full parte__campo">Quanto no Pix?<input data-valor="Pix" inputmode="numeric" autocomplete="off" placeholder="Ex.: 30,00"></label>
               <p class="parte__resto" aria-live="polite"></p>
             </div>
             <button type="button" class="pag" data-pag="Dinheiro" role="radio">
@@ -131,9 +131,9 @@
             </button>
             <div class="troco" id="blocoTroco" hidden>
               <div class="troco__grade">
-                <label class="campo parte__campo" id="dinParte">Valor em dinheiro<input data-valor="Dinheiro" inputmode="decimal" autocomplete="off" placeholder="Ex.: 30,00"></label>
+                <label class="campo parte__campo" id="dinParte">Valor em dinheiro<input data-valor="Dinheiro" inputmode="numeric" autocomplete="off" placeholder="Ex.: 30,00"></label>
                 <div class="troco__resto" id="dinResto" hidden><span>Em dinheiro</span><strong id="dinRestoValor"></strong></div>
-                <label class="campo" id="dinEntrega"><span id="trocoRotulo">Vai pagar com quanto?</span><input id="troco" inputmode="decimal" autocomplete="off" placeholder="Ex.: 100,00"></label>
+                <label class="campo" id="dinEntrega"><span id="trocoRotulo">Vai pagar com quanto?</span><input id="troco" inputmode="numeric" autocomplete="off" placeholder="Ex.: 100,00"></label>
               </div>
               <p class="troco__res" id="trocoRes" aria-live="polite"></p>
             </div>
@@ -141,14 +141,14 @@
               <span class="pag__radio"></span><span class="pag__txt"><strong>Cartão de débito</strong><small>Na entrega, na maquininha</small></span>
             </button>
             <div class="parte" data-parte="Débito" hidden>
-              <label class="campo campo--full parte__campo">Quanto no débito?<input data-valor="Débito" inputmode="decimal" autocomplete="off" placeholder="Ex.: 30,00"></label>
+              <label class="campo campo--full parte__campo">Quanto no débito?<input data-valor="Débito" inputmode="numeric" autocomplete="off" placeholder="Ex.: 30,00"></label>
               <p class="parte__resto" aria-live="polite"></p>
             </div>
             <button type="button" class="pag" data-pag="Crédito" role="radio">
               <span class="pag__radio"></span><span class="pag__txt"><strong>Cartão de crédito</strong><small>Na entrega, na maquininha</small></span>
             </button>
             <div class="parte" data-parte="Crédito" hidden>
-              <label class="campo campo--full parte__campo">Quanto no crédito?<input data-valor="Crédito" inputmode="decimal" autocomplete="off" placeholder="Ex.: 30,00"></label>
+              <label class="campo campo--full parte__campo">Quanto no crédito?<input data-valor="Crédito" inputmode="numeric" autocomplete="off" placeholder="Ex.: 30,00"></label>
               <p class="parte__resto" aria-live="polite"></p>
             </div>
             <p class="divisao" id="divisao" aria-live="polite" hidden></p>
@@ -215,6 +215,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="cardapio.js?v=74"></script>
-  <script src="app.js?v=91"></script>
+  <script src="app.js?v=92"></script>
 </body>
 </html>
