@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,600;0,700;0,800;0,900;1,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=93">
+  <link rel="stylesheet" href="style.css?v=94">
 </head>
 <body>
   <header class="topo">
@@ -170,7 +170,7 @@
             </button>
             <div class="envio__ok" id="envioOk" hidden>
               <strong>Pedido <b id="okNumero"></b> enviado! 🍔</strong>
-              <span>Ele abriu no WhatsApp já escrito. Confira se tocou em <b>enviar</b> por lá. Já já confirmamos seu pedido. O site já está pronto para um novo pedido.</span>
+              <span>Ele abriu no WhatsApp já escrito. Confira se tocou em <b>enviar</b> por lá. <span id="okResposta">Já já confirmamos seu pedido.</span> O site já está pronto para um novo pedido.</span>
             </div>
           </div>
         </div>
@@ -213,9 +213,32 @@
     </div>
   </div>
 
+  <!-- Aviso antes de enviar (só na entrega): o valor da entrega vem pelo WhatsApp -->
+  <div class="modal modal--envio" id="avisoEntrega" hidden>
+    <div class="modal__fundo" data-voltar></div>
+    <div class="modal__caixa" role="dialog" aria-modal="true" aria-labelledby="aeTitulo" aria-describedby="aeTexto">
+      <h2 id="aeTitulo" tabindex="-1">O valor da entrega chega pelo WhatsApp</h2>
+      <p class="ae__texto" id="aeTexto">Envie o pedido e a gente responde com o valor da entrega para o seu endereço.</p>
+      <dl class="ae__conta">
+        <div><dt>Seu pedido</dt><dd id="aeTotal"></dd></div>
+        <div class="ae__entrega"><dt>Entrega<small id="aeEndereco"></small></dt><dd>A calcular</dd></div>
+      </dl>
+      <ol class="ae__passos">
+        <li>Toque em <b>Enviar pedido</b> aqui embaixo.</li>
+        <li>O WhatsApp abre com tudo escrito. <b>Toque em enviar lá também.</b></li>
+        <li>Você recebe o valor da entrega na conversa.</li>
+      </ol>
+      <button type="button" class="btn btn--whats" id="aeEnviar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"/></svg>
+        <span>Enviar pedido</span>
+      </button>
+      <button type="button" class="ae__voltar" data-voltar>Voltar e revisar</button>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="cardapio.js?v=74"></script>
-  <script src="app.js?v=96"></script>
+  <script src="app.js?v=97"></script>
 </body>
 </html>

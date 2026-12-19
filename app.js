@@ -728,7 +728,8 @@
       `*Cliente:* ${f.nome.trim()}\n*Telefone:* ${f.tel}\n\n` +
       `*ITENS*\n${itens}\n\n` +
       `*Molhos:* ${molhosTexto() || 'nenhum'}\n\n` +
-      `*TOTAL: ${dinheiro(total())}*\n` +
+      `*TOTAL${entrega ? ' (sem a entrega)' : ''}: ${dinheiro(total())}*\n` +
+      (entrega ? '*Entrega:* valor a informar por aqui\n' : '') +
       `*Pagamento:* ${pagamentoTexto(false)}\n` +
       `*Recebimento:* ${entrega ? 'Entrega' : 'Retirada no food truck'}`;
   }
@@ -743,7 +744,7 @@
       ((f.ref || '').trim() ? `\n*Referência:* ${f.ref.trim()}` : '') +
       ((f.cep || '').replace(/\D/g, '').length === 8 ? `\n*CEP:* ${f.cep}` : '') +
       `\n*Mapa:* https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(enderecoMapa())}\n\n` +
-      `*Valor:* ${dinheiro(total())}\n*Pagamento:* ${cobrar}`;
+      `*Valor (sem a entrega):* ${dinheiro(total())}\n*Pagamento:* ${cobrar}`;
   }
   function abrirWhats(texto) {
     const url = `https://wa.me/${CONFIG.whatsPedidos}?text=${encodeURIComponent(texto)}`;
@@ -890,7 +891,38 @@
       setTimeout(() => { if (esperando === reg.numero) { atrasado = esperando; esperando = null; $('#btnEnvio1').disabled = false; $('#falta').textContent = 'O painel não respondeu. Confira em Pedidos se ele já foi registrado antes de tentar de novo.'; $('#falta').hidden = false; } }, 15000);
       return;
     }
+    if (E.modo === 'Entrega') return abrirAvisoEntrega();
+    enviarPedido();
+  });
+
+  // Entrega: antes de abrir o WhatsApp, avisa que o valor da entrega será informado por lá
+  const avEnt = $('#avisoEntrega');
+  function abrirAvisoEntrega() {
+    $('#aeTotal').textContent = dinheiro(total());
+    $('#aeEndereco').textContent = enderecoTexto();
+    avEnt.hidden = false;
+    document.body.style.overflow = 'hidden';
+    $('#aeTitulo').focus({ preventScroll: true });
+  }
+  function fecharAvisoEntrega() {
+    avEnt.hidden = true;
+    document.body.style.overflow = '';
+    $('#btnEnvio1').focus({ preventScroll: true });
+  }
+  avEnt.addEventListener('click', (e) => { if (e.target.closest('[data-voltar]')) fecharAvisoEntrega(); });
+  document.addEventListener('keydown', (e) => {
+    if (avEnt.hidden) return;
+    if (e.key === 'Escape') return fecharAvisoEntrega();
+    if (e.key !== 'Tab') return; // o foco fica dentro do aviso
+    const bs = [...avEnt.querySelectorAll('button')], i = bs.indexOf(document.activeElement);
+    e.preventDefault();
+    bs[(i + (e.shiftKey ? -1 : 1) + bs.length) % bs.length].focus();
+  });
+  $('#aeEnviar').addEventListener('click', () => { if (avEnt.hidden) return; fecharAvisoEntrega(); enviarPedido(); });
+
+  function enviarPedido() {
     E.numero = novoNumero();
+    $('#okResposta').textContent = E.modo === 'Entrega' ? 'Já já respondemos com o valor da entrega.' : 'Já já confirmamos seu pedido.';
     gravarNoPainel(registroPedido());
     let texto = mensagemPedido();
     if (E.modo === 'Entrega') {
@@ -899,7 +931,7 @@
     abrirWhats(texto);
     ultimoEnviado = E.numero;
     zerarPedido();
-  });
+  }
 
   // "Novo pedido": limpa sem enviar (pede um segundo toque para confirmar)
   let tLimpar;

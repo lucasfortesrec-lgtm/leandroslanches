@@ -9,6 +9,7 @@ Cardápio online com envio do pedido pelo WhatsApp. Site estático em HTML, CSS 
 3. **Enviar pedido** valida os campos obrigatórios (nome, telefone e, na entrega, rua, número, bairro e complemento — ou a opção "Não tenho complemento") e abre o WhatsApp da loja com uma mensagem pronta:
    - pedido: número, cliente, itens, adicionais, observações, total, pagamento e recebimento;
    - na entrega, abaixo de um separador "PARA O MOTOBOY": número do pedido, cliente, telefone, endereço, complemento, referência, link do Google Maps, valor e pagamento.
+   Na entrega, antes de abrir o WhatsApp, um aviso mostra o total do pedido, a entrega como "A calcular" e explica que o valor da entrega será informado na conversa; o pedido só é registrado e enviado no botão **Enviar pedido** do aviso. Na retirada, o envio é direto.
 4. Depois do envio o pedido é zerado. O botão **Novo pedido** apaga o pedido atual sem enviar (pede confirmação com um segundo toque).
 
 O estado do pedido fica no `localStorage` do navegador (chave `leandros_pedido_v1`), preservando carrinho e dados ao voltar do WhatsApp.
