@@ -21,11 +21,13 @@
   CARDAPIO.forEach((s) => s.itens.forEach((it) => { ITENS[it.id] = it; }));
 
   // ---------- Estado (fica salvo no aparelho, para não perder ao voltar do WhatsApp) ----------
-  const padrao = { carrinho: [], modo: BALCAO ? 'Retirada' : 'Entrega', pag: '', dividir: false, pags: [], form: {}, molhos: [], maio: 0, numero: null, passo: 0 };
+  const padrao = { carrinho: [], modo: BALCAO ? 'Retirada' : 'Entrega', pag: '', dividir: false, pags: [], linhas: [], form: {}, molhos: [], maio: 0, numero: null, passo: 0 };
   let E;
   try { E = Object.assign({}, padrao, JSON.parse(localStorage.getItem(CHAVE) || '{}')); } catch (e) { E = Object.assign({}, padrao); }
   E.carrinho = (E.carrinho || []).filter((l) => ITENS[l.id]);
-  E.pag = ''; E.dividir = false; E.pags = []; // nenhuma forma vem marcada: o cliente escolhe
+  E.pag = ''; E.dividir = false; E.pags = []; E.linhas = []; // nenhuma forma vem marcada: o cliente escolhe
+  // Painel (Fazer Pedido e Editar): pagamento como no caixa, uma linha por forma com o seu valor
+  const CAIXA = BALCAO && !ACRESCENTAR;
   // Maionese agora tem quantidade (versões anteriores guardavam só se estava marcada)
   E.molhos = (E.molhos || []).filter((m) => { if (m === 'Maionese caseira') { if (!E.maio) E.maio = 1; return false; } return true; });
   E.maio = Math.max(0, parseInt(E.maio, 10) || 0);
@@ -358,7 +360,28 @@
     if (!d) return '';
     const t = d.padStart(3, '0');
     return t.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + t.slice(-2);
+  }  // Campos de valor como numa maquininha: o cursor fica sempre no fim; Backspace/Delete apagam o último número,
+  // esteja o cursor onde estiver (com tudo selecionado, apaga tudo)
+  function maquininha(sel) {
+    const fim = (i) => { const n = i.value.length; if (!(i.selectionStart === 0 && i.selectionEnd === n && n)) i.setSelectionRange(n, n); };
+    document.addEventListener('keydown', (e) => {
+      const i = e.target;
+      if (!i.matches || !i.matches(sel)) return;
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        e.preventDefault();
+        const tudo = i.selectionStart === 0 && i.selectionEnd === i.value.length;
+        i.value = tudo ? '' : mascaraDinheiro(i.value.replace(/\D/g, '').slice(0, -1));
+        i.dispatchEvent(new Event('input', { bubbles: true }));
+        fim(i);
+      } else if (/^\d$/.test(e.key)) fim(i);
+    }, true);
+    ['focusin', 'mouseup'].forEach((ev) => document.addEventListener(ev, (e) => {
+      const i = e.target;
+      if (i.matches && i.matches(sel)) setTimeout(() => { if (document.activeElement === i) fim(i); }, 0);
+    }, true));
   }
+  maquininha('#troco, #desconto, [data-valor], [data-cx-linha], [data-cx-receb]');
+
   const CAMPOS = ['nome', 'tel', 'mesa', 'cep', 'rua', 'numero', 'bairro', 'comp', 'ref', 'troco', 'desconto'];
   CAMPOS.forEach((c) => {
     const el = $('#' + c);
@@ -370,7 +393,7 @@
       E.form[c] = el.value; el.classList.remove('erro');
       mudou(true);
       if (c === 'troco') renderTroco();
-      if (c === 'desconto') { renderCarrinho(); renderDesconto(); renderTroco(); }
+      if (c === 'desconto') { renderCarrinho(); renderDesconto(); if (CAIXA) renderCaixa(); else renderTroco(); }
       if (c === 'cep') buscarCep();
     });
   });
@@ -493,7 +516,8 @@
     $('#blocoEndereco').hidden = !comEnd;
     $('#tituloEndereco').textContent = '4. ' + (entrega ? 'Endereço de entrega' : 'Endereço do cliente') + (BALCAO ? ' (opcional)' : '');
     $('#tituloPagamento').textContent = (comEnd ? '5' : '4') + (aberta ? '. Conta' : '. Forma de pagamento');
-    $('.dividir').hidden = $('.pagamentos').hidden = aberta;
+    $('.dividir').hidden = $('.pagamentos').hidden = aberta || CAIXA;
+    if (CAIXA) { $('#divisao').hidden = true; $('#caixaPag').hidden = aberta; if (!aberta) renderCaixa(); }
     $('#contaAberta').hidden = !aberta;
     renderDesconto();
     document.querySelectorAll('[data-pag="Débito"] small, [data-pag="Crédito"] small').forEach((s) => { s.textContent = entrega ? 'Na entrega, na maquininha' : E.modo === 'Mesa' ? 'Na mesa, na maquininha' : 'Na retirada, na maquininha'; });
@@ -508,10 +532,11 @@
   };
   const r2 = (v) => Math.round(v * 100) / 100;
   // Formas escolhidas, na ordem da tela
-  const formas = () => (E.dividir ? ORDEM_PAG.filter((f) => E.pags.includes(f)) : (E.pag ? [E.pag] : []));
+  const formas = () => (CAIXA ? E.linhas.map((l) => l.forma) : E.dividir ? ORDEM_PAG.filter((f) => E.pags.includes(f)) : (E.pag ? [E.pag] : []));
   const dividido = () => formas().length > 1;
   // Valor de cada forma: o cliente digita quanto vai em cada uma
   function partes() {
+    if (CAIXA) return E.linhas.map((l) => ({ forma: l.forma, valor: numero(l.valor) }));
     const fs = formas(), t = r2(total());
     if (!fs.length) return [];
     if (fs.length === 1) return [{ forma: fs[0], valor: t }];
@@ -522,10 +547,62 @@
   // Dividido com valor digitado em dinheiro: o cliente entrega exatamente esse valor (um campo só, sem troco)
   const dinSoValor = () => dividido();
   const somaPartes = () => r2(partes().reduce((a, p) => a + p.valor, 0));
-  const valorPago = () => (dinSoValor() ? parteDe('Dinheiro') : numero(E.form.troco));
+  const valorPago = () => (CAIXA ? (numero(E.form.troco) || parteDe('Dinheiro')) : dinSoValor() ? parteDe('Dinheiro') : numero(E.form.troco));
   const troco = () => r2(valorPago() - parteDe('Dinheiro'));
   const nomeForma = (f) => (f === 'Pix' ? 'Pix' : f === 'Dinheiro' ? 'dinheiro' : 'cartão de ' + f.toLowerCase());
+  // ---------- Caixa do painel: toca na forma e ela entra com o que falta pagar ----------
+  const valorTxt = (v) => mascaraDinheiro(String(Math.round(Math.max(0, v) * 100)));
+  const faltaCaixa = () => r2(total() - somaPartes());
+  const nomeCx = (f) => (f === 'Pix' || f === 'Dinheiro' ? f : f.toLowerCase());
+  function statusCaixa() {
+    const st = $('#cxStatus'); if (!st) return;
+    const f = faltaCaixa();
+    st.className = 'cx-status' + (!E.linhas.length ? '' : f === 0 ? ' cx-status--ok' : f > 0 ? ' cx-status--falta' : ' cx-status--erro');
+    st.textContent = !E.linhas.length ? '' : f === 0 ? '✓ Pagamento completo: ' + partes().map((p) => p.forma + ' ' + dinheiro(p.valor)).join(' + ')
+      : f > 0 ? `Falta ${dinheiro(f)}. Toque em outra forma para pagar o resto.` : `Passou ${dinheiro(-f)} do total. Diminua um dos valores.`;
+    const t = $('#cxTroco');
+    if (t) { const rec = numero(E.form.troco), d = r2(rec - parteDe('Dinheiro')); t.innerHTML = `<span>Troco</span><b>${!rec || d === 0 ? 'Sem troco' : d > 0 ? dinheiro(d) : 'Faltam ' + dinheiro(-d)}</b>`; }
+  }
+  function renderCaixa(foco) {
+    const cx = $('#caixaPag'); if (!cx) return;
+    if (E.linhas.length === 1 && document.activeElement !== cx.querySelector('[data-cx-linha]')) E.linhas[0].valor = valorTxt(total()); // uma forma só: paga tudo
+    cx.innerHTML = `<p class="cx-pergunta">Como o cliente vai pagar?<small>Toque numa forma. Se ele for pagar parte em outra, toque em outra forma também.</small></p>
+      <div class="cx-formas">${ORDEM_PAG.map((f) => `<button type="button" class="cx-forma" data-cx-forma="${f}" aria-pressed="${E.linhas.some((l) => l.forma === f)}">${f}</button>`).join('')}</div>
+      <div class="cx-linhas">${E.linhas.map((l, i) => `<div class="cx-linha"><div class="cx-topo"><span class="cx-nome">${l.forma}</span>
+          <label class="cx-valor"><span class="sr">Valor no ${nomeCx(l.forma)}</span><em>R$</em><input inputmode="numeric" autocomplete="off" placeholder="0,00" data-cx-linha="${i}" value="${l.valor || ''}"></label>
+          <button type="button" class="cx-x" data-cx-tirar="${i}" aria-label="Tirar ${l.forma}">✕</button></div>
+          ${l.forma === 'Dinheiro' ? `<div class="cx-din"><label class="campo">Cliente entrega<input inputmode="numeric" autocomplete="off" placeholder="Valor certo" data-cx-receb value="${E.form.troco || ''}"></label><p class="cx-troco" id="cxTroco"></p></div>` : ''}</div>`).join('')}</div>
+      <p class="cx-status" id="cxStatus" aria-live="polite"></p>`;
+    statusCaixa();
+    if (foco != null) { const i = cx.querySelector(`[data-cx-linha="${foco}"]`); if (i) { i.focus(); i.select(); } }
+  }
+  if (CAIXA) {
+    const cx = $('#caixaPag');
+    cx.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-cx-forma], [data-cx-tirar]'); if (!b) return;
+      $('#falta').hidden = true;
+      if (b.dataset.cxTirar != null) {
+        E.linhas.splice(Number(b.dataset.cxTirar), 1);
+        if (!E.linhas.some((l) => l.forma === 'Dinheiro')) E.form.troco = '';
+        salvar(); renderCaixa(); renderEnvio(); return;
+      }
+      const f = b.dataset.cxForma, ja = E.linhas.findIndex((l) => l.forma === f);
+      if (ja >= 0) { const i = cx.querySelector(`[data-cx-linha="${ja}"]`); if (i) { i.focus(); i.select(); } return; }
+      // Uma forma só e já com o total: troca a forma (mudou de ideia). Senão, entra mais uma com o que falta.
+      if (E.linhas.length === 1 && faltaCaixa() === 0) { if (E.linhas[0].forma === 'Dinheiro') E.form.troco = ''; E.linhas[0].forma = f; renderCaixa(); }
+      else { E.linhas.push({ forma: f, valor: faltaCaixa() > 0 ? valorTxt(faltaCaixa()) : '' }); renderCaixa(E.linhas.length > 1 ? E.linhas.length - 1 : null); }
+      salvar(); renderEnvio();
+    });
+    cx.addEventListener('input', (e) => {
+      const i = e.target;
+      if (i.dataset.cxLinha != null) { i.value = mascaraDinheiro(i.value); E.linhas[i.dataset.cxLinha].valor = i.value; }
+      else if (i.matches('[data-cx-receb]')) { i.value = mascaraDinheiro(i.value); E.form.troco = i.value; }
+      else return;
+      $('#falta').hidden = true; salvar(); statusCaixa();
+    });
+  }
   function renderTroco() {
+    if (CAIXA) { statusCaixa(); return; }
     const fs = formas(), div = dividido(), ps = partes();
     document.querySelectorAll('.parte').forEach((el) => {
       const f = el.dataset.parte, p = ps.find((x) => x.forma === f);
@@ -600,6 +677,14 @@
       return { falta, campos };
     }
     if (temDesconto() && E.carrinho.length && descontoDigitado() > subtotal()) { falta.push('desconto menor que o valor do pedido'); campos.push('desconto'); }
+    if (CAIXA) {
+      const ps = partes(), f = faltaCaixa();
+      if (!ps.length) falta.push('forma de pagamento');
+      ps.filter((p) => p.valor <= 0).forEach((p) => falta.push('valor no ' + nomeForma(p.forma) + ' (ou toque no ✕ para tirar)'));
+      if (E.carrinho.length && ps.length && ps.every((p) => p.valor > 0) && f !== 0) falta.push(f > 0 ? `pagar o resto (faltam ${dinheiro(f)})` : `diminuir um valor (passou ${dinheiro(-f)} do total)`);
+      if (temDinheiro() && numero(E.form.troco) && troco() < 0) falta.push(`o cliente entregar pelo menos ${dinheiro(parteDe('Dinheiro'))} em dinheiro`);
+      return { falta, campos };
+    }
     if (!E.dividir && !E.pag) falta.push('forma de pagamento');
     if (E.dividir && E.pags.length < 2) falta.push('escolher as formas de pagamento (pelo menos duas para dividir)');
     if (E.carrinho.length && dividido()) {
@@ -759,6 +844,9 @@
       E.dividir = true; E.pags = fs;
       (p.pagamentos || []).forEach((x) => { E.form['v_' + x.forma] = val(x.valor); });
     } else { E.pag = fs[0] || ''; if (E.pag === 'Dinheiro' && p.valor_pago) E.form.troco = val(p.valor_pago); }
+    E.linhas = (Array.isArray(p.pagamentos) && p.pagamentos.length ? p.pagamentos : fs.map((f) => ({ forma: f, valor: p.total })))
+      .filter((x) => ORDEM_PAG.includes(x.forma)).map((x) => ({ forma: x.forma, valor: val(x.valor) }));
+    E.form.troco = p.valor_pago ? val(p.valor_pago) : '';
     CAMPOS.forEach((c) => { $('#' + c).value = E.form[c] || ''; });
     document.querySelectorAll('[data-valor]').forEach((el) => { el.value = E.form['v_' + el.dataset.valor] || ''; });
     renderSemComp(); renderMolhos(); renderTudo();

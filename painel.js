@@ -39,7 +39,28 @@
     if (!d) return '';
     const t = d.padStart(3, '0');
     return t.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + t.slice(-2);
+  }  // Campos de valor como numa maquininha: o cursor fica sempre no fim; Backspace/Delete apagam o último número,
+  // esteja o cursor onde estiver (com tudo selecionado, apaga tudo)
+  function maquininha(sel) {
+    const fim = (i) => { const n = i.value.length; if (!(i.selectionStart === 0 && i.selectionEnd === n && n)) i.setSelectionRange(n, n); };
+    document.addEventListener('keydown', (e) => {
+      const i = e.target;
+      if (!i.matches || !i.matches(sel)) return;
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        e.preventDefault();
+        const tudo = i.selectionStart === 0 && i.selectionEnd === i.value.length;
+        i.value = tudo ? '' : mascaraDinheiro(i.value.replace(/\D/g, '').slice(0, -1));
+        i.dispatchEvent(new Event('input', { bubbles: true }));
+        fim(i);
+      } else if (/^\d$/.test(e.key)) fim(i);
+    }, true);
+    ['focusin', 'mouseup'].forEach((ev) => document.addEventListener(ev, (e) => {
+      const i = e.target;
+      if (i.matches && i.matches(sel)) setTimeout(() => { if (document.activeElement === i) fim(i); }, 0);
+    }, true));
   }
+  maquininha('[data-dinheiro]');
+
   document.addEventListener('input', (e) => { const i = e.target; if (i.matches && i.matches('[data-dinheiro]')) i.value = mascaraDinheiro(i.value); }, true);
   document.addEventListener('focusout', (e) => {
     const i = e.target;

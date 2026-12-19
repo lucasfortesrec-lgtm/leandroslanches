@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,600;0,700;0,800;0,900;1,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=90">
+  <link rel="stylesheet" href="style.css?v=91">
 </head>
 <body>
   <header class="topo">
@@ -117,6 +117,7 @@
           <div class="conta-aberta" id="contaAberta" hidden><strong>A conta fica aberta</strong><span>O cliente paga no final. Até lá, dá para acrescentar itens quando quiser.</span></div>
           <div class="desconto" id="descontoBox" hidden><label class="campo">Desconto <small>(opcional, em R$)</small><input id="desconto" inputmode="numeric" autocomplete="off" placeholder="0,00"></label><p class="desconto__info" id="descontoInfo" aria-live="polite" hidden></p></div>
           <label class="dividir"><input type="checkbox" id="dividir"><span><strong>Dividir o pagamento</strong><small>Pague uma parte em cada forma (ex.: Pix + dinheiro)</small></span></label>
+          <div class="caixa-pag" id="caixaPag" hidden></div>
           <div class="pagamentos" role="radiogroup" aria-label="Forma de pagamento">
             <button type="button" class="pag pag--pix" data-pag="Pix" role="radio">
               <span class="pag__radio"></span>
@@ -215,6 +216,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="cardapio.js?v=74"></script>
-  <script src="app.js?v=92"></script>
+  <script src="app.js?v=94"></script>
 </body>
 </html>
