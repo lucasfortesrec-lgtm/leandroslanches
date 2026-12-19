@@ -58,7 +58,12 @@
   const maioExtraQtd = () => Math.max(0, E.maio - lanchesQtd());
   const maioExtraValor = () => maioExtraQtd() * MAIO_EXTRA;
   const totalItens = () => E.carrinho.reduce((a, l) => a + precoUnit(l) * l.q, 0);
-  const total = () => totalItens() + maioExtraValor();
+  // Desconto (só no painel, em pedido fechado na hora): o total já sai com ele descontado
+  const subtotal = () => totalItens() + maioExtraValor();
+  function temDesconto() { return BALCAO && !ACRESCENTAR && !(E.modo === 'Mesa' && !(EDITAR && original && !original.aberto)); }
+  function descontoDigitado() { const n = parseFloat(String(E.form.desconto || '').replace(/\./g, '').replace(',', '.')); return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0; }
+  function desconto() { const d = temDesconto() ? descontoDigitado() : 0; return d <= subtotal() ? d : 0; } // maior que o pedido: não vale até corrigir
+  const total = () => Math.round((subtotal() - desconto()) * 100) / 100;
   const qtdTotal = () => E.carrinho.reduce((a, l) => a + l.q, 0);
 
   // ---------- Cardápio ----------
@@ -358,17 +363,18 @@
     const milhar = (int || (temVirg ? '0' : '')).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     return milhar + (temVirg || final ? ',' + dec : '');
   }
-  const CAMPOS = ['nome', 'tel', 'mesa', 'cep', 'rua', 'numero', 'bairro', 'comp', 'ref', 'troco'];
+  const CAMPOS = ['nome', 'tel', 'mesa', 'cep', 'rua', 'numero', 'bairro', 'comp', 'ref', 'troco', 'desconto'];
   CAMPOS.forEach((c) => {
     const el = $('#' + c);
     el.value = E.form[c] || '';
     el.addEventListener('input', () => {
       if (c === 'tel') el.value = mascaraTel(el.value);
-      if (c === 'troco') el.value = mascaraDinheiro(el.value);
+      if (c === 'troco' || c === 'desconto') el.value = mascaraDinheiro(el.value);
       if (c === 'cep') { const d = el.value.replace(/\D/g, '').slice(0, 8); el.value = d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d; }
       E.form[c] = el.value; el.classList.remove('erro');
       mudou(true);
       if (c === 'troco') renderTroco();
+      if (c === 'desconto') { renderCarrinho(); renderDesconto(); renderTroco(); }
       if (c === 'cep') buscarCep();
     });
   });
@@ -464,6 +470,15 @@
     el.addEventListener('blur', () => { el.value = mascaraDinheiro(el.value, true); E.form['v_' + el.dataset.valor] = el.value; salvar(); renderTroco(); });
   });
   $('#troco').addEventListener('blur', () => { const el = $('#troco'); el.value = mascaraDinheiro(el.value, true); E.form.troco = el.value; salvar(); renderTroco(); });
+  $('#desconto').addEventListener('blur', () => { const el = $('#desconto'); el.value = mascaraDinheiro(el.value, true); E.form.desconto = el.value; salvar(); });
+  function renderDesconto() {
+    const box = $('#descontoBox'), info = $('#descontoInfo');
+    box.hidden = !temDesconto();
+    const d = descontoDigitado(), passou = !box.hidden && d > subtotal() && E.carrinho.length;
+    info.hidden = box.hidden || !d;
+    info.classList.toggle('erro', !!passou);
+    info.textContent = passou ? `O desconto passa do valor do pedido (${dinheiro(subtotal())}). Corrija para valer.` : `${dinheiro(subtotal())} − ${dinheiro(desconto())} de desconto = ${dinheiro(total())}`;
+  }
 
   // Atendimento na mesa (só no painel): a conta fica aberta e o pagamento é escolhido ao fechar
   const contaAberta = () => BALCAO && E.modo === 'Mesa' && !(EDITAR && original && !original.aberto);
@@ -484,6 +499,7 @@
     $('#tituloPagamento').textContent = (comEnd ? '5' : '4') + (aberta ? '. Conta' : '. Forma de pagamento');
     $('.dividir').hidden = $('.pagamentos').hidden = aberta;
     $('#contaAberta').hidden = !aberta;
+    renderDesconto();
     document.querySelectorAll('[data-pag="Débito"] small, [data-pag="Crédito"] small').forEach((s) => { s.textContent = entrega ? 'Na entrega, na maquininha' : E.modo === 'Mesa' ? 'Na mesa, na maquininha' : 'Na retirada, na maquininha'; });
     renderTroco();
   }
@@ -587,6 +603,7 @@
       if (!(f.mesa || '').trim() && !(f.nome || '').trim()) { falta.push('número da mesa ou nome do cliente'); campos.push('mesa'); }
       return { falta, campos };
     }
+    if (temDesconto() && E.carrinho.length && descontoDigitado() > subtotal()) { falta.push('desconto menor que o valor do pedido'); campos.push('desconto'); }
     if (!E.dividir && !E.pag) falta.push('forma de pagamento');
     if (E.dividir && E.pags.length < 2) falta.push('escolher as formas de pagamento (pelo menos duas para dividir)');
     if (E.carrinho.length && dividido()) {
@@ -681,14 +698,16 @@
   }
 
   // ---------- Registro do pedido no painel (Supabase) ----------
+  // "nao informado", "Não Informado"… vira sempre NÃO INFORMADO (o banco faz o mesmo)
+  const nomePadrao = (n) => (n && /^n(a|ao)?[\s._-]*informad[oa]s?[\s.!]*$/.test(n.trim().toLowerCase().replace(/[ãáâà]/g, 'a')) ? 'NÃO INFORMADO' : n);
   function registroPedido() {
     const aberta = contaAberta();
     const f = E.form, entrega = E.modo === 'Entrega', din = !aberta && temDinheiro(), ps = aberta ? [] : partes();
     const comEndereco = entrega || (BALCAO && !aberta);
     const limpa = (t, n) => ((t || '').trim().slice(0, n) || null);
-    return Object.assign(BALCAO ? { aberto: aberta } : {}, {
+    return Object.assign(BALCAO ? { aberto: aberta, desconto: desconto() } : {}, {
       numero: E.numero, origem: 'site', recebimento: entrega ? 'Entrega' : (BALCAO && E.modo === 'Mesa') ? 'Mesa' : 'Retirada',
-      cliente_nome: limpa(f.nome, 120) || (BALCAO ? 'NÃO INFORMADO' : null), cliente_tel: (f.tel || '').replace(/\D/g, '').slice(0, 13) || null,
+      cliente_nome: nomePadrao(limpa(f.nome, 120)) || (BALCAO ? 'NÃO INFORMADO' : null), cliente_tel: (f.tel || '').replace(/\D/g, '').slice(0, 13) || null,
       mesa: E.modo === 'Mesa' ? limpa(f.mesa, 10) : null,
       rua: comEndereco ? limpa(f.rua, 200) : null, numero_end: comEndereco ? limpa(f.numero, 20) : null,
       complemento: comEndereco && !f.semComp ? limpa(f.comp, 120) : null, sem_complemento: !!(comEndereco && f.semComp && (f.rua || '').trim()),
@@ -737,7 +756,7 @@
     E.molhos = (p.molhos || []).filter((m) => m !== 'Maionese caseira');
     E.modo = p.recebimento === 'Entrega' || p.recebimento === 'Mesa' ? p.recebimento : 'Retirada';
     const txt = (v) => (v == null ? '' : String(v)), val = (v) => Number(v).toFixed(2).replace('.', ',');
-    E.form = { nome: p.cliente_nome === 'NÃO INFORMADO' ? '' : txt(p.cliente_nome), tel: p.cliente_tel ? mascaraTel(p.cliente_tel) : '', mesa: txt(p.mesa),
+    E.form = { desconto: Number(p.desconto) > 0 ? val(p.desconto) : '', nome: p.cliente_nome === 'NÃO INFORMADO' ? '' : txt(p.cliente_nome), tel: p.cliente_tel ? mascaraTel(p.cliente_tel) : '', mesa: txt(p.mesa),
       rua: txt(p.rua), numero: txt(p.numero_end), bairro: txt(p.bairro), comp: txt(p.complemento), ref: txt(p.referencia), semComp: !!p.sem_complemento };
     const fs = ORDEM_PAG.filter((f) => String(p.pagamento || '').split(' + ').includes(f));
     if (fs.length > 1) {

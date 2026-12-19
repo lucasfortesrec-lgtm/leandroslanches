@@ -575,3 +575,24 @@ body.tela-balcao .conteudo { min-height: 0; flex: 1 1 0; }
 
 .card__nota { margin: 14px 0 0; font-size: 14px; font-weight: 600; color: var(--texto2); }
 td.oculto { color: #8A867C; letter-spacing: .06em; }
+
+/* Desconto ao fechar a mesa */
+.mesa__desc { margin: 0 0 12px; }
+.mesa__desc .campo input { width: 100%; max-width: 220px; min-height: 48px; font-size: 17px; font-weight: 800; }
+.mesa__soma.erro { color: var(--vermelho); }
+
+/* Resumo da noite */
+.btn--resumo { align-self: center; gap: 8px; }
+.trava__card.resumo { width: min(760px, 100%); max-height: calc(100vh - 40px); flex-direction: row; align-items: flex-start; gap: 22px; overflow: auto; }
+.resumo__op { flex: 1 1 300px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.resumo__op h2 { text-align: left !important; }
+.resumo__op .campo input { min-height: 46px; }
+.resumo__dica { margin: 0; font-size: 13px; font-weight: 800; color: var(--texto2); text-transform: uppercase; letter-spacing: .5px; }
+.resumo__lista { display: grid; gap: 2px; }
+.resumo__lista .check { min-height: 36px; }
+.resumo__atalhos { display: flex; gap: 8px; flex-wrap: wrap; }
+.resumo__papel { flex: none; margin-top: 34px; width: calc(48mm + 28px); padding: 14px; border: 1px dashed #BDB7A8; border-radius: 6px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+@media (max-width: 700px) {
+  .trava__card.resumo { flex-direction: column; align-items: stretch; }
+  .resumo__papel { align-self: center; }
+}

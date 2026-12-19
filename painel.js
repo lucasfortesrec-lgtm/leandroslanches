@@ -33,6 +33,20 @@
     ? p.pagamentos.map((x) => x.forma + ' ' + brl(x.valor)).join(' + ') : (p.pagamento || ''));
   const personalizacao = (it) => [it.completo ? '' : (it.sem && it.sem.length ? 'Sem: ' + it.sem.join(', ').toLowerCase() : it.ingredientes ? 'Só com: ' + it.ingredientes.join(', ').toLowerCase() : ''), it.obs ? 'Obs.: ' + it.obs : ''].filter(Boolean).join(' · ');
 
+  // Valores em dinheiro no formato brasileiro (1.234,50) em todo campo marcado com data-dinheiro
+  function mascaraDinheiro(v, final) {
+    v = String(v || '');
+    const temVirg = v.includes(',');
+    const [i0, d0 = ''] = v.replace(/[^\d,]/g, '').split(',');
+    let int = i0.replace(/^0+(?=\d)/, ''), dec = d0.replace(/,/g, '').slice(0, 2);
+    if (!int && !dec && !temVirg) return '';
+    if (final) { if (!int && !dec) return ''; int = int || '0'; dec = dec.padEnd(2, '0'); }
+    const milhar = (int || (temVirg ? '0' : '')).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return milhar + (temVirg || final ? ',' + dec : '');
+  }
+  document.addEventListener('input', (e) => { const i = e.target; if (i.matches && i.matches('[data-dinheiro]')) i.value = mascaraDinheiro(i.value); }, true);
+  document.addEventListener('focusout', (e) => { const i = e.target; if (i.matches && i.matches('[data-dinheiro]')) i.value = mascaraDinheiro(i.value, true); });
+
   function aviso(t) {
     const a = $('#aviso'); a.textContent = t; a.hidden = false;
     clearTimeout(aviso.t); aviso.t = setTimeout(() => { a.hidden = true; }, 3500);
@@ -338,11 +352,13 @@
   }
   function filtrosHTML() {
     return `${!souAdmin ? '' : `<div class="pilulas" role="group" aria-label="Período">${['hoje', '7', '30', 'mes', 'tudo'].map((k) => [k, PERIODOS[k]]).map(([k, v]) => `<button type="button" class="pilula" data-per="${k}" aria-pressed="${filtro.periodo === k}">${v}</button>`).join('')}</div>`}
-      <div class="pilulas" role="group" aria-label="Origem">${[['todos', 'Todos'], ['mesa', 'Mesas'], ['site', 'Só site'], ['balcao', 'Só balcão']].map(([k, v]) => `<button type="button" class="pilula" data-ori="${k}" aria-pressed="${filtro.origem === k}">${v}</button>`).join('')}</div>`;
+      <div class="pilulas" role="group" aria-label="Origem">${[['todos', 'Todos'], ['mesa', 'Mesas'], ['site', 'Só site'], ['balcao', 'Só balcão']].map(([k, v]) => `<button type="button" class="pilula" data-ori="${k}" aria-pressed="${filtro.origem === k}">${v}</button>`).join('')}</div>
+      ${podeVer() ? `<button type="button" class="btn btn--preto btn--resumo" data-resumo>${IC.imp}Resumo da noite</button>` : ''}`;
   }
   function ligarFiltros(el) {
     el.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => { filtro.periodo = b.dataset.per; rotear(); }));
     el.querySelectorAll('[data-ori]').forEach((b) => b.addEventListener('click', () => { filtro.origem = b.dataset.ori; rotear(); }));
+    el.querySelectorAll('[data-resumo]').forEach((b) => b.addEventListener('click', () => (liberado() ? abrirResumo() : pedirSenhaSensivel({ titulo: 'Resumo da noite', botao: 'Abrir o resumo', aprovada: abrirResumo }))));
   }
 
   // ---------- Desenhos do varal ----------
@@ -617,7 +633,9 @@
     const grupos = new Map();
     (p.itens || []).forEach((it) => { const k = it.em || ''; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(it); });
     const linhas = (l) => l.map((it) => `<div class="mesa__item"><span>${esc(it.qtd)}×</span><span>${esc(nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</span><b>${brl(it.subtotal)}</b></div>`).join('');
-    const F = { dividir: false, formas: [], valores: {}, recebido: '' };
+    const F = { dividir: false, formas: [], valores: {}, recebido: '', desconto: '' };
+    const desc = () => Math.min(lerValor(F.desconto), n0(p.total));
+    const aPagar = () => r2(n0(p.total) - desc());
     C().innerHTML = `<section class="faixa"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a><h1>${esc(nomeMesa(p))}</h1><p>${esc(p.cliente_nome || 'NÃO INFORMADO')} · aberta às ${horaBR(p.criado_em)}, <span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></p></div>
         <div class="pilulas"><a class="btn btn--preto" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" id="mesaApagar">Cancelar mesa</button></div></section>
       <div class="mesa"><div class="mesa__comanda"><div class="cmd cmd--aberta cmd--grande"><div class="cmd__papel">
@@ -626,7 +644,8 @@
           <div class="cmd__total"><span>Até agora</span><b>${brl(p.total)}</b></div>
           <a class="btn" href="#/adicionar/${p.id}">${IC.mais}Adicionar itens</a><p class="mesa__nota">Na cozinha sai só o que for acrescentado.</p></div></div></div>
         <form class="card mesa__conta" id="formConta"><h2>Fechar conta</h2>
-          <div class="mesa__total"><span>Total</span><b>${brl(p.total)}</b></div>
+          <div class="mesa__total"><span>Total</span><b id="contaTotal">${brl(p.total)}</b></div>
+          <div class="mesa__desc"><label class="campo">Desconto <small>(opcional, em R$)</small><input inputmode="decimal" autocomplete="off" placeholder="0,00" data-dinheiro id="contaDesconto"></label><p class="mesa__soma" id="contaDescInfo" aria-live="polite" hidden></p></div>
           <div class="mesa__formas" id="contaFormas"></div>
           <label class="check"><input type="checkbox" id="contaDividir">Dividir o pagamento (ex.: Pix + dinheiro)</label>
           <div id="contaCampos"></div>
@@ -634,20 +653,24 @@
           <button class="btn btn--amarelo mesa__fechar" id="contaFechar">${IC.ok}Receber e fechar${p.mesa ? ' a mesa ' + esc(p.mesa) : ''}</button>
           <button type="button" class="btn" id="contaImprimir">${IC.imp}Imprimir a conta para conferir</button></form></div>`;
     const erro = (t) => { $('#contaErro').textContent = t || ''; $('#contaErro').hidden = !t; };
-    const partes = () => (F.formas.length === 1 ? [{ forma: F.formas[0], valor: n0(p.total) }] : F.formas.map((f) => ({ forma: f, valor: lerValor(F.valores[f]) })));
+    const partes = () => (F.formas.length === 1 ? [{ forma: F.formas[0], valor: aPagar() }] : F.formas.map((f) => ({ forma: f, valor: lerValor(F.valores[f]) })));
     const emDinheiro = () => (partes().find((x) => x.forma === 'Dinheiro') || { valor: 0 }).valor;
     function resumo() {
       const t = $('#contaTroco'), s = $('#contaSoma');
       if (t) { const rec = lerValor(F.recebido), d = r2(rec - emDinheiro()); t.innerHTML = `<span>Troco</span><b>${!rec || d === 0 ? 'Sem troco' : d > 0 ? brl(d) : 'Faltam ' + brl(-d)}</b>`; }
-      if (s) { const d = r2(n0(p.total) - partes().reduce((a, x) => a + x.valor, 0)); s.textContent = d === 0 ? 'A soma fecha certinho.' : d > 0 ? 'Faltam ' + brl(d) + ' para completar.' : 'Passou ' + brl(-d) + ' do total.'; }
+      const di = $('#contaDescInfo'), dd = lerValor(F.desconto);
+      di.hidden = !dd; di.classList.toggle('erro', dd >= n0(p.total));
+      di.textContent = dd >= n0(p.total) ? 'O desconto precisa ser menor que o total da mesa.' : brl(p.total) + ' − ' + brl(desc()) + ' de desconto = ' + brl(aPagar());
+      $('#contaTotal').textContent = brl(aPagar());
+      if (s) { const d = r2(aPagar() - partes().reduce((a, x) => a + x.valor, 0)); s.textContent = d === 0 ? 'A soma fecha certinho.' : d > 0 ? 'Faltam ' + brl(d) + ' para completar.' : 'Passou ' + brl(-d) + ' do total.'; }
     }
     function desenhar() {
       $('#contaFormas').setAttribute('role', F.dividir ? 'group' : 'radiogroup');
       $('#contaFormas').setAttribute('aria-label', 'Forma de pagamento');
       $('#contaFormas').innerHTML = FORMAS.map((f) => `<button type="button" class="pilula" role="${F.dividir ? 'checkbox' : 'radio'}" aria-checked="${F.formas.includes(f)}" data-forma="${f}">${f}</button>`).join('');
       const varias = F.dividir && F.formas.length > 1;
-      $('#contaCampos').innerHTML = (varias ? `<div class="mesa__campos">${F.formas.map((f) => `<label class="campo">Quanto no ${f === 'Pix' || f === 'Dinheiro' ? f : f.toLowerCase()}?<input inputmode="decimal" autocomplete="off" placeholder="0,00" data-parte="${f}" value="${esc(F.valores[f] || '')}"></label>`).join('')}</div><p class="mesa__soma" id="contaSoma" aria-live="polite"></p>` : '') +
-        (F.formas.includes('Dinheiro') ? `<div class="mesa__campos"><label class="campo">Vai pagar com quanto?<input inputmode="decimal" autocomplete="off" placeholder="Valor certo" id="contaRecebido" value="${esc(F.recebido)}"></label><p class="mesa__troco" id="contaTroco" aria-live="polite"></p></div>` : '');
+      $('#contaCampos').innerHTML = (varias ? `<div class="mesa__campos">${F.formas.map((f) => `<label class="campo">Quanto no ${f === 'Pix' || f === 'Dinheiro' ? f : f.toLowerCase()}?<input inputmode="decimal" autocomplete="off" placeholder="0,00" data-dinheiro data-parte="${f}" value="${esc(F.valores[f] || '')}"></label>`).join('')}</div><p class="mesa__soma" id="contaSoma" aria-live="polite"></p>` : '') +
+        (F.formas.includes('Dinheiro') ? `<div class="mesa__campos"><label class="campo">Vai pagar com quanto?<input inputmode="decimal" autocomplete="off" placeholder="Valor certo" data-dinheiro id="contaRecebido" value="${esc(F.recebido)}"></label><p class="mesa__troco" id="contaTroco" aria-live="polite"></p></div>` : '');
       $('#contaFormas').querySelectorAll('[data-forma]').forEach((b) => b.addEventListener('click', () => {
         const f = b.dataset.forma;
         F.formas = !F.dividir ? [f] : F.formas.includes(f) ? F.formas.filter((x) => x !== f) : FORMAS.filter((x) => x === f || F.formas.includes(x));
@@ -658,29 +681,31 @@
       const rec = $('#contaRecebido'); if (rec) rec.addEventListener('input', () => { F.recebido = rec.value; erro(); resumo(); });
       resumo();
     }
+    $('#contaDesconto').addEventListener('input', (e) => { F.desconto = e.target.value; erro(); resumo(); });
     $('#contaDividir').addEventListener('change', (e) => { F.dividir = e.target.checked; F.formas = F.dividir ? F.formas : F.formas.slice(0, 1); erro(); desenhar(); });
-    $('#contaImprimir').addEventListener('click', () => imprimir(p, ['completa'], true));
+    $('#contaImprimir').addEventListener('click', () => imprimir(desc() ? Object.assign({}, p, { total: aPagar(), desconto: r2(n0(p.desconto) + desc()) }) : p, ['completa'], true));
     $('#formConta').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const ps = partes(), din = F.formas.includes('Dinheiro'), rec = lerValor(F.recebido);
       if (!ps.length) return erro('Escolha a forma de pagamento.');
       if (F.dividir && ps.length < 2) return erro('Para dividir, escolha pelo menos duas formas.');
       if (ps.some((x) => x.valor <= 0)) return erro('Preencha o valor de cada forma.');
-      if (r2(ps.reduce((a, x) => a + x.valor, 0)) !== r2(p.total)) return erro('A soma das formas precisa dar ' + brl(p.total) + '.');
+      if (lerValor(F.desconto) >= n0(p.total)) return erro('O desconto precisa ser menor que o total da mesa.');
+      if (r2(ps.reduce((a, x) => a + x.valor, 0)) !== aPagar()) return erro('A soma das formas precisa dar ' + brl(aPagar()) + '.');
       if (din && rec && rec < emDinheiro()) return erro('O valor em dinheiro não cobre a conta.');
       const b = $('#contaFechar'); b.disabled = true;
       const pago = din ? (rec || emDinheiro()) : null;
       let data, error;
       // Só fecha se a comanda ainda estiver aberta e com o mesmo total que está na tela
       try {
-        ({ data, error } = await sb.from('pedidos').update({ aberto: false, pagamento: ps.map((x) => x.forma).join(' + '), pagamentos: ps, valor_pago: pago, troco: din ? r2(pago - emDinheiro()) : null })
+        ({ data, error } = await sb.from('pedidos').update({ aberto: false, total: aPagar(), desconto: r2(n0(p.desconto) + desc()), pagamento: ps.map((x) => x.forma).join(' + '), pagamentos: ps, valor_pago: pago, troco: din ? r2(pago - emDinheiro()) : null })
           .eq('id', p.id).eq('aberto', true).eq('total', p.total).select('*'));
       } catch (e) { error = { message: 'sem conexão. Confira em Pedidos antes de tentar de novo.' }; }
       if (error) { b.disabled = false; return erro('Não foi possível fechar: ' + error.message); }
       cache = {};
       if (!data || !data.length) { aviso('Esta comanda mudou em outro aparelho. Confira de novo.'); return rotear(); }
       mesaTela = null;
-      aviso(nomeMesa(p) + ' fechada — ' + brl(p.total));
+      aviso(nomeMesa(p) + ' fechada — ' + brl(aPagar()));
       location.hash = '#/pedidos';
     });
     const ap = $('#mesaApagar');
@@ -749,6 +774,7 @@
       <div class="grade" style="--min:280px">
         <div class="card"><h2>Pagamento${ps.length > 1 ? ' dividido' : ''}</h2>${formas}
           ${formasDe(p).includes('Dinheiro') && p.valor_pago ? linha('Paga com', brl(p.valor_pago)) + linha('Troco', p.troco > 0 ? brl(p.troco) : 'Sem troco') : ''}
+          ${n0(p.desconto) > 0 ? linha('Subtotal', brl(n0(p.total) + n0(p.desconto))) + linha('Desconto', '− ' + brl(p.desconto)) : ''}
           <div class="ped__linha ped__total"><span>Total</span><b>${brl(p.total)}</b></div></div>
         <div class="card"><h2>Imprimir</h2><div class="pilulas">${[...VIAS.map((v) => [v, NOME_VIA[v]]), ['todas', 'Todas']].map(([v, n]) => `<button type="button" class="btn btn--preto" data-via="${v}">${n}</button>`).join('')}</div></div>
       </div>`;
@@ -763,6 +789,122 @@
     });
   }
 
+  // ---------- Resumo da noite: marca o que entra, confere na tela e imprime na térmica ----------
+  const RESUMO_OP = [
+    ['fat', 'Faturamento total'], ['qtd', 'Quantidade de pedidos'], ['ticket', 'Ticket médio'],
+    ['formas', 'Valor por forma de pagamento'], ['dinheiro', 'Dinheiro: recebido e troco'], ['desc', 'Descontos dados'],
+    ['receb', 'Entrega, retirada e mesa'], ['origem', 'Site e balcão'], ['itens', 'Itens vendidos'], ['adic', 'Adicionais vendidos'],
+    ['horas', 'Primeiro e último pedido'], ['abertas', 'Mesas ainda abertas'], ['lista', 'Lista dos pedidos']
+  ];
+  const RES_KEY = 'll_resumo_op';
+  const isoNoite = (t) => noite(t).toLocaleDateString('en-CA', { timeZone: TZ });
+  function resumoEscolhas() {
+    try { const v = JSON.parse(localStorage.getItem(RES_KEY) || 'null'); if (Array.isArray(v)) return new Set(v); } catch (e) { /* */ }
+    return new Set(['fat', 'qtd', 'ticket', 'formas', 'dinheiro', 'desc', 'receb', 'itens']);
+  }
+  async function pedidosDaNoite(iso) {
+    const ini = new Date(Date.parse(iso + 'T00:00:00-03:00') + virada * 36e5), fim = new Date(ini.getTime() + 864e5);
+    let todos = [], de = 0;
+    for (;;) {
+      const { data, error } = await sb.from('pedidos').select('*').gte('criado_em', ini.toISOString()).lt('criado_em', fim.toISOString()).order('criado_em').range(de, de + 999);
+      if (error) throw error;
+      todos = todos.concat(data);
+      if (data.length < 1000) break;
+      de += 1000;
+    }
+    return todos.filter((p) => !/^SIM-/.test(p.numero || ''));
+  }
+  function resumoHtml(iso, todos, op) {
+    const ps = todos.filter((p) => !p.aberto), abertas = todos.filter((p) => p.aberto);
+    const fat = ps.reduce((a, p) => a + n0(p.total), 0), n = ps.length;
+    const L = (a, b) => `<p class="c-linha"><span>${esc(a)}</span><b>${esc(b)}</b></p>`;
+    const T = (t) => `<hr><p class="c-tit">${t}</p>`;
+    const partesDe = (p) => (Array.isArray(p.pagamentos) && p.pagamentos.length ? p.pagamentos : [{ forma: p.pagamento || 'Sem forma', valor: p.total }]);
+    const somaPor = (lista, k, v) => { const m = new Map(); lista.forEach((x) => { const c = k(x); m.set(c, (m.get(c) || 0) + v(x)); }); return [...m]; };
+    const [a, m, d] = iso.split('-');
+    let h = `<p class="c-dest">RESUMO DA NOITE</p><p class="c-loja">LEANDRO'S LANCHES</p><p class="c-num">${d}/${m}/${a}</p>
+      <p class="c-data">Impresso em ${dataBR(Date.now()).slice(0, 5)} às ${horaBR(Date.now())}</p>`;
+    if (op.has('fat') || op.has('qtd') || op.has('ticket')) {
+      h += T('GERAL');
+      if (op.has('fat')) h += `<p class="c-total"><span>TOTAL</span><span>${brl(fat)}</span></p>`;
+      if (op.has('qtd')) h += L('Pedidos', n);
+      if (op.has('ticket')) h += L('Ticket médio', brl(n ? fat / n : 0));
+    }
+    if (op.has('formas')) {
+      h += T('POR FORMA DE PAGAMENTO');
+      const f = somaPor([].concat(...ps.map(partesDe)), (x) => x.forma, (x) => n0(x.valor));
+      h += FORMAS.concat(f.map((x) => x[0]).filter((x) => !FORMAS.includes(x))).map((k) => { const x = f.find((y) => y[0] === k); return x ? L(k, brl(x[1])) : ''; }).join('') || L('Sem vendas', '—');
+    }
+    if (op.has('dinheiro')) {
+      const din = ps.filter((p) => formasDe(p).includes('Dinheiro'));
+      const vendas = din.reduce((s, p) => s + n0((partesDe(p).find((x) => x.forma === 'Dinheiro') || {}).valor), 0);
+      h += T('DINHEIRO') + L('Vendas', brl(vendas)) + L('Recebido', brl(din.reduce((s, p) => s + n0(p.valor_pago || 0), 0) || vendas)) + L('Troco dado', brl(din.reduce((s, p) => s + n0(p.troco), 0)));
+    }
+    if (op.has('desc')) {
+      const cd = ps.filter((p) => n0(p.desconto) > 0);
+      h += T('DESCONTOS') + L('Pedidos', cd.length) + L('Total', brl(cd.reduce((s, p) => s + n0(p.desconto), 0)));
+    }
+    if (op.has('receb')) {
+      h += T('RECEBIMENTO');
+      const rc = [...new Set(ps.map((p) => p.recebimento || 'Outro'))].sort((x, y) => ['Entrega', 'Retirada', 'Mesa'].indexOf(x) - ['Entrega', 'Retirada', 'Mesa'].indexOf(y));
+      h += rc.map((k) => { const l = ps.filter((p) => (p.recebimento || 'Outro') === k); return L(k + ' (' + l.length + ')', brl(l.reduce((s, p) => s + n0(p.total), 0))); }).join('') || L('Sem vendas', '—');
+    }
+    if (op.has('origem')) {
+      h += T('ORIGEM');
+      h += [['site', 'Site'], ['balcao', 'Balcão']].map(([k, nome]) => { const l = ps.filter((p) => (p.origem === 'balcao') === (k === 'balcao')); return l.length ? L(nome + ' (' + l.length + ')', brl(l.reduce((s, p) => s + n0(p.total), 0))) : ''; }).join('') || L('Sem vendas', '—');
+    }
+    if (op.has('itens')) {
+      const it = contar(itensDe(ps), (x) => nomeItem(x), (x) => x.qtd);
+      h += T('ITENS VENDIDOS') + (it.map(([k, q]) => `<p class="c-conf">${esc(q)}x ${esc(k)}</p>`).join('') || '<p>Nenhum</p>');
+    }
+    if (op.has('adic')) {
+      const ad = contar([].concat(...itensDe(ps).map((x) => (x.adicionais || []).map((nome) => ({ nome, q: x.qtd })))), (x) => x.nome, (x) => x.q);
+      h += T('ADICIONAIS') + (ad.map(([k, q]) => `<p class="c-conf">${esc(q)}x ${esc(k)}</p>`).join('') || '<p>Nenhum</p>');
+    }
+    if (op.has('horas') && ps.length) h += T('HORÁRIOS') + L('Primeiro pedido', horaBR(ps[0].criado_em)) + L('Último pedido', horaBR(ps[ps.length - 1].criado_em));
+    if (op.has('abertas')) h += T('MESAS AINDA ABERTAS') + (abertas.map((p) => L(nomeMesa(p), brl(p.total))).join('') || '<p>Nenhuma</p>');
+    if (op.has('lista')) h += T('PEDIDOS') + (ps.map((p) => L('#' + p.numero + ' ' + horaBR(p.criado_em), brl(p.total))).join('') || '<p>Nenhum</p>');
+    return h + '<p class="c-corte">- - - - - corte aqui - - - - -</p>';
+  }
+  async function abrirResumo() {
+    if ($('#resumoNoite')) return;
+    const op = resumoEscolhas(), hoje = isoNoite(Date.now());
+    let iso = hoje, todos = [];
+    const fundo = document.createElement('div');
+    fundo.className = 'trava'; fundo.id = 'resumoNoite';
+    fundo.innerHTML = `<div class="trava__card resumo" role="dialog" aria-modal="true" aria-labelledby="resumoTit">
+        <button type="button" class="trava__x" aria-label="Fechar">✕</button>
+        <div class="resumo__op"><h2 id="resumoTit">Resumo da noite</h2>
+          <label class="campo">Noite de<input type="date" id="resumoData" value="${hoje}" max="${hoje}"${souAdmin ? '' : ' disabled'}></label>
+          <p class="resumo__dica">Marque o que vai sair na comanda</p>
+          <div class="resumo__lista">${RESUMO_OP.map(([k, t]) => `<label class="check"><input type="checkbox" value="${k}"${op.has(k) ? ' checked' : ''}>${t}</label>`).join('')}</div>
+          <div class="resumo__atalhos"><button type="button" class="btn btn--peq" data-todos="1">Marcar tudo</button><button type="button" class="btn btn--peq" data-todos="0">Desmarcar tudo</button></div>
+          <button type="button" class="btn btn--amarelo" id="resumoImp">${IC.imp}Imprimir resumo</button></div>
+        <div class="resumo__papel"><style>${COMANDA_CSS}</style><div class="comanda" id="resumoPrevia"><p class="carregando">Carregando…</p></div></div>
+      </div>`;
+    document.body.appendChild(fundo);
+    const tecla = (e) => { if (e.key === 'Escape') fechar(); };
+    const fechar = () => { fundo.remove(); document.removeEventListener('keydown', tecla); window.removeEventListener('hashchange', fechar); };
+    document.addEventListener('keydown', tecla);
+    window.addEventListener('hashchange', fechar);
+    fundo.addEventListener('click', (e) => { if (e.target === fundo || e.target.closest('.trava__x')) fechar(); });
+    fundo.querySelector('.trava__x').focus();
+    const marcadas = () => new Set([...fundo.querySelectorAll('.resumo__lista input:checked')].map((i) => i.value));
+    const desenhar = () => { $('#resumoPrevia').innerHTML = resumoHtml(iso, todos, marcadas()); };
+    async function carregarNoite() {
+      $('#resumoPrevia').innerHTML = '<p>Carregando…</p>';
+      try { todos = await pedidosDaNoite(iso); desenhar(); } catch (e) { $('#resumoPrevia').innerHTML = '<p>Não foi possível carregar. Confira a internet.</p>'; }
+    }
+    fundo.querySelector('.resumo__lista').addEventListener('change', () => { try { localStorage.setItem(RES_KEY, JSON.stringify([...marcadas()])); } catch (e) { /* */ } desenhar(); });
+    fundo.querySelectorAll('[data-todos]').forEach((b) => b.addEventListener('click', () => { fundo.querySelectorAll('.resumo__lista input').forEach((i) => { i.checked = b.dataset.todos === '1'; }); fundo.querySelector('.resumo__lista').dispatchEvent(new Event('change')); }));
+    $('#resumoData').addEventListener('change', (e) => { if (e.target.value) { iso = e.target.value; carregarNoite(); } });
+    $('#resumoImp').addEventListener('click', () => {
+      if (!marcadas().size) return aviso('Marque pelo menos um item para imprimir.');
+      imprimir({ numero: 'Resumo', html: resumoHtml(iso, todos, marcadas()) }, ['resumo'], true);
+    });
+    carregarNoite();
+  }
+
   // ---------- Comanda para impressora térmica 58 mm (POS-5890C, área útil 48 mm) ----------
   // Vias: "cozinha" (sem valores), "completa" (do estabelecimento) e "delivery" (do entregador, só em entregas).
   // As escolhidas saem juntas num só trabalho de impressão, cada uma com o destino no topo.
@@ -770,7 +912,9 @@
   const NOME_VIA = { cozinha: 'Cozinha', completa: 'Estabelecimento', delivery: 'Delivery' };
   const viasDe = (p) => VIAS.filter((v) => v !== 'delivery' || p.recebimento === 'Entrega');
   const viasHtml = (p, vias) => vias.map((v, i) => `<div class="c-bloco${i ? ' c-bloco--seguinte' : ''}">${comandaHtml(p, v)}</div>`).join('');
+  const linhasDesconto = (p) => (n0(p.desconto) > 0 ? `<p class="c-linha"><span>Subtotal</span><b>${brl(n0(p.total) + n0(p.desconto))}</b></p><p class="c-linha"><span>Desconto</span><b>− ${brl(p.desconto)}</b></p>` : '');
   function comandaHtml(p, via) {
+    if (via === 'resumo') return p.html;
     if (via === 'delivery') return comandaDelivery(p);
     const completa = via === 'completa';
     const itens = (p.itens || []).map((it) => {
@@ -797,7 +941,7 @@
       <hr><p class="c-tit">ITENS</p>${itens}
       ${p.molhos && p.molhos.length ? `<hr><p class="c-tit">MOLHOS</p><p class="c-sub">${esc(molhosTxt(p))}</p>` : ''}
       ${p.observacao ? `<hr><p class="c-tit">OBSERVAÇÃO</p><p>${esc(p.observacao)}</p>` : ''}
-      ${completa ? `<hr><p class="c-total"><span>TOTAL</span><span>${brl(p.total)}</span></p>
+      ${completa ? `<hr>${linhasDesconto(p)}<p class="c-total"><span>TOTAL</span><span>${brl(p.total)}</span></p>
       ${p.aberto ? '<p class="c-troco">CONTA EM ABERTO</p>' : (Array.isArray(p.pagamentos) && p.pagamentos.length > 1 ? '<p class="c-tit">PAGAMENTO DIVIDIDO</p>' : '<p class="c-tit">PAGAMENTO</p>') + pags}
       ${din ? `<p class="c-linha"><span>Paga com</span><b>${brl(p.valor_pago)}</b></p><p class="c-troco">${p.troco > 0 ? 'LEVAR TROCO: ' + brl(p.troco) : 'SEM TROCO'}</p>` : ''}
       <p class="c-fim">Obrigado pela preferência!</p>` : ''}
@@ -817,12 +961,12 @@
       ${p.rua ? `<p class="c-rua">${esc(p.rua)}, ${esc(p.numero_end || '')}</p>${p.complemento ? `<p class="c-end">${esc(p.complemento)}</p>` : ''}<p class="c-rua">${esc(p.bairro || '')}</p>` : '<p class="c-rua">ENDEREÇO NÃO INFORMADO</p>'}${p.referencia ? `<p>Ref.: ${esc(p.referencia)}</p>` : ''}
       <hr><p class="c-tit">CONFERIR ITENS</p>${(p.itens || []).map((it) => `<p class="c-conf">${esc(it.qtd)}x ${esc(nomeItem(it))}</p>`).join('')}
       ${p.molhos && p.molhos.length ? `<p class="c-conf">Molhos: ${esc(molhosTxt(p))}</p>` : ''}
-      <hr><p class="c-total"><span>TOTAL</span><span>${brl(p.total)}</span></p>
+      <hr>${linhasDesconto(p)}<p class="c-total"><span>TOTAL</span><span>${brl(p.total)}</span></p>
       <p class="c-tit">${partes.length > 1 ? 'PAGAMENTO DIVIDIDO' : 'PAGAMENTO'}</p>${partes.map((x) => `<p class="c-linha"><span>${esc(nomeForma(x.forma))}</span><b>${brl(x.valor)}</b></p>${nota(x.forma) ? `<p class="c-sub c-obs">${nota(x.forma)}</p>` : ''}`).join('')}
       ${din ? `<p class="c-linha"><span>Paga com</span><b>${brl(p.valor_pago)}</b></p><p class="c-troco">${p.troco > 0 ? 'LEVAR TROCO: ' + brl(p.troco) : 'SEM TROCO'}</p>` : ''}
       <p class="c-corte">- - - - - corte aqui - - - - -</p>`;
   }
-  const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 13.5px/1.25 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .8mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 2mm 0; } .comanda .c-dest { text-align: center; font-size: 18px; font-weight: 900; letter-spacing: 0; white-space: nowrap; border-bottom: 3px solid #000; padding-bottom: .8mm; margin-bottom: 1.5mm; } .comanda .c-rua { font-size: 18px; font-weight: 900; } .comanda .c-fone { font-size: 16px; } .comanda .c-conf { font-size: 14.5px; } .comanda .c-alt { text-align: center; font-size: 16px; font-weight: 900; margin: 1mm 0; } .comanda .c-loja { text-align: center; font-size: 14px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 18px; white-space: nowrap; letter-spacing: -.2px; font-weight: 900; padding: 0; margin: 1mm 0; } .comanda .c-modo { text-align: center; font-size: 20px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 12.5px; } .comanda .c-cli { font-size: 17px; font-weight: 900; } .comanda .c-end { font-size: 15px; } .comanda .c-tit { font-size: 12.5px; letter-spacing: 1px; margin-bottom: 1.2mm; } .comanda .c-item { margin-bottom: 2mm; } .comanda .c-nome { font-size: 16px; font-weight: 900; } .comanda .c-qtd { font-size: 17.5px; } .comanda .c-sub { font-size: 14px; padding-left: 1.5mm; } .comanda .c-sem { border: 2px solid #000; font-weight: 900; padding: .4mm 1mm; margin-left: 0; } .comanda .c-obs { font-style: italic; } .comanda .c-preco { text-align: right; font-size: 13.5px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 21px; font-weight: 900; margin: 1mm 0 2mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 15px; } .comanda .c-troco { text-align: center; white-space: nowrap; font-size: 14px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; margin-top: 1.5mm; } .comanda .c-fim { text-align: center; font-size: 12.5px; margin-top: 4mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin: 2mm 0 0; } .comanda .c-bloco--seguinte { margin-top: 12mm; break-before: avoid; }`;
+  const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 13.5px/1.25 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .8mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 2mm 0; } .comanda .c-dest { text-align: center; font-size: 18px; font-weight: 900; letter-spacing: 0; white-space: nowrap; border-bottom: 3px solid #000; padding-bottom: .8mm; margin-bottom: 1.5mm; } .comanda .c-rua { font-size: 18px; font-weight: 900; } .comanda .c-fone { font-size: 16px; } .comanda .c-conf { font-size: 14.5px; } .comanda .c-alt { text-align: center; font-size: 16px; font-weight: 900; margin: 1mm 0; } .comanda .c-loja { text-align: center; font-size: 14px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 18px; white-space: nowrap; letter-spacing: -.2px; font-weight: 900; padding: 0; margin: 1mm 0; } .comanda .c-modo { text-align: center; font-size: 20px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 12.5px; } .comanda .c-cli { font-size: 17px; font-weight: 900; } .comanda .c-end { font-size: 15px; } .comanda .c-tit { font-size: 12.5px; letter-spacing: 1px; margin-bottom: 1.2mm; } .comanda .c-item { margin-bottom: 2mm; } .comanda .c-nome { font-size: 16px; font-weight: 900; } .comanda .c-qtd { font-size: 17.5px; } .comanda .c-sub { font-size: 14px; padding-left: 1.5mm; } .comanda .c-sem { border: 2px solid #000; font-weight: 900; padding: .4mm 1mm; margin-left: 0; } .comanda .c-obs { font-style: italic; } .comanda .c-preco { text-align: right; font-size: 13.5px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 21px; font-weight: 900; margin: 1mm 0 2mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 15px; } .comanda .c-linha b { white-space: nowrap; } .comanda .c-troco { text-align: center; white-space: nowrap; font-size: 14px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; margin-top: 1.5mm; } .comanda .c-fim { text-align: center; font-size: 12.5px; margin-top: 4mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin: 2mm 0 0; } .comanda .c-bloco--seguinte { margin-top: 12mm; break-before: avoid; }`;
   // Imprime só a comanda. Sem tamanho em @page: com um tamanho diferente do papel do driver, o Chrome
   // centraliza a página e sobra papel em cima e embaixo. Assim ela começa sempre no topo do papel.
   let filaImpressao = Promise.resolve();
@@ -942,7 +1086,7 @@
   // mas o botão manual (forcar) reimprime qualquer via em qualquer pedido
   function imprimir(p, vias = VIAS, forcar = false) {
     if (!p || !vias) return filaImpressao;
-    vias = (forcar ? VIAS : viasDe(p)).filter((v) => vias.includes(v));
+    vias = vias[0] === 'resumo' ? ['resumo'] : (forcar ? VIAS : viasDe(p)).filter((v) => vias.includes(v));
     if (!vias.length) return filaImpressao;
     if (!usbDev) return imprimirJanela(p, vias);
     filaImpressao = filaImpressao.then(() => imprimirUSB(p, vias)).catch(() => {
@@ -1127,6 +1271,7 @@
     ['Produtos', 'molhos', 'Molhos', (p) => molhosTxt(p)],
     ['Produtos', 'pers', 'Observações e personalização', (p, it) => (it ? personalizacao(it) : [(p.itens || []).map(personalizacao).filter(Boolean).join(' | '), p.observacao || ''].filter(Boolean).join(' | '))],
     ['Pagamento', 'total', 'Valor', (p, it) => (it ? n0(it.subtotal) : n0(p.total))],
+    ['Pagamento', 'desc', 'Desconto', (p) => (n0(p.desconto) > 0 ? n0(p.desconto) : '')],
     ['Pagamento', 'pag', 'Forma de pagamento', (p) => p.pagamento],
     ['Pagamento', 'divisao', 'Divisão do pagamento', (p) => (Array.isArray(p.pagamentos) && p.pagamentos.length > 1 ? pagTxt(p) : '')],
     ['Pagamento', 'pago', 'Pago com (dinheiro)', (p) => (p.valor_pago ? n0(p.valor_pago) : '')],
