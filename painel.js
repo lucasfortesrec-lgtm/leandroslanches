@@ -388,6 +388,46 @@
     const soma = pags.reduce((a, x) => a + x[1], 0) || 1;
     return `<div class="burger"><div class="burger__pao burger__pao--cima" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>${pags.map(([f, v]) => `<div class="burger__linha"><span class="burger__box" aria-hidden="true"><span class="burger__${cls[f] || 'queijo'}" style="height:${Math.max(8, Math.round(v / soma * 150))}px"></span></span><span>${esc(f)}</span><b>${v}%</b></div>`).join('')}<div class="burger__pao burger__pao--baixo" aria-hidden="true"></div></div>`;
   }
+  // Mesmo gráfico de pagamento em três formatos: hambúrguer, pizza ou barras (a escolha fica salva neste aparelho)
+  const COR_PAG = { Pix: '#5B321D', Crédito: '#5C9A36', Débito: '#FFCB3D', Dinheiro: '#D23F2A' };
+  const GRAF_KEY = 'll_grafico_pag';
+  const GRAFICOS = { burger: ['Hambúrguer', 'Cada camada é uma forma de pagamento'], pizza: ['Pizza', 'Cada fatia é uma forma de pagamento'], barras: ['Barras', 'Cada barra é uma forma de pagamento'] };
+  const grafEscolhido = () => { try { const g = localStorage.getItem(GRAF_KEY); return GRAFICOS[g] ? g : 'burger'; } catch (e) { return 'burger'; } };
+  const legendaPag = (pags) => `<div class="pizza__leg">${pags.map(([f, v]) => `<div class="pizza__item"><i style="background:${COR_PAG[f] || '#999'}"></i><span>${esc(f)}</span><b>${v}%</b></div>`).join('')}</div>`;
+  function pizza(pags) {
+    if (!pags.length) return '<p class="vazio">Sem dados no período.</p>';
+    const soma = pags.reduce((a, x) => a + x[1], 0) || 1, R = 84, C = 100;
+    let ang = -Math.PI / 2;
+    const fatias = pags.map(([f, v]) => {
+      const a = (v / soma) * Math.PI * 2, a2 = ang + a, meio = ang + a / 2;
+      const p = (t, r) => (C + r * Math.cos(t)).toFixed(2) + ' ' + (C + r * Math.sin(t)).toFixed(2);
+      const d = a >= Math.PI * 2 - 1e-6 ? `M ${C - R} ${C} a ${R} ${R} 0 1 0 ${2 * R} 0 a ${R} ${R} 0 1 0 ${-2 * R} 0` : `M ${C} ${C} L ${p(ang, R)} A ${R} ${R} 0 ${a > Math.PI ? 1 : 0} 1 ${p(a2, R)} Z`;
+      // pedacinhos de queijo espalhados na fatia
+      const bolinhas = a > 0.35 ? [0.45, 0.72].map((r, i) => `<circle cx="${(C + R * r * Math.cos(meio + (i ? 0.18 : -0.12) * a)).toFixed(1)}" cy="${(C + R * r * Math.sin(meio + (i ? 0.18 : -0.12) * a)).toFixed(1)}" r="5" fill="#FFF3D1" opacity=".55"/>`).join('') : '';
+      ang = a2;
+      return `<path d="${d}" fill="${COR_PAG[f] || '#999'}" stroke="#F6D98B" stroke-width="3" stroke-linejoin="round"><title>${esc(f)}: ${v}%</title></path>${bolinhas}`;
+    }).join('');
+    return `<div class="pizza"><svg viewBox="0 0 200 200" width="190" height="190" role="img" aria-label="Formas de pagamento em pizza"><circle cx="100" cy="100" r="97" fill="#E08F1A"/><circle cx="100" cy="100" r="88" fill="#F6D98B"/>${fatias}</svg>${legendaPag(pags)}</div>`;
+  }
+  function barrasPag(pags) {
+    if (!pags.length) return '<p class="vazio">Sem dados no período.</p>';
+    const max = Math.max(1, ...pags.map((x) => x[1]));
+    return `<div class="vbarras">${pags.map(([f, v]) => `<div class="vbarras__col"><b>${v}%</b><div class="vbarras__barra" style="height:${Math.max(3, Math.round(v / max * 150))}px;background:${COR_PAG[f] || '#999'}"></div><span>${esc(f)}</span></div>`).join('')}</div>`;
+  }
+  const grafPag = (pags, g) => (g === 'pizza' ? pizza(pags) : g === 'barras' ? barrasPag(pags) : burger(pags));
+  function cardPagamentos(pags) {
+    const g = grafEscolhido();
+    return `<div class="card" id="cardPag"><div class="card__topo"><h2>Como pagaram</h2><div class="pilulas pilulas--peq" role="group" aria-label="Tipo de gráfico">${Object.entries(GRAFICOS).map(([k, [n]]) => `<button type="button" class="pilula" data-graf="${k}" aria-pressed="${g === k}">${n}</button>`).join('')}</div></div><p class="card__sub" id="pagSub">${GRAFICOS[g][1]}</p><div id="pagGraf">${grafPag(pags, g)}</div></div>`;
+  }
+  function ligarCardPag(pags) {
+    document.querySelectorAll('#cardPag [data-graf]').forEach((b) => b.addEventListener('click', () => {
+      const g = b.dataset.graf;
+      try { localStorage.setItem(GRAF_KEY, g); } catch (e) { /* */ }
+      document.querySelectorAll('#cardPag [data-graf]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      $('#pagSub').textContent = GRAFICOS[g][1];
+      $('#pagGraf').innerHTML = grafPag(pags, g);
+    }));
+  }
   const ranking = (top) => (top.length ? `<ol class="ranking">${top.slice(0, 6).map(([n, q], i) => `<li><b>${i + 1}</b><span>${esc(n)}</span><em>${esc(q)} un.</em></li>`).join('')}</ol>` : '<p class="vazio">Sem dados no período.</p>');
 
   // ---------- Telas ----------
@@ -438,7 +478,7 @@
       <div class="varal varal--inicio" id="varal">${recentes.map(cardPedido).join('') || '<p class="vazio">Nenhum pedido no período.</p>'}</div>
       ${lista.length ? `<a class="btn varal__todos" href="#/pedidos">Ver todos os pedidos</a>` : ''}
       <div class="grade" style="--min:320px">
-        <div class="card"><h2>Como pagaram</h2><p class="card__sub">Cada camada é uma forma de pagamento</p>${burger(pags)}</div>
+        ${cardPagamentos(pags)}
         <div class="card"><h2>Mais pedidos</h2>${ranking(top)}</div>
         ${souAdmin ? `<div class="card"><h2>Pedidos por dia da semana</h2>${colunas(diasPares)}</div>` : ''}
       </div>
@@ -450,6 +490,7 @@
       </div>
       <div class="card"><h2>Clientes que mais pedem</h2>${tabelaClientes(clientes.slice(0, 10))}</div>`;
     ligarVaral(recentes);
+    ligarCardPag(pags);
     ligarFiltros(C());
     ligarSensiveis(C());
   }

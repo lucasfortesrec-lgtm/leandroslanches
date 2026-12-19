@@ -598,3 +598,20 @@ td.oculto { color: #8A867C; letter-spacing: .06em; }
 }
 .resumo__datas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .resumo__datas .campo input { width: 100%; }
+
+/* Como pagaram: hambúrguer, pizza ou barras */
+.card__topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.card__topo h2 { margin-bottom: 0; }
+.pilulas--peq .pilula { min-height: 32px; padding: 0 10px; font-size: 12px; }
+.pizza { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.pizza svg { flex: none; filter: drop-shadow(0 4px 0 rgba(0,0,0,.12)); }
+.pizza__leg { flex: 1; min-width: 150px; display: grid; gap: 12px; }
+.pizza__item { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+.pizza__item i { width: 16px; height: 16px; border-radius: 4px; }
+.pizza__item b { font-weight: 900; }
+.vbarras { display: flex; align-items: flex-end; justify-content: space-around; gap: 14px; height: 200px; padding-top: 6px; }
+.vbarras__col { flex: 1; max-width: 90px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; }
+.vbarras__col b { font-size: 15px; font-weight: 900; }
+.vbarras__col span { font-size: 13px; font-weight: 700; }
+.vbarras__barra { width: 100%; border-radius: 10px 10px 4px 4px; transform-origin: center bottom; animation: cresceY .6s cubic-bezier(.2,.8,.2,1) backwards; }
+.card__topo + .card__sub { margin-top: 10px !important; }
