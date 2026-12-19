@@ -24,7 +24,7 @@
   const ehMensal = (p) => p && p.recebimento === 'Mensalista';
   const nomeMesa = (p) => (ehMensal(p) ? 'Mensalista' + (p.cliente_nome && p.cliente_nome !== 'NÃO INFORMADO' ? ' · ' + p.cliente_nome : '') : p.mesa ? 'Mesa ' + p.mesa : 'Mesa');
   // Mensalistas aparecem só no filtro "Mensalistas" de Pedidos (depois de pagos, o valor entra no faturamento)
-  const semMensal = (lista) => (filtro.origem === 'mensal' ? lista : lista.filter((p) => !ehMensal(p)));
+  const semMensal = (lista) => (filtro.oris.has('mensal') ? lista : lista.filter((p) => !ehMensal(p)));
   const chaveTel = (t) => String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
   const nomeItem = (it) => it.nome + (it.variante ? ' (' + it.variante + ')' : '');
   const endereco = (p) => [p.rua && (p.rua + (p.numero_end ? ', ' + p.numero_end : '')), p.complemento, p.bairro].filter(Boolean).join(' — ');
@@ -110,7 +110,7 @@
     }
     $('#userEmail').textContent = $('#userEmailCel').textContent = s.user.email;
     souAdmin = !!data.admin;
-    filtro.periodo = souAdmin ? '30' : 'hoje'; filtro.busca = ''; achados.clear(); // conta comum: só os pedidos do dia
+    filtro.pers = new Set([souAdmin ? '30' : 'hoje']); filtro.oris = new Set(); chavePeriodo(); filtro.busca = ''; achados.clear(); // conta comum: só os pedidos do dia
     document.querySelectorAll('[data-rota="usuarios"]').forEach((a) => { a.hidden = !souAdmin; });
     temSenhaSens = false; await Promise.all([conferirAcesso(), lerVirada().catch(() => {})]);
     diaTela = diaEquipe();
@@ -174,32 +174,50 @@
 
   // ---------- Dados ----------
   let cache = {};
-  const PERIODOS = { hoje: 'Hoje', '7': '7 dias', '30': '30 dias', mes: 'Este mês', tudo: 'Tudo' };
-  const filtro = { periodo: '30', origem: 'todos', busca: '' };
-  function inicioPeriodo(per) {
-    const agora = new Date();
-    const hojeBR = new Date(noite(agora).toLocaleString('en-US', { timeZone: TZ }));
-    const desloc = agora - hojeBR; // diferença do fuso e da hora da virada para voltar a UTC
-    const ini = new Date(hojeBR); ini.setHours(0, 0, 0, 0);
-    if (per === 'hoje') return new Date(ini.getTime() + desloc);
-    if (per === '7') { ini.setDate(ini.getDate() - 6); return new Date(ini.getTime() + desloc); }
-    if (per === '30') { ini.setDate(ini.getDate() - 29); return new Date(ini.getTime() + desloc); }
-    if (per === 'mes') { ini.setDate(1); return new Date(ini.getTime() + desloc); }
-    return null;
+  const PERIODOS = { hoje: 'Hoje', ontem: 'Ontem', '7': '7 dias', '30': '30 dias', mes: 'Este mês', periodo: 'Período', tudo: 'Tudo' };
+  // Filtros com várias escolhas: toque para marcar ou desmarcar. Períodos e origens marcados somam (ex.: Hoje + Ontem; Mesas + Mensalistas)
+  const filtro = { pers: new Set(['30']), oris: new Set(), de: '', ate: '', busca: '', periodo: '30' };
+  const diaNoite = (t) => noite(t).toLocaleDateString('en-CA', { timeZone: TZ }); // AAAA-MM-DD da noite de trabalho
+  const somaDias = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  function faixas() { // cada período marcado vira um intervalo de noites [de, até]
+    if (filtro.pers.has('tudo')) return null;
+    const hoje = diaNoite(Date.now()), f = [];
+    filtro.pers.forEach((k) => {
+      if (k === 'hoje') f.push([hoje, hoje]);
+      else if (k === 'ontem') f.push([somaDias(hoje, -1), somaDias(hoje, -1)]);
+      else if (k === '7') f.push([somaDias(hoje, -6), hoje]);
+      else if (k === '30') f.push([somaDias(hoje, -29), hoje]);
+      else if (k === 'mes') f.push([hoje.slice(0, 8) + '01', hoje]);
+      else if (k === 'periodo' && filtro.de) f.push([filtro.de, filtro.ate || filtro.de].sort());
+    });
+    return f.length ? f : null;
+  }
+  const inicioNoite = (iso) => new Date(Date.parse(iso + 'T00:00:00-03:00') + virada * 36e5);
+  function inicioPeriodo() { const f = faixas(); return f ? inicioNoite(f.map((x) => x[0]).sort()[0]) : null; }
+  const noPeriodo = (p) => { const f = faixas(); if (!f) return true; const d = diaNoite(p.criado_em); return f.some(([a, b]) => d >= a && d <= b); };
+  // Chave do filtro (para guardar o que já foi carregado) e o nome do período na tela
+  function chavePeriodo() { filtro.periodo = filtro.pers.has('tudo') ? 'tudo' : [...filtro.pers].sort().join('+') + (filtro.pers.has('periodo') ? ':' + filtro.de + ':' + filtro.ate : ''); return filtro.periodo; }
+  const brCurto = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
+  function rotuloPeriodo() {
+    if (!souAdmin) return 'Hoje';
+    return ['hoje', 'ontem', '7', '30', 'mes', 'periodo', 'tudo'].filter((k) => filtro.pers.has(k))
+      .map((k) => (k === 'periodo' ? (filtro.de ? brCurto(filtro.de) + (filtro.ate && filtro.ate !== filtro.de ? ' a ' + brCurto(filtro.ate) : '') : 'Período') : PERIODOS[k])).join(' + ') || 'Tudo';
   }
   async function carregar(per, forcar) {
     if (cache[per] && !forcar) return cache[per];
-    const ini = souAdmin ? inicioPeriodo(per) : null; // conta comum: o banco já devolve só o dia
+    const f = souAdmin && per !== 'tudo' ? faixas() : null; // conta comum: o banco já devolve só o dia
+    const ini = f ? inicioNoite(f.map((x) => x[0]).sort()[0]) : null, fim = f ? inicioNoite(somaDias(f.map((x) => x[1]).sort().pop(), 1)) : null;
     let todos = [], de = 0;
     for (;;) {
       let q = sb.from('pedidos').select('*').order('criado_em', { ascending: false }).range(de, de + 999);
-      if (ini) q = q.gte('criado_em', ini.toISOString());
+      if (ini) q = q.gte('criado_em', ini.toISOString()).lt('criado_em', fim.toISOString());
       const { data, error } = await q;
       if (error) throw error;
       todos = todos.concat(data.filter((p) => !p.aberto)); // comanda de mesa só entra nas contas depois de fechada
       if (data.length < 1000) break;
       de += 1000;
     }
+    if (f) todos = todos.filter(noPeriodo); // períodos marcados que não se encostam (ex.: Ontem + Este mês)
     cache[per] = todos;
     return todos;
   }
@@ -240,7 +258,8 @@
     cache.abertos = data;
     return data;
   }
-  const porOrigem = (lista) => (filtro.origem === 'todos' ? lista : filtro.origem === 'mesa' ? lista.filter((p) => p.recebimento === 'Mesa') : filtro.origem === 'mensal' ? lista.filter(ehMensal) : lista.filter((p) => p.origem === filtro.origem));
+  const casaOrigem = { mesa: (p) => p.recebimento === 'Mesa', mensal: ehMensal, site: (p) => p.origem === 'site', balcao: (p) => p.origem === 'balcao' };
+  const porOrigem = (lista) => (!filtro.oris.size ? lista : lista.filter((p) => [...filtro.oris].some((k) => casaOrigem[k](p))));
 
   // Pedidos deste painel ainda sendo salvos: a impressão espera a tela do pedido receber a resposta,
   // porque a janela de impressão do Chrome congela a página enquanto está aberta
@@ -376,13 +395,36 @@
     return '<div class="colunas">' + pares.map(([nome, v]) => `<div class="coluna"><b data-dica="${v} ${v === 1 ? 'pedido' : 'pedidos'} · ${Math.round(v / soma * 100)}%">${v || ''}</b><div class="coluna__barra${v === max && v ? ' pico' : ''}" style="height:calc(var(--alt, 130px) * ${(v / max).toFixed(3)})"></div><span>${esc(nome)}</span></div>`).join('') + '</div>';
   }
   function filtrosHTML(comResumo, comSelecao) {
-    return `${!souAdmin ? '' : `<div class="pilulas" role="group" aria-label="Período">${['hoje', '7', '30', 'mes', 'tudo'].map((k) => [k, PERIODOS[k]]).map(([k, v]) => `<button type="button" class="pilula" data-per="${k}" aria-pressed="${filtro.periodo === k}">${v}</button>`).join('')}</div>`}
-      <div class="pilulas" role="group" aria-label="Origem">${[['todos', 'Todos'], ['mesa', 'Mesas'], ['mensal', 'Mensalistas'], ['site', 'Só site'], ['balcao', 'Só balcão']].map(([k, v]) => `<button type="button" class="pilula" data-ori="${k}" aria-pressed="${filtro.origem === k}">${v}</button>`).join('')}</div>
-      ${comResumo && podeVer() ? `<button type="button" class="btn btn--preto btn--resumo" data-resumo>${IC.imp}Resumo da noite</button>` : ''}${comSelecao && souAdmin ? `<button type="button" class="btn btn--resumo btn--selecionar" data-selecionar aria-pressed="${selPed.on}">${svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}${selPed.on ? 'Sair da seleção' : 'Selecionar para excluir'}</button>` : ''}`;
+    const hoje = diaNoite(Date.now());
+    return `${!souAdmin ? '' : `<div class="pilulas" role="group" aria-label="Período (toque para marcar ou desmarcar)">${['hoje', 'ontem', '7', '30', 'mes', 'periodo', 'tudo'].map((k) => `<button type="button" class="pilula" data-per="${k}" aria-pressed="${filtro.pers.has(k)}">${PERIODOS[k]}</button>`).join('')}</div>
+      ${filtro.pers.has('periodo') ? `<div class="filtro-datas"><label>De<input type="date" data-pdata="de" value="${filtro.de}" max="${hoje}"></label><label>Até<input type="date" data-pdata="ate" value="${filtro.ate}" max="${hoje}"></label></div>` : ''}`}
+      <div class="pilulas" role="group" aria-label="Origem (toque para marcar ou desmarcar)">${[['todos', 'Todos'], ['mesa', 'Mesas'], ['mensal', 'Mensalistas'], ['site', 'Só site'], ['balcao', 'Só balcão']].map(([k, v]) => `<button type="button" class="pilula" data-ori="${k}" aria-pressed="${k === 'todos' ? !filtro.oris.size : filtro.oris.has(k)}">${v}</button>`).join('')}</div>
+      ${comResumo && podeVer() ? `<button type="button" class="btn btn--preto btn--resumo" data-resumo>${IC.imp}Resumo da noite</button>` : ''}${comSelecao && souAdmin ? `<button type="button" class="btn btn--perigo btn--selecionar" data-selecionar aria-pressed="${selPed.on}">${svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}${selPed.on ? 'Sair da seleção' : 'Excluir pedidos'}</button>` : ''}`;
   }
   function ligarFiltros(el) {
-    el.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => { filtro.periodo = b.dataset.per; rotear(); }));
-    el.querySelectorAll('[data-ori]').forEach((b) => b.addEventListener('click', () => { filtro.origem = b.dataset.ori; rotear(); }));
+    // Período: "Tudo" desmarca os outros e vice-versa; desmarcando o último, volta para "Tudo"
+    el.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => {
+      const k = b.dataset.per, P = filtro.pers;
+      if (k === 'tudo') { P.clear(); P.add('tudo'); }
+      else {
+        P.delete('tudo');
+        if (P.has(k)) P.delete(k); else P.add(k);
+        if (k === 'periodo' && P.has('periodo') && !filtro.de) { filtro.de = filtro.ate = diaNoite(Date.now()); }
+        if (!P.size) P.add('tudo');
+      }
+      chavePeriodo(); rotear();
+    }));
+    el.querySelectorAll('[data-pdata]').forEach((i) => i.addEventListener('change', () => {
+      filtro[i.dataset.pdata] = i.value;
+      if (filtro.de && filtro.ate && filtro.de > filtro.ate) [filtro.de, filtro.ate] = [filtro.ate, filtro.de];
+      chavePeriodo(); rotear();
+    }));
+    // Origem: "Todos" limpa as marcações; marcar várias soma (ex.: Mesas + Mensalistas)
+    el.querySelectorAll('[data-ori]').forEach((b) => b.addEventListener('click', () => {
+      const k = b.dataset.ori;
+      if (k === 'todos') filtro.oris.clear(); else if (filtro.oris.has(k)) filtro.oris.delete(k); else filtro.oris.add(k);
+      rotear();
+    }));
     el.querySelectorAll('[data-resumo]').forEach((b) => b.addEventListener('click', () => (liberado() ? abrirResumo() : pedirSenhaSensivel({ titulo: 'Resumo da noite', botao: 'Abrir o resumo', aprovada: abrirResumo }))));
   }
 
@@ -468,7 +510,7 @@
     const fat = lista.reduce((a, p) => a + n0(p.total), 0);
     const clientes = clientesDe(lista);
     const todos = clientesDe(await carregar('tudo'));
-    const ini = inicioPeriodo(filtro.periodo);
+    const ini = inicioPeriodo();
     const novos = ini ? todos.filter((c) => new Date(c.primeiro) >= ini).length : todos.length;
     const itens = itensDe(lista);
     const top = contar(itens, (it) => nomeItem(it), (it) => it.qtd).slice(0, 10);
@@ -487,7 +529,7 @@
 
     const recentes = abertos.concat(lista.slice(0, Math.max(5 - abertos.length, 0)));
     const picoH = horas.reduce((a, x) => (x[1] > a[1] ? x : a), horas[0]);
-    const per = esc(PERIODOS[filtro.periodo].toLowerCase());
+    const per = esc(rotuloPeriodo().toLowerCase());
     C().innerHTML = `
       <section class="faixa faixa--inicio">
         <div class="faixa__num">
@@ -545,7 +587,7 @@
   async function telaClientes() {
     carregando();
     const cs = clientesDe(porOrigem(await comMensalistas(await carregar(filtro.periodo))));
-    C().innerHTML = `<div class="topo"><div><h1>Clientes</h1><p>${cs.length} clientes · ${esc(PERIODOS[filtro.periodo])}</p></div></div>
+    C().innerHTML = `<div class="topo"><div><h1>Clientes</h1><p>${cs.length} clientes · ${esc(rotuloPeriodo())}</p></div></div>
       <label class="busca"><span class="sr">Pesquisar cliente</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" id="busca" placeholder="Pesquisar cliente: nome, telefone ou bairro" autocomplete="off"><button type="button" class="busca__limpar" id="buscaCliLimpar" aria-label="Limpar pesquisa" hidden>✕</button></label>
       <div class="topo">${filtrosHTML()}</div><div class="card" id="listaCli">${tabelaClientes(cs)}</div>`;
     ligarFiltros(C());
@@ -740,11 +782,11 @@
         }
         ps.push(...antigos.ps);
       }
-      const n = mesas.length + ps.length, per = PERIODOS[filtro.periodo];
+      const n = mesas.length + ps.length, per = rotuloPeriodo();
       $('#buscaLimpar').hidden = !termo;
       $('#pedResumo').textContent = termo
         ? `${n} ${n === 1 ? 'pedido encontrado' : 'pedidos encontrados'} para "${termo}"${antigos.ps.length ? '' : ' · ' + per}`
-        : (abertos.length ? `${abertos.length} ${filtro.origem === 'mensal' ? (abertos.length === 1 ? 'conta de mensalista aberta' : 'contas de mensalista abertas') : abertos.length === 1 ? 'mesa aberta' : 'mesas abertas'}${liberado() ? ', ' + brl(abertos.reduce((a, p) => a + n0(p.total), 0)) + ' até agora' : ''} · ` : '') + `${fechados.length} ${fechados.length === 1 ? 'pedido' : 'pedidos'} · ${per}`;
+        : (abertos.length ? `${abertos.length} ${filtro.oris.size === 1 && filtro.oris.has('mensal') ? (abertos.length === 1 ? 'conta de mensalista aberta' : 'contas de mensalista abertas') : abertos.length === 1 ? 'mesa aberta' : 'mesas abertas'}${liberado() ? ', ' + brl(abertos.reduce((a, p) => a + n0(p.total), 0)) + ' até agora' : ''} · ` : '') + `${fechados.length} ${fechados.length === 1 ? 'pedido' : 'pedidos'} · ${per}`;
       // Comandas em aberto sempre na frente, da que espera há mais tempo para a mais nova
       const lista = mesas.concat(ps.slice(0, 300));
       $('#varal').innerHTML = lista.length ? lista.map(cardPedido).join('')
