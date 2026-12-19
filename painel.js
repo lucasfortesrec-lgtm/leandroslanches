@@ -1126,6 +1126,20 @@
   const viasDe = (p) => VIAS.filter((v) => v !== 'delivery' || p.recebimento === 'Entrega');
   const viasHtml = (p, vias) => vias.map((v, i) => `<div class="c-bloco${i ? ' c-bloco--seguinte' : ''}">${comandaHtml(p, v)}</div>`).join('');
   const linhasDesconto = (p) => (n0(p.desconto) > 0 ? `<p class="c-linha"><span>Subtotal</span><b>${brl(n0(p.total) + n0(p.desconto))}</b></p><p class="c-linha"><span>Desconto</span><b>− ${brl(p.desconto)}</b></p>` : '');
+  // Pagamento na comanda, igual em todas as vias: cada forma com o valor, dinheiro em espécie e troco
+  // (na via do entregador, um lembrete embaixo do Pix e do cartão)
+  function blocoPagamento(p, entregador) {
+    if (p.aberto) return '<p class="c-troco">CONTA EM ABERTO</p>';
+    const partes = Array.isArray(p.pagamentos) && p.pagamentos.length ? p.pagamentos : (p.pagamento ? [{ forma: p.pagamento, valor: p.total }] : []);
+    if (!partes.length) return '';
+    const nota = (f) => (!entregador ? '' : f === 'Pix' ? 'Confirmar se já foi pago' : f === 'Dinheiro' ? '' : 'Levar maquininha');
+    const parteDin = partes.filter((x) => x.forma === 'Dinheiro').reduce((a, x) => a + n0(x.valor), 0);
+    const rec = n0(p.valor_pago) || parteDin, troco = n0(p.troco) > 0 ? n0(p.troco) : Math.max(0, r2(rec - parteDin));
+    const levar = entregador || p.recebimento === 'Entrega';
+    return `<p class="c-tit">${partes.length > 1 ? 'PAGAMENTO DIVIDIDO' : 'PAGAMENTO'}</p>` +
+      partes.map((x) => `<p class="c-linha"><span>${esc(x.forma)}</span><b>${brl(x.valor)}</b></p>${nota(x.forma) ? `<p class="c-sub c-obs">${nota(x.forma)}</p>` : ''}`).join('') +
+      (parteDin > 0 ? `<p class="c-linha"><span>Din. Espécie</span><b>${brl(rec)}</b></p><p class="c-troco">${troco > 0 ? (levar ? 'LEVAR TROCO: ' : 'TROCO: ') + brl(troco) : 'SEM TROCO'}</p>` : '');
+  }
   function comandaHtml(p, via) {
     if (via === 'resumo') return p.html;
     if (via === 'delivery') return comandaDelivery(p);
@@ -1140,10 +1154,6 @@
       return `<div class="c-item"><p class="c-nome"><span class="c-qtd">${esc(it.qtd)}x</span> ${esc(nomeItem(it).toUpperCase())}</p>${sub.join('')}${completa ? `<p class="c-preco">${brl(it.subtotal)}</p>` : ''}</div>`;
     }).join('');
     const entrega = p.recebimento === 'Entrega';
-    const pags = Array.isArray(p.pagamentos) && p.pagamentos.length > 1
-      ? p.pagamentos.map((x) => `<p class="c-linha"><span>${esc(x.forma)}</span><b>${brl(x.valor)}</b></p>`).join('')
-      : `<p class="c-linha"><span>${esc(p.pagamento)}</span><b>${brl(p.total)}</b></p>`;
-    const din = formasDe(p).includes('Dinheiro') && p.valor_pago;
     return `<p class="c-dest">${NOME_VIA[via].toUpperCase()}</p><p class="c-loja">LEANDRO'S LANCHES</p>
       <p class="c-num">PEDIDO #${esc(p.numero)}</p>${p.acrescimo ? '<p class="c-alt">ACRÉSCIMO</p>' : ''}${p.alterado ? '<p class="c-alt">PEDIDO ALTERADO</p>' : ''}
       <p class="c-modo">${entrega ? 'ENTREGA' : p.recebimento === 'Mesa' ? 'MESA' + (p.mesa ? ' ' + esc(p.mesa) : '') : 'RETIRADA'}</p>
@@ -1155,17 +1165,12 @@
       ${p.molhos && p.molhos.length ? `<hr><p class="c-tit">MOLHOS</p><p class="c-sub">${esc(molhosTxt(p))}</p>` : ''}
       ${p.observacao ? `<hr><p class="c-tit">OBSERVAÇÃO</p><p>${esc(p.observacao)}</p>` : ''}
       ${completa ? `<hr>${linhasDesconto(p)}<p class="c-total"><span>TOTAL</span><span>${brl(p.total)}</span></p>
-      ${p.aberto ? '<p class="c-troco">CONTA EM ABERTO</p>' : (Array.isArray(p.pagamentos) && p.pagamentos.length > 1 ? '<p class="c-tit">PAGAMENTO DIVIDIDO</p>' : '<p class="c-tit">PAGAMENTO</p>') + pags}
-      ${din ? `<p class="c-linha"><span>Din. Espécie</span><b>${brl(p.valor_pago)}</b></p><p class="c-troco">${p.troco > 0 ? (entrega ? 'LEVAR TROCO: ' : 'TROCO: ') + brl(p.troco) : 'SEM TROCO'}</p>` : ''}
+      ${blocoPagamento(p)}
       <p class="c-fim">Obrigado pela preferência!</p>` : ''}
       <p class="c-corte">- - - - - corte aqui - - - - -</p>`;
   }
   // Via do entregador: endereço em destaque, itens resumidos para conferir e quanto receber em cada forma
   function comandaDelivery(p) {
-    const partes = Array.isArray(p.pagamentos) && p.pagamentos.length ? p.pagamentos : [{ forma: p.pagamento, valor: p.total }];
-    const din = partes.some((x) => x.forma === 'Dinheiro') && p.valor_pago;
-    const nota = (f) => (f === 'Pix' ? 'Confirmar se já foi pago' : f === 'Dinheiro' ? '' : 'Levar maquininha');
-    const nomeForma = (f) => (f === 'Débito' || f === 'Crédito' ? 'Cartão de ' + f.toLowerCase() : f);
     return `<p class="c-dest">DELIVERY</p><p class="c-loja">LEANDRO'S LANCHES</p>
       <p class="c-num">PEDIDO #${esc(p.numero)}</p>${p.alterado ? '<p class="c-alt">PEDIDO ALTERADO</p>' : ''}
       <p class="c-data">${dataBR(p.criado_em)} às ${horaBR(p.criado_em)}</p>
@@ -1175,8 +1180,7 @@
       <hr><p class="c-tit">CONFERIR ITENS</p>${(p.itens || []).map((it) => `<p class="c-conf">${esc(it.qtd)}x ${esc(nomeItem(it))}</p>`).join('')}
       ${p.molhos && p.molhos.length ? `<p class="c-conf">Molhos: ${esc(molhosTxt(p))}</p>` : ''}
       <hr>${linhasDesconto(p)}<p class="c-total"><span>TOTAL</span><span>${brl(p.total)}</span></p>
-      <p class="c-tit">${partes.length > 1 ? 'PAGAMENTO DIVIDIDO' : 'PAGAMENTO'}</p>${partes.map((x) => `<p class="c-linha"><span>${esc(nomeForma(x.forma))}</span><b>${brl(x.valor)}</b></p>${nota(x.forma) ? `<p class="c-sub c-obs">${nota(x.forma)}</p>` : ''}`).join('')}
-      ${din ? `<p class="c-linha"><span>Din. Espécie</span><b>${brl(p.valor_pago)}</b></p><p class="c-troco">${p.troco > 0 ? 'LEVAR TROCO: ' + brl(p.troco) : 'SEM TROCO'}</p>` : ''}
+      ${blocoPagamento(p, true)}
       <p class="c-corte">- - - - - corte aqui - - - - -</p>`;
   }
   const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 13.5px/1.25 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .8mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 2mm 0; } .comanda .c-dest { text-align: center; font-size: 18px; font-weight: 900; letter-spacing: 0; white-space: nowrap; border-bottom: 3px solid #000; padding-bottom: .8mm; margin-bottom: 1.5mm; } .comanda .c-rua { font-size: 18px; font-weight: 900; } .comanda .c-fone { font-size: 16px; } .comanda .c-conf { font-size: 14.5px; } .comanda .c-alt { text-align: center; font-size: 16px; font-weight: 900; margin: 1mm 0; } .comanda .c-loja { text-align: center; font-size: 14px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 18px; white-space: nowrap; letter-spacing: -.2px; font-weight: 900; padding: 0; margin: 1mm 0; } .comanda .c-modo { text-align: center; font-size: 20px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 12.5px; } .comanda .c-cli { font-size: 17px; font-weight: 900; } .comanda .c-end { font-size: 15px; } .comanda .c-tit { font-size: 12.5px; letter-spacing: 1px; margin-bottom: 1.2mm; } .comanda .c-item { margin-bottom: 2mm; } .comanda .c-nome { font-size: 16px; font-weight: 900; } .comanda .c-qtd { font-size: 17.5px; } .comanda .c-sub { font-size: 14px; padding-left: 1.5mm; } .comanda .c-sem { border: 2px solid #000; font-weight: 900; padding: .4mm 1mm; margin-left: 0; } .comanda .c-obs { font-style: italic; } .comanda .c-preco { text-align: right; font-size: 13.5px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 21px; font-weight: 900; margin: 1mm 0 2mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 15px; } .comanda .c-linha b { white-space: nowrap; } .comanda .c-total span { white-space: nowrap; } .comanda .c-dest--resumo { font-size: 16px; letter-spacing: -.2px; } .comanda .c-total--liq { font-size: 18px; gap: 2mm; } .comanda .c-linha small { font-size: 12px; } .comanda .c-linha--soma { border-top: 2px solid #000; padding-top: .8mm; margin-top: 1mm; font-weight: 900; } .comanda .c-troco { text-align: center; white-space: nowrap; font-size: 14px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; margin-top: 1.5mm; } .comanda .c-fim { text-align: center; font-size: 12.5px; margin-top: 4mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin: 10mm 0 0; } .comanda .c-bloco { padding: 10mm 0 0; } .comanda .c-bloco--seguinte { break-before: avoid; }`;

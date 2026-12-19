@@ -657,3 +657,6 @@ td.oculto { color: #8A867C; letter-spacing: .06em; }
 .cli-modal__aviso { margin: 0; padding: 12px 14px; border-radius: 12px; background: #FDE4E1; color: var(--vermelho); font-size: 14px; }
 .cli-modal__grade .campo input { background: #fff; color: var(--preto); border: 2px solid var(--preto); border-radius: 12px; padding: 0 12px; font: 700 15px inherit; font-family: inherit; }
 .cli-modal__cep { margin: 0; align-self: end; padding-bottom: 12px; font-size: 13px; font-weight: 700; color: var(--verde); } .cli-modal__cep.erro { color: var(--vermelho); }
+
+.cli-modal__perigo { justify-items: start; }
+.cli-modal__perigo #cliExcluir { min-height: 34px; padding: 0 12px; font-size: 12px; border-width: 1.5px; }
