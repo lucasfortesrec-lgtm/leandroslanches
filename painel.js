@@ -1612,12 +1612,15 @@
         <td style="white-space:nowrap"><button type="button" class="btn" data-ulink="${u.user_id}">${u.ativo ? 'Enviar link de nova senha' : 'Reenviar convite'}</button></td>
         <td class="num" style="white-space:nowrap;padding-left:40px">${u.eu ? '' : `<button type="button" class="btn btn--perigo" data-urem="${u.user_id}">Remover</button>`}</td></tr>`).join('')}
       </tbody></table></div></div>
-      <div class="card" id="cardSim"><h2>Dados de simulação</h2><p class="vazio" id="simInfo">Contando…</p>
+      <div class="card" id="cardSim" hidden><h2>Dados de simulação</h2><p class="vazio" id="simInfo">Contando…</p>
         <button type="button" class="btn btn--perigo" id="btnSim" hidden style="margin-top:12px">Apagar dados de simulação</button></div>`;
     (async () => {
-      const { count } = await sb.from('pedidos').select('id', { count: 'exact', head: true }).like('numero', 'SIM-%');
-      $('#simInfo').textContent = count ? count + ' pedidos de teste (número começando com SIM-) estão nas métricas. Apague antes de começar a usar de verdade.' : 'Nenhum pedido de teste no banco.';
-      $('#btnSim').hidden = !count;
+      // O cartão só aparece enquanto existir pedido de simulação; depois de apagados, ele some de vez
+      const { count, error } = await sb.from('pedidos').select('id', { count: 'exact', head: true }).like('numero', 'SIM-%');
+      if (error || !count || !$('#cardSim')) return;
+      $('#cardSim').hidden = false;
+      $('#simInfo').textContent = count + ' pedidos de teste (número começando com SIM-) estão nas métricas. Apague antes de começar a usar de verdade.';
+      $('#btnSim').hidden = false;
     })();
     $('#btnSim').addEventListener('click', async () => {
       const b = $('#btnSim');
@@ -1625,7 +1628,7 @@
       b.disabled = true;
       const { error } = await sb.from('pedidos').delete().like('numero', 'SIM-%');
       if (error) { b.disabled = false; return aviso('Não foi possível apagar: ' + error.message); }
-      cache = {}; aviso('Dados de simulação apagados.'); telaUsuarios();
+      cache = {}; achados.clear(); aviso('Dados de simulação apagados de todo o sistema.'); $('#cardSim').remove();
     });
     $('#formVirada').addEventListener('submit', async (ev) => {
       ev.preventDefault();
