@@ -1078,7 +1078,7 @@
     ['fat', 'Valor bruto, descontos e líquido'], ['qtd', 'Quantidade de pedidos'], ['ticket', 'Ticket médio'],
     ['formas', 'Quanto entrou em cada forma de pagamento'], ['dinheiro', 'Dinheiro: recebido e troco'], ['desc', 'Descontos dados'],
     ['receb', 'Entrega, retirada e mesa'], ['origem', 'Site e balcão'], ['itens', 'Itens vendidos'], ['adic', 'Adicionais vendidos'],
-    ['horas', 'Primeiro e último pedido'], ['abertas', 'Mesas ainda abertas'], ['lista', 'Lista dos pedidos']
+    ['horas', 'Primeiro e último pedido'], ['abertas', 'Mesas ainda abertas'], ['mensal', 'Mensalistas: em aberto e pago'], ['lista', 'Lista dos pedidos']
   ];
   const RES_KEY = 'll_resumo_op';
   const isoNoite = (t) => noite(t).toLocaleDateString('en-CA', { timeZone: TZ });
@@ -1099,8 +1099,8 @@
     }
     return todos.filter((p) => !/^SIM-/.test(p.numero || ''));
   }
-  function resumoHtml(de0, ate0, todos, op) {
-    const ps = todos.filter((p) => !p.aberto), abertas = todos.filter((p) => p.aberto);
+  function resumoHtml(de0, ate0, todos, op, contasMensal) {
+    const ps = todos.filter((p) => !p.aberto), abertas = todos.filter((p) => p.aberto && !ehMensal(p));
     const fat = ps.reduce((a, p) => a + n0(p.total), 0), n = ps.length;
     const L = (a, b) => `<p class="c-linha"><span>${esc(a)}</span><b>${esc(b)}</b></p>`;
     const T = (t) => `<hr><p class="c-tit">${t}</p>`;
@@ -1155,6 +1155,11 @@
       h += T('ADICIONAIS') + (ad.map(([k, q]) => `<p class="c-conf">${esc(q)}x ${esc(k)}</p>`).join('') || '<p>Nenhum</p>');
     }
     if (op.has('horas') && ps.length) h += T('HORÁRIOS') + L('Primeiro pedido', (umaNoite ? '' : dataBR(ps[0].criado_em).slice(0, 5) + ' ') + horaBR(ps[0].criado_em)) + L('Último pedido', (umaNoite ? '' : dataBR(ps[ps.length - 1].criado_em).slice(0, 5) + ' ') + horaBR(ps[ps.length - 1].criado_em));
+    if (op.has('mensal')) { // em aberto: todas as contas de mensalista abertas agora; pago: as que foram pagas no período
+      const ab = contasMensal || [], pagos = ps.filter(ehMensal);
+      h += T('MENSALISTAS') + L('Em aberto', brl(ab.reduce((a2, p) => a2 + n0(p.total), 0))) + L('Contas abertas', ab.length)
+        + L('Pago', brl(pagos.reduce((a2, p) => a2 + n0(p.total), 0))) + L('Contas pagas', pagos.length);
+    }
     if (op.has('abertas')) h += T('MESAS AINDA ABERTAS') + (abertas.map((p) => L(nomeMesa(p), brl(p.total))).join('') || '<p>Nenhuma</p>');
     if (op.has('lista')) h += T('PEDIDOS') + (ps.map((p) => L('#' + p.numero + ' ' + (umaNoite ? '' : dataBR(p.criado_em).slice(0, 5) + ' ') + horaBR(p.criado_em), brl(p.total))).join('') || '<p>Nenhum</p>');
     return h + '<p class="c-corte">- - - - - corte aqui - - - - -</p>';
@@ -1162,7 +1167,7 @@
   async function abrirResumo() {
     if ($('#resumoNoite')) return;
     const op = resumoEscolhas(), hoje = isoNoite(Date.now());
-    let de0 = hoje, ate0 = hoje, todos = [];
+    let de0 = hoje, ate0 = hoje, todos = [], contasMensal = [];
     const fundo = document.createElement('div');
     fundo.className = 'trava'; fundo.id = 'resumoNoite';
     fundo.innerHTML = `<div class="trava__card resumo" role="dialog" aria-modal="true" aria-labelledby="resumoTit">
@@ -1184,11 +1189,11 @@
     fundo.addEventListener('click', (e) => { if (e.target === fundo || e.target.closest('.trava__x')) fechar(); });
     fundo.querySelector('.trava__x').focus();
     const marcadas = () => new Set([...fundo.querySelectorAll('.resumo__lista input:checked')].map((i) => i.value));
-    const desenhar = () => { $('#resumoPrevia').innerHTML = resumoHtml(de0, ate0, todos, marcadas()); };
+    const desenhar = () => { $('#resumoPrevia').innerHTML = resumoHtml(de0, ate0, todos, marcadas(), contasMensal); };
     async function carregarNoite() {
       $('#resumoPrevia').innerHTML = '<p>Carregando…</p>';
       const pedido = de0 + ate0;
-      try { const r = await pedidosDaNoite(de0, ate0); if (pedido !== de0 + ate0) return; todos = r; desenhar(); } catch (e) { $('#resumoPrevia').innerHTML = '<p>Não foi possível carregar. Confira a internet.</p>'; }
+      try { const [r, ab] = await Promise.all([pedidosDaNoite(de0, ate0), carregarAbertos()]); if (pedido !== de0 + ate0) return; todos = r; contasMensal = ab.filter(ehMensal); desenhar(); } catch (e) { $('#resumoPrevia').innerHTML = '<p>Não foi possível carregar. Confira a internet.</p>'; }
     }
     fundo.querySelector('.resumo__lista').addEventListener('change', () => { try { localStorage.setItem(RES_KEY, JSON.stringify([...marcadas()])); } catch (e) { /* */ } desenhar(); });
     fundo.querySelectorAll('[data-todos]').forEach((b) => b.addEventListener('click', () => { fundo.querySelectorAll('.resumo__lista input').forEach((i) => { i.checked = b.dataset.todos === '1'; }); fundo.querySelector('.resumo__lista').dispatchEvent(new Event('change')); }));
@@ -1207,7 +1212,7 @@
     }));
     $('#resumoImp').addEventListener('click', () => {
       if (!marcadas().size) return aviso('Marque pelo menos um item para imprimir.');
-      imprimir({ numero: 'Resumo', html: resumoHtml(de0, ate0, todos, marcadas()) }, ['resumo'], true);
+      imprimir({ numero: 'Resumo', html: resumoHtml(de0, ate0, todos, marcadas(), contasMensal) }, ['resumo'], true);
     });
     carregarNoite();
   }
