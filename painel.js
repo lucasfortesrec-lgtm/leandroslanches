@@ -372,10 +372,10 @@
     const soma = pares.reduce((a, p) => a + p[1], 0) || 1;
     return '<div class="colunas">' + pares.map(([nome, v]) => `<div class="coluna"><b data-dica="${v} ${v === 1 ? 'pedido' : 'pedidos'} · ${Math.round(v / soma * 100)}%">${v || ''}</b><div class="coluna__barra${v === max && v ? ' pico' : ''}" style="height:calc(var(--alt, 130px) * ${(v / max).toFixed(3)})"></div><span>${esc(nome)}</span></div>`).join('') + '</div>';
   }
-  function filtrosHTML(comResumo) {
+  function filtrosHTML(comResumo, comSelecao) {
     return `${!souAdmin ? '' : `<div class="pilulas" role="group" aria-label="Período">${['hoje', '7', '30', 'mes', 'tudo'].map((k) => [k, PERIODOS[k]]).map(([k, v]) => `<button type="button" class="pilula" data-per="${k}" aria-pressed="${filtro.periodo === k}">${v}</button>`).join('')}</div>`}
       <div class="pilulas" role="group" aria-label="Origem">${[['todos', 'Todos'], ['mesa', 'Mesas'], ['site', 'Só site'], ['balcao', 'Só balcão']].map(([k, v]) => `<button type="button" class="pilula" data-ori="${k}" aria-pressed="${filtro.origem === k}">${v}</button>`).join('')}</div>
-      ${comResumo && podeVer() ? `<button type="button" class="btn btn--preto btn--resumo" data-resumo>${IC.imp}Resumo da noite</button>` : ''}`;
+      ${comResumo && podeVer() ? `<button type="button" class="btn btn--preto btn--resumo" data-resumo>${IC.imp}Resumo da noite</button>` : ''}${comSelecao && souAdmin ? `<button type="button" class="btn btn--resumo btn--selecionar" data-selecionar aria-pressed="${selPed.on}">${svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}${selPed.on ? 'Sair da seleção' : 'Selecionar para excluir'}</button>` : ''}`;
   }
   function ligarFiltros(el) {
     el.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => { filtro.periodo = b.dataset.per; rotear(); }));
@@ -708,13 +708,15 @@
     return t.split(/\s+/).every((w) => texto.includes(w.replace(/^#/, ''))) ||
       (dig.length >= 3 && (String(p.cliente_tel || '').includes(dig) || String(p.numero || '').replace(/\D/g, '') === dig));
   }
+  const selPed = { on: false, ids: new Set() };
   async function telaPedidos() {
     carregando();
     const abertos = porOrigem(await carregarAbertos());
     const fechados = porOrigem(await carregar(filtro.periodo));
     C().innerHTML = `<section class="faixa"><div><h1>Pedidos</h1><p id="pedResumo"></p></div>
         <div class="faixa__busca"><label class="busca"><span class="sr">Pesquisar pedido</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" id="buscaPedido" placeholder="${souAdmin ? 'Número, nome, mesa, telefone, bairro ou item' : 'Pedido de hoje ou nº completo'}" autocomplete="off" value="${esc(filtro.busca || '')}"><button type="button" class="busca__limpar" id="buscaLimpar" aria-label="Limpar pesquisa" hidden>✕</button></label>
-        <div class="faixa__filtros">${filtrosHTML(true)}</div></div></section>
+        <div class="faixa__filtros">${filtrosHTML(true, true)}</div></div></section>
+      <div class="selbar" id="selBar" hidden></div>
       <div id="varal" class="varal"></div>`;
     ligarFiltros(C());
     let antigos = { cod: '', ps: [], estado: '' }; // conta comum: pedido de outra data achado pelo número completo
@@ -743,7 +745,45 @@
         : termo ? `<p class="vazio">Nenhum pedido encontrado para "${esc(termo)}" em ${esc(per.toLowerCase())}.${filtro.periodo !== 'tudo' ? ' Tente o período "Tudo".' : ''}</p>`
         : '<p class="vazio">Nenhum pedido no período.</p>';
       ligarVaral(lista);
+      desenharSelecao(lista);
     }
+    // Seleção para excluir: toque nas comandas para marcar; a barra mostra quantas e apaga de uma vez
+    function desenharSelecao(lista) {
+      const v = $('#varal'), bar = $('#selBar');
+      v.classList.toggle('varal--sel', selPed.on);
+      bar.hidden = !selPed.on;
+      const ids = new Set(lista.map((p) => p.id));
+      [...selPed.ids].forEach((id) => { if (!ids.has(id)) selPed.ids.delete(id); }); // some da lista (filtro/busca): sai da seleção
+      v.querySelectorAll('[data-abrir]').forEach((c) => { c.classList.toggle('cmd--marcada', selPed.ids.has(c.dataset.abrir)); c.setAttribute('aria-pressed', String(selPed.ids.has(c.dataset.abrir))); });
+      if (!selPed.on) return;
+      const n = selPed.ids.size, todos = lista.length && n === lista.length;
+      const soma = lista.filter((p) => selPed.ids.has(p.id)).reduce((a, p) => a + n0(p.total), 0);
+      bar.innerHTML = `<div class="selbar__info"><b>${n}</b> ${n === 1 ? 'pedido selecionado' : 'pedidos selecionados'}${n && liberado() ? ' · ' + brl(soma) : ''}<small>Toque nas comandas para marcar ou desmarcar.</small></div>
+        <div class="selbar__acoes"><button type="button" class="btn" id="selTodos" ${lista.length ? '' : 'disabled'}>${todos ? 'Desmarcar todos' : `Selecionar todos (${lista.length})`}</button>
+        <button type="button" class="btn" id="selSair">Cancelar</button></div>
+        <button type="button" class="btn btn--perigo" id="selApagar" ${n ? '' : 'disabled'}>Excluir ${n || ''} ${n === 1 ? 'pedido' : 'pedidos'}</button>`;
+      $('#selTodos').addEventListener('click', () => { if (todos) selPed.ids.clear(); else lista.forEach((p) => selPed.ids.add(p.id)); desenharSelecao(lista); });
+      $('#selSair').addEventListener('click', () => { selPed.on = false; selPed.ids.clear(); rotear(); });
+      const ap = $('#selApagar');
+      ap.addEventListener('click', async () => {
+        if (!ap.classList.contains('conf')) { ap.classList.add('conf'); ap.textContent = `Confirmar: apagar ${n} ${n === 1 ? 'pedido' : 'pedidos'}? Não dá para desfazer`; setTimeout(() => { if (ap.isConnected) desenharSelecao(lista); }, 5000); return; }
+        ap.disabled = true; ap.textContent = 'Apagando…';
+        const { error } = await sb.from('pedidos').delete().in('id', [...selPed.ids]);
+        if (error) { aviso('Não foi possível apagar: ' + error.message); return desenharSelecao(lista); }
+        cache = {}; aviso(`${n} ${n === 1 ? 'pedido apagado' : 'pedidos apagados'}.`);
+        selPed.on = false; selPed.ids.clear(); rotear();
+      });
+    }
+    // Em modo de seleção, tocar na comanda marca em vez de abrir (vale também para os botões dela)
+    $('#varal').addEventListener('click', (e) => {
+      if (!selPed.on) return;
+      const c = e.target.closest('[data-abrir]'); if (!c) return;
+      e.preventDefault(); e.stopPropagation();
+      const id = c.dataset.abrir;
+      if (selPed.ids.has(id)) selPed.ids.delete(id); else selPed.ids.add(id);
+      desenhar();
+    }, true);
+    C().querySelectorAll('[data-selecionar]').forEach((b) => b.addEventListener('click', () => { selPed.on = !selPed.on; selPed.ids.clear(); rotear(); }));
     const campo = $('#buscaPedido');
     let t;
     campo.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { filtro.busca = campo.value; desenhar(); }, 150); });
@@ -1750,6 +1790,7 @@
   function rotear() {
     if (!sessao) return;
     const h = location.hash.replace(/^#/, '') || '/';
+    if (h !== '/pedidos') { selPed.on = false; selPed.ids.clear(); } // saiu de Pedidos: sai da seleção
     const nome = h.startsWith('/cliente/') ? 'clientes' : (h.startsWith('/editar/') || h.startsWith('/adicionar/') || h.startsWith('/pedido/')) ? 'pedidos' : (h.slice(1) || 'inicio');
     document.querySelectorAll('[data-rota]').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));
     document.body.classList.toggle('tela-balcao', nome === 'balcao' || h.startsWith('/editar/') || h.startsWith('/adicionar/'));
