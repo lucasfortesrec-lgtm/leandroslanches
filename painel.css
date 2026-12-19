@@ -596,3 +596,5 @@ td.oculto { color: #8A867C; letter-spacing: .06em; }
   .trava__card.resumo { flex-direction: column; align-items: stretch; }
   .resumo__papel { align-self: center; }
 }
+.resumo__datas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.resumo__datas .campo input { width: 100%; }

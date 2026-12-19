@@ -791,8 +791,8 @@
 
   // ---------- Resumo da noite: marca o que entra, confere na tela e imprime na térmica ----------
   const RESUMO_OP = [
-    ['fat', 'Faturamento total'], ['qtd', 'Quantidade de pedidos'], ['ticket', 'Ticket médio'],
-    ['formas', 'Valor por forma de pagamento'], ['dinheiro', 'Dinheiro: recebido e troco'], ['desc', 'Descontos dados'],
+    ['fat', 'Valor bruto, descontos e líquido'], ['qtd', 'Quantidade de pedidos'], ['ticket', 'Ticket médio'],
+    ['formas', 'Quanto entrou em cada forma de pagamento'], ['dinheiro', 'Dinheiro: recebido e troco'], ['desc', 'Descontos dados'],
     ['receb', 'Entrega, retirada e mesa'], ['origem', 'Site e balcão'], ['itens', 'Itens vendidos'], ['adic', 'Adicionais vendidos'],
     ['horas', 'Primeiro e último pedido'], ['abertas', 'Mesas ainda abertas'], ['lista', 'Lista dos pedidos']
   ];
@@ -802,8 +802,9 @@
     try { const v = JSON.parse(localStorage.getItem(RES_KEY) || 'null'); if (Array.isArray(v)) return new Set(v); } catch (e) { /* */ }
     return new Set(['fat', 'qtd', 'ticket', 'formas', 'dinheiro', 'desc', 'receb', 'itens']);
   }
-  async function pedidosDaNoite(iso) {
-    const ini = new Date(Date.parse(iso + 'T00:00:00-03:00') + virada * 36e5), fim = new Date(ini.getTime() + 864e5);
+  // Da noite "de" até a noite "ate" (cada noite vai da hora da virada até a virada seguinte)
+  async function pedidosDaNoite(de0, ate0) {
+    const ini = new Date(Date.parse(de0 + 'T00:00:00-03:00') + virada * 36e5), fim = new Date(Date.parse(ate0 + 'T00:00:00-03:00') + virada * 36e5 + 864e5);
     let todos = [], de = 0;
     for (;;) {
       const { data, error } = await sb.from('pedidos').select('*').gte('criado_em', ini.toISOString()).lt('criado_em', fim.toISOString()).order('criado_em').range(de, de + 999);
@@ -814,31 +815,39 @@
     }
     return todos.filter((p) => !/^SIM-/.test(p.numero || ''));
   }
-  function resumoHtml(iso, todos, op) {
+  function resumoHtml(de0, ate0, todos, op) {
     const ps = todos.filter((p) => !p.aberto), abertas = todos.filter((p) => p.aberto);
     const fat = ps.reduce((a, p) => a + n0(p.total), 0), n = ps.length;
     const L = (a, b) => `<p class="c-linha"><span>${esc(a)}</span><b>${esc(b)}</b></p>`;
     const T = (t) => `<hr><p class="c-tit">${t}</p>`;
     const partesDe = (p) => (Array.isArray(p.pagamentos) && p.pagamentos.length ? p.pagamentos : [{ forma: p.pagamento || 'Sem forma', valor: p.total }]);
     const somaPor = (lista, k, v) => { const m = new Map(); lista.forEach((x) => { const c = k(x); m.set(c, (m.get(c) || 0) + v(x)); }); return [...m]; };
-    const [a, m, d] = iso.split('-');
-    let h = `<p class="c-dest">RESUMO DA NOITE</p><p class="c-loja">LEANDRO'S LANCHES</p><p class="c-num">${d}/${m}/${a}</p>
+    const br = (x) => x.split('-').reverse().join('/'), umaNoite = de0 === ate0;
+    let h = `<p class="c-dest c-dest--resumo">${umaNoite ? 'RESUMO DA NOITE' : 'RESUMO'}</p><p class="c-loja">LEANDRO'S LANCHES</p><p class="c-num">${umaNoite ? br(de0) : br(de0).slice(0, 5) + ' a ' + br(ate0)}</p>
       <p class="c-data">Impresso em ${dataBR(Date.now()).slice(0, 5)} às ${horaBR(Date.now())}</p>`;
     if (op.has('fat') || op.has('qtd') || op.has('ticket')) {
       h += T('GERAL');
-      if (op.has('fat')) h += `<p class="c-total"><span>TOTAL</span><span>${brl(fat)}</span></p>`;
+      // Bruto: soma dos pedidos antes dos descontos; líquido: o que entrou de fato (o total de cada pedido já vem com o desconto)
+      const descT = ps.reduce((a2, p) => a2 + n0(p.desconto), 0);
+      if (op.has('fat')) h += L('Valor bruto', brl(fat + descT)) + L('Descontos', (descT ? '− ' : '') + brl(descT)) + `<p class="c-total c-total--liq"><span>LÍQUIDO</span><span>${brl(fat)}</span></p>`;
       if (op.has('qtd')) h += L('Pedidos', n);
       if (op.has('ticket')) h += L('Ticket médio', brl(n ? fat / n : 0));
     }
     if (op.has('formas')) {
-      h += T('POR FORMA DE PAGAMENTO');
-      const f = somaPor([].concat(...ps.map(partesDe)), (x) => x.forma, (x) => n0(x.valor));
-      h += FORMAS.concat(f.map((x) => x[0]).filter((x) => !FORMAS.includes(x))).map((k) => { const x = f.find((y) => y[0] === k); return x ? L(k, brl(x[1])) : ''; }).join('') || L('Sem vendas', '—');
+      // Quanto entrou em cada forma (pagamento dividido conta a parte de cada uma), sempre as quatro, mesmo zeradas
+      h += T('PAGAMENTOS');
+      const tudo = [].concat(...ps.map(partesDe)), nomes = {};
+      const outras = [...new Set(tudo.map((x) => x.forma))].filter((x) => !FORMAS.includes(x));
+      h += FORMAS.concat(outras).map((k) => {
+        const l = tudo.filter((x) => x.forma === k);
+        return `<p class="c-linha"><span>${esc(nomes[k] || k)}${l.length ? ` <small>(${l.length})</small>` : ''}</span><b>${brl(l.reduce((a2, x) => a2 + n0(x.valor), 0))}</b></p>`;
+      }).join('');
+      h += `<p class="c-linha c-linha--soma"><span>Total</span><b>${brl(tudo.reduce((a2, x) => a2 + n0(x.valor), 0))}</b></p>`;
     }
     if (op.has('dinheiro')) {
       const din = ps.filter((p) => formasDe(p).includes('Dinheiro'));
       const vendas = din.reduce((s, p) => s + n0((partesDe(p).find((x) => x.forma === 'Dinheiro') || {}).valor), 0);
-      h += T('DINHEIRO') + L('Vendas', brl(vendas)) + L('Recebido', brl(din.reduce((s, p) => s + n0(p.valor_pago || 0), 0) || vendas)) + L('Troco dado', brl(din.reduce((s, p) => s + n0(p.troco), 0)));
+      h += T('DINHEIRO') + L('Vendas', brl(vendas)) + L('Recebido', brl(din.reduce((s, p) => s + (n0(p.valor_pago) || n0((partesDe(p).find((x) => x.forma === 'Dinheiro') || {}).valor)), 0))) + L('Troco dado', brl(din.reduce((s, p) => s + n0(p.troco), 0)));
     }
     if (op.has('desc')) {
       const cd = ps.filter((p) => n0(p.desconto) > 0);
@@ -861,21 +870,22 @@
       const ad = contar([].concat(...itensDe(ps).map((x) => (x.adicionais || []).map((nome) => ({ nome, q: x.qtd })))), (x) => x.nome, (x) => x.q);
       h += T('ADICIONAIS') + (ad.map(([k, q]) => `<p class="c-conf">${esc(q)}x ${esc(k)}</p>`).join('') || '<p>Nenhum</p>');
     }
-    if (op.has('horas') && ps.length) h += T('HORÁRIOS') + L('Primeiro pedido', horaBR(ps[0].criado_em)) + L('Último pedido', horaBR(ps[ps.length - 1].criado_em));
+    if (op.has('horas') && ps.length) h += T('HORÁRIOS') + L('Primeiro pedido', (umaNoite ? '' : dataBR(ps[0].criado_em).slice(0, 5) + ' ') + horaBR(ps[0].criado_em)) + L('Último pedido', (umaNoite ? '' : dataBR(ps[ps.length - 1].criado_em).slice(0, 5) + ' ') + horaBR(ps[ps.length - 1].criado_em));
     if (op.has('abertas')) h += T('MESAS AINDA ABERTAS') + (abertas.map((p) => L(nomeMesa(p), brl(p.total))).join('') || '<p>Nenhuma</p>');
-    if (op.has('lista')) h += T('PEDIDOS') + (ps.map((p) => L('#' + p.numero + ' ' + horaBR(p.criado_em), brl(p.total))).join('') || '<p>Nenhum</p>');
+    if (op.has('lista')) h += T('PEDIDOS') + (ps.map((p) => L('#' + p.numero + ' ' + (umaNoite ? '' : dataBR(p.criado_em).slice(0, 5) + ' ') + horaBR(p.criado_em), brl(p.total))).join('') || '<p>Nenhum</p>');
     return h + '<p class="c-corte">- - - - - corte aqui - - - - -</p>';
   }
   async function abrirResumo() {
     if ($('#resumoNoite')) return;
     const op = resumoEscolhas(), hoje = isoNoite(Date.now());
-    let iso = hoje, todos = [];
+    let de0 = hoje, ate0 = hoje, todos = [];
     const fundo = document.createElement('div');
     fundo.className = 'trava'; fundo.id = 'resumoNoite';
     fundo.innerHTML = `<div class="trava__card resumo" role="dialog" aria-modal="true" aria-labelledby="resumoTit">
         <button type="button" class="trava__x" aria-label="Fechar">✕</button>
-        <div class="resumo__op"><h2 id="resumoTit">Resumo da noite</h2>
-          <label class="campo">Noite de<input type="date" id="resumoData" value="${hoje}" max="${hoje}"${souAdmin ? '' : ' disabled'}></label>
+        <div class="resumo__op"><h2 id="resumoTit">Resumo</h2>
+          <div class="resumo__datas"><label class="campo">De<input type="date" id="resumoDe" value="${hoje}" max="${hoje}"${souAdmin ? '' : ' disabled'}></label><label class="campo">Até<input type="date" id="resumoAte" value="${hoje}" max="${hoje}"${souAdmin ? '' : ' disabled'}></label></div>
+          ${souAdmin ? `<div class="resumo__atalhos"><button type="button" class="btn btn--peq" data-dias="0">Hoje</button><button type="button" class="btn btn--peq" data-dias="6">7 dias</button><button type="button" class="btn btn--peq" data-dias="mes">Este mês</button></div>` : ''}
           <p class="resumo__dica">Marque o que vai sair na comanda</p>
           <div class="resumo__lista">${RESUMO_OP.map(([k, t]) => `<label class="check"><input type="checkbox" value="${k}"${op.has(k) ? ' checked' : ''}>${t}</label>`).join('')}</div>
           <div class="resumo__atalhos"><button type="button" class="btn btn--peq" data-todos="1">Marcar tudo</button><button type="button" class="btn btn--peq" data-todos="0">Desmarcar tudo</button></div>
@@ -890,17 +900,30 @@
     fundo.addEventListener('click', (e) => { if (e.target === fundo || e.target.closest('.trava__x')) fechar(); });
     fundo.querySelector('.trava__x').focus();
     const marcadas = () => new Set([...fundo.querySelectorAll('.resumo__lista input:checked')].map((i) => i.value));
-    const desenhar = () => { $('#resumoPrevia').innerHTML = resumoHtml(iso, todos, marcadas()); };
+    const desenhar = () => { $('#resumoPrevia').innerHTML = resumoHtml(de0, ate0, todos, marcadas()); };
     async function carregarNoite() {
       $('#resumoPrevia').innerHTML = '<p>Carregando…</p>';
-      try { todos = await pedidosDaNoite(iso); desenhar(); } catch (e) { $('#resumoPrevia').innerHTML = '<p>Não foi possível carregar. Confira a internet.</p>'; }
+      const pedido = de0 + ate0;
+      try { const r = await pedidosDaNoite(de0, ate0); if (pedido !== de0 + ate0) return; todos = r; desenhar(); } catch (e) { $('#resumoPrevia').innerHTML = '<p>Não foi possível carregar. Confira a internet.</p>'; }
     }
     fundo.querySelector('.resumo__lista').addEventListener('change', () => { try { localStorage.setItem(RES_KEY, JSON.stringify([...marcadas()])); } catch (e) { /* */ } desenhar(); });
     fundo.querySelectorAll('[data-todos]').forEach((b) => b.addEventListener('click', () => { fundo.querySelectorAll('.resumo__lista input').forEach((i) => { i.checked = b.dataset.todos === '1'; }); fundo.querySelector('.resumo__lista').dispatchEvent(new Event('change')); }));
-    $('#resumoData').addEventListener('change', (e) => { if (e.target.value) { iso = e.target.value; carregarNoite(); } });
+    const datas = () => {
+      let a2 = $('#resumoDe').value || hoje, b2 = $('#resumoAte').value || hoje;
+      if (a2 > b2) [a2, b2] = [b2, a2];
+      $('#resumoDe').value = de0 = a2; $('#resumoAte').value = ate0 = b2;
+      carregarNoite();
+    };
+    $('#resumoDe').addEventListener('change', datas);
+    $('#resumoAte').addEventListener('change', datas);
+    fundo.querySelectorAll('[data-dias]').forEach((b) => b.addEventListener('click', () => {
+      const d = new Date(hoje + 'T12:00:00');
+      if (b.dataset.dias === 'mes') d.setDate(1); else d.setDate(d.getDate() - Number(b.dataset.dias));
+      $('#resumoDe').value = d.toISOString().slice(0, 10); $('#resumoAte').value = hoje; datas();
+    }));
     $('#resumoImp').addEventListener('click', () => {
       if (!marcadas().size) return aviso('Marque pelo menos um item para imprimir.');
-      imprimir({ numero: 'Resumo', html: resumoHtml(iso, todos, marcadas()) }, ['resumo'], true);
+      imprimir({ numero: 'Resumo', html: resumoHtml(de0, ate0, todos, marcadas()) }, ['resumo'], true);
     });
     carregarNoite();
   }
@@ -966,7 +989,7 @@
       ${din ? `<p class="c-linha"><span>Paga com</span><b>${brl(p.valor_pago)}</b></p><p class="c-troco">${p.troco > 0 ? 'LEVAR TROCO: ' + brl(p.troco) : 'SEM TROCO'}</p>` : ''}
       <p class="c-corte">- - - - - corte aqui - - - - -</p>`;
   }
-  const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 13.5px/1.25 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .8mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 2mm 0; } .comanda .c-dest { text-align: center; font-size: 18px; font-weight: 900; letter-spacing: 0; white-space: nowrap; border-bottom: 3px solid #000; padding-bottom: .8mm; margin-bottom: 1.5mm; } .comanda .c-rua { font-size: 18px; font-weight: 900; } .comanda .c-fone { font-size: 16px; } .comanda .c-conf { font-size: 14.5px; } .comanda .c-alt { text-align: center; font-size: 16px; font-weight: 900; margin: 1mm 0; } .comanda .c-loja { text-align: center; font-size: 14px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 18px; white-space: nowrap; letter-spacing: -.2px; font-weight: 900; padding: 0; margin: 1mm 0; } .comanda .c-modo { text-align: center; font-size: 20px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 12.5px; } .comanda .c-cli { font-size: 17px; font-weight: 900; } .comanda .c-end { font-size: 15px; } .comanda .c-tit { font-size: 12.5px; letter-spacing: 1px; margin-bottom: 1.2mm; } .comanda .c-item { margin-bottom: 2mm; } .comanda .c-nome { font-size: 16px; font-weight: 900; } .comanda .c-qtd { font-size: 17.5px; } .comanda .c-sub { font-size: 14px; padding-left: 1.5mm; } .comanda .c-sem { border: 2px solid #000; font-weight: 900; padding: .4mm 1mm; margin-left: 0; } .comanda .c-obs { font-style: italic; } .comanda .c-preco { text-align: right; font-size: 13.5px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 21px; font-weight: 900; margin: 1mm 0 2mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 15px; } .comanda .c-linha b { white-space: nowrap; } .comanda .c-troco { text-align: center; white-space: nowrap; font-size: 14px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; margin-top: 1.5mm; } .comanda .c-fim { text-align: center; font-size: 12.5px; margin-top: 4mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin: 2mm 0 0; } .comanda .c-bloco--seguinte { margin-top: 12mm; break-before: avoid; }`;
+  const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 13.5px/1.25 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .8mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 2mm 0; } .comanda .c-dest { text-align: center; font-size: 18px; font-weight: 900; letter-spacing: 0; white-space: nowrap; border-bottom: 3px solid #000; padding-bottom: .8mm; margin-bottom: 1.5mm; } .comanda .c-rua { font-size: 18px; font-weight: 900; } .comanda .c-fone { font-size: 16px; } .comanda .c-conf { font-size: 14.5px; } .comanda .c-alt { text-align: center; font-size: 16px; font-weight: 900; margin: 1mm 0; } .comanda .c-loja { text-align: center; font-size: 14px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 18px; white-space: nowrap; letter-spacing: -.2px; font-weight: 900; padding: 0; margin: 1mm 0; } .comanda .c-modo { text-align: center; font-size: 20px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 12.5px; } .comanda .c-cli { font-size: 17px; font-weight: 900; } .comanda .c-end { font-size: 15px; } .comanda .c-tit { font-size: 12.5px; letter-spacing: 1px; margin-bottom: 1.2mm; } .comanda .c-item { margin-bottom: 2mm; } .comanda .c-nome { font-size: 16px; font-weight: 900; } .comanda .c-qtd { font-size: 17.5px; } .comanda .c-sub { font-size: 14px; padding-left: 1.5mm; } .comanda .c-sem { border: 2px solid #000; font-weight: 900; padding: .4mm 1mm; margin-left: 0; } .comanda .c-obs { font-style: italic; } .comanda .c-preco { text-align: right; font-size: 13.5px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 21px; font-weight: 900; margin: 1mm 0 2mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 15px; } .comanda .c-linha b { white-space: nowrap; } .comanda .c-total span { white-space: nowrap; } .comanda .c-dest--resumo { font-size: 16px; letter-spacing: -.2px; } .comanda .c-total--liq { font-size: 18px; gap: 2mm; } .comanda .c-linha small { font-size: 12px; } .comanda .c-linha--soma { border-top: 2px solid #000; padding-top: .8mm; margin-top: 1mm; font-weight: 900; } .comanda .c-troco { text-align: center; white-space: nowrap; font-size: 14px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; margin-top: 1.5mm; } .comanda .c-fim { text-align: center; font-size: 12.5px; margin-top: 4mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin: 2mm 0 0; } .comanda .c-bloco--seguinte { margin-top: 12mm; break-before: avoid; }`;
   // Imprime só a comanda. Sem tamanho em @page: com um tamanho diferente do papel do driver, o Chrome
   // centraliza a página e sobra papel em cima e embaixo. Assim ela começa sempre no topo do papel.
   let filaImpressao = Promise.resolve();
@@ -981,7 +1004,7 @@
       document.body.appendChild(fr);
       const d = fr.contentDocument;
       d.open();
-      d.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido ${esc(p.numero)}</title><style>@page{margin:0}html,body{margin:0;padding:0;background:#fff}body{padding:0 5mm}.comanda p,.comanda .c-sem{break-inside:avoid}${COMANDA_CSS}</style></head><body><div class="comanda">${viasHtml(p, vias)}</div></body></html>`);
+      d.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido ${esc(p.numero)}</title><style>@page{margin:0}html,body{margin:0;padding:0;background:#fff}.comanda p,.comanda .c-sem{break-inside:avoid}${COMANDA_CSS}.comanda{width:min(48mm,100%);margin:0 auto;box-sizing:border-box}</style></head><body><div class="comanda">${viasHtml(p, vias)}</div></body></html>`);
       d.close();
       setTimeout(() => {
         // A comanda só é removida quando a janela de impressão fecha (afterprint): removê-la antes
