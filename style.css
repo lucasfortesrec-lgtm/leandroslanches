@@ -564,3 +564,9 @@ label.molho:has(input:checked)::after { border-color: var(--amarelo); background
 @media (max-width: 520px) { .cx-formas { grid-template-columns: 1fr 1fr; } .cx-topo { grid-template-columns: 1fr 44px; } .cx-valor { grid-column: 1 / -1; grid-row: 2; } .cx-din { grid-template-columns: 1fr; } }
 .cx-nome small { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: #A3A3A3; }
 .cx-status--falta { background: rgba(255, 107, 107, .16); color: #FF8A8A; }
+/* Tirar forma de pagamento: botão menor, para não tocar por engano */
+.cx-x { width: 34px; height: 34px; font-size: 14px; }
+.cx-topo { grid-template-columns: 1fr minmax(130px, 180px) 34px; }
+@media (max-width: 520px) { .cx-topo { grid-template-columns: 1fr 34px; } }
+/* "remover" do carrinho longe do botão + */
+.linha__ctrl .remover { margin-left: auto; }

@@ -661,3 +661,15 @@ td.oculto { color: #8A867C; letter-spacing: .06em; }
 .cli-modal__perigo { justify-items: start; }
 .cli-modal__perigo #cliExcluir { min-height: 34px; padding: 0 12px; font-size: 12px; border-width: 1.5px; }
 .sens-remover { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 12px; border-top: 1px dashed var(--borda); font-size: 14px; font-weight: 700; color: var(--texto2); }
+
+/* Excluir, apagar e cancelar menores, para não tocar por engano */
+.btn.btn--perigo, .faixa .btn.btn--perigo, .pilulas .btn.btn--perigo { min-height: 34px; height: auto; padding: 6px 12px; font-size: 12.5px; border-width: 1.5px; align-self: center; }
+.conta__x { width: 34px; height: 34px; font-size: 14px; }
+.conta__topo { grid-template-columns: 1fr minmax(140px, 190px) 34px; }
+@media (max-width: 560px) { .conta__topo { grid-template-columns: 1fr 34px; } }
+
+/* Excluir/cancelar sempre do lado oposto das outras ações */
+.pilulas:has(> .btn--perigo) { flex: 1 1 100%; align-items: center; }
+.pilulas > .btn--perigo { margin-left: auto; }
+.acoes-lados { justify-content: space-between; width: 100%; }
+.cli-modal__perigo { justify-items: end; }

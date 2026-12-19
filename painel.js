@@ -680,7 +680,7 @@
     });
     $('#cliExcluir').addEventListener('click', () => {
       $('#cliPerigo').innerHTML = `<p class="cli-modal__aviso"><b>Apagar ${esc(c.nome || 'este cliente')} e ${todos.length} ${todos.length === 1 ? 'pedido' : 'pedidos'}${podeVer() ? ` (${brl(gasto)})` : ''}?</b> Os pedidos saem do histórico, do faturamento e dos resumos. Isso não pode ser desfeito.</p>
-        <div class="pilulas"><button type="button" class="btn btn--perigo" id="cliApagarSim">Sim, apagar tudo</button><button type="button" class="btn" id="cliApagarNao">Cancelar</button></div>`;
+        <div class="pilulas acoes-lados"><button type="button" class="btn" id="cliApagarNao">Não apagar</button><button type="button" class="btn btn--perigo" id="cliApagarSim">Sim, apagar tudo</button></div>`;
       $('#cliApagarNao').addEventListener('click', () => { fechar(); editarCliente(c, abertos); });
       $('#cliApagarSim').addEventListener('click', async (ev) => {
         ev.target.disabled = true; ev.target.textContent = 'Apagando…';
@@ -1604,13 +1604,13 @@
         <label class="check"><input type="checkbox" id="uAdmin">Administrador (pode gerenciar usuários)</label>
         <button class="btn btn--amarelo" id="uEnviar" style="min-height:46px">Criar usuário</button>
       </form>
-      <div class="card"><h2>Equipe (${usuarios.length})</h2><div class="tabela-box"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Tipo</th><th>Situação</th><th>Dados sensíveis</th><th></th></tr></thead><tbody>
+      <div class="card"><h2>Equipe (${usuarios.length})</h2><div class="tabela-box"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Tipo</th><th>Situação</th><th>Dados sensíveis</th><th></th><th></th></tr></thead><tbody>
       ${usuarios.map((u) => `<tr><td><b>${esc(u.nome)}</b>${u.eu ? ' <span class="tag">você</span>' : ''}</td><td>${esc(u.email)}</td>
         <td><label class="check" style="min-height:0"><input type="checkbox" data-uadmin="${u.user_id}" ${u.admin ? 'checked' : ''} ${u.eu ? 'disabled' : ''}>Admin</label></td>
         <td>${u.ativo ? 'Último acesso ' + dataHora(u.ultimo_acesso) : '<i>Ainda não entrou</i>'}</td>
         <td style="white-space:nowrap">${comSenha.has(u.user_id) ? `✓ Com senha <button type="button" class="link" data-usensrem="${u.user_id}">remover</button>` : u.admin ? 'Vê (administrador)' : '<i>Não vê</i>'}</td>
-        <td class="num" style="white-space:nowrap"><button type="button" class="btn" data-ulink="${u.user_id}">${u.ativo ? 'Enviar link de nova senha' : 'Reenviar convite'}</button>
-        ${u.eu ? '' : `<button type="button" class="btn btn--perigo" data-urem="${u.user_id}">Remover</button>`}</td></tr>`).join('')}
+        <td style="white-space:nowrap"><button type="button" class="btn" data-ulink="${u.user_id}">${u.ativo ? 'Enviar link de nova senha' : 'Reenviar convite'}</button></td>
+        <td class="num" style="white-space:nowrap;padding-left:40px">${u.eu ? '' : `<button type="button" class="btn btn--perigo" data-urem="${u.user_id}">Remover</button>`}</td></tr>`).join('')}
       </tbody></table></div></div>
       <div class="card" id="cardSim"><h2>Dados de simulação</h2><p class="vazio" id="simInfo">Contando…</p>
         <button type="button" class="btn btn--perigo" id="btnSim" hidden style="margin-top:12px">Apagar dados de simulação</button></div>`;
