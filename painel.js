@@ -675,7 +675,8 @@
     const grupos = new Map();
     (p.itens || []).forEach((it) => { const k = it.em || ''; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(it); });
     const linhas = (l) => l.map((it) => `<div class="mesa__item"><span>${esc(it.qtd)}×</span><span>${esc(nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</span><b>${brl(it.subtotal)}</b></div>`).join('');
-    const F = { dividir: false, formas: [], valores: {}, recebido: '', desconto: '' };
+    // Pagamento como no caixa: cada forma tocada vira uma linha com o valor (já vem com o que falta pagar)
+    const F = { linhas: [], recebido: '', desconto: '' };
     const desc = () => Math.min(lerValor(F.desconto), n0(p.total));
     const aPagar = () => r2(n0(p.total) - desc());
     C().innerHTML = `<section class="faixa"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a><h1>${esc(nomeMesa(p))}</h1><p>${esc(p.cliente_nome || 'NÃO INFORMADO')} · aberta às ${horaBR(p.criado_em)}, <span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></p></div>
@@ -688,75 +689,74 @@
         <form class="card mesa__conta" id="formConta"><h2>Fechar conta</h2>
           <div class="mesa__total"><span>Total</span><b id="contaTotal">${brl(p.total)}</b></div>
           <div class="mesa__desc"><label class="campo">Desconto <small>(opcional, em R$)</small><input inputmode="numeric" autocomplete="off" placeholder="0,00" data-dinheiro id="contaDesconto"></label><p class="mesa__soma" id="contaDescInfo" aria-live="polite" hidden></p></div>
-          <div class="mesa__formas" id="contaFormas"></div>
-          <label class="check"><input type="checkbox" id="contaDividir">Dividir o pagamento (ex.: Pix + dinheiro)</label>
-          <div id="contaCampos"></div>
+          <p class="conta__pergunta">Como o cliente vai pagar?<small>Toque numa forma. Se ele for pagar parte em outra, toque em outra forma também.</small></p>
+          <div class="mesa__formas" id="contaFormas" role="group" aria-label="Formas de pagamento"></div>
+          <div class="conta__linhas" id="contaLinhas"></div>
+          <p class="conta__status" id="contaStatus" aria-live="polite"></p>
           <p class="mesa__erro" id="contaErro" role="alert" hidden></p>
           <button class="btn btn--amarelo mesa__fechar" id="contaFechar">${IC.ok}Receber e fechar${p.mesa ? ' a mesa ' + esc(p.mesa) : ''}</button>
           <button type="button" class="btn" id="contaImprimir">${IC.imp}Imprimir a conta para conferir</button></form></div>`;
     const erro = (t) => { $('#contaErro').textContent = t || ''; $('#contaErro').hidden = !t; };
-    // Dividido: digita o valor das primeiras formas; a última fica com o que falta (igual ao site)
+    const valorTxt = (v) => brl(v).replace('R$ ', '');
     const nomeF = (f) => (f === 'Pix' || f === 'Dinheiro' ? f : f.toLowerCase());
-    const partes = () => {
-      if (F.formas.length === 1) return [{ forma: F.formas[0], valor: F.dividir ? lerValor(F.valores[F.formas[0]]) : aPagar() }];
-      const prim = F.formas.slice(0, -1).map((f) => ({ forma: f, valor: lerValor(F.valores[f]) }));
-      return prim.concat({ forma: F.formas[F.formas.length - 1], valor: r2(aPagar() - prim.reduce((a, x) => a + x.valor, 0)), resto: true });
-    };
+    const partes = () => F.linhas.map((l) => ({ forma: l.forma, valor: lerValor(l.valor) }));
+    const pago = () => r2(partes().reduce((a, x) => a + x.valor, 0));
+    const falta = () => r2(aPagar() - pago());
     const emDinheiro = () => (partes().find((x) => x.forma === 'Dinheiro') || { valor: 0 }).valor;
     function resumo() {
-      const t = $('#contaTroco'), s = $('#contaSoma');
-      if (t) { const rec = lerValor(F.recebido), d = r2(rec - emDinheiro()); t.innerHTML = `<span>Troco</span><b>${!rec || d === 0 ? 'Sem troco' : d > 0 ? brl(d) : 'Faltam ' + brl(-d)}</b>`; }
-      const pd = $('#contaParteDin'); if (pd) pd.textContent = (F.dividir ? 'Parte em dinheiro: ' : 'Total: ') + brl(Math.max(0, emDinheiro()));
-      const ult = partes().find((x) => x.resto), rs = $('#contaResto');
-      if (ult && rs) { rs.textContent = brl(Math.max(0, ult.valor)); rs.parentElement.classList.toggle('erro', ult.valor <= 0); }
       const di = $('#contaDescInfo'), dd = lerValor(F.desconto);
       di.hidden = !dd; di.classList.toggle('erro', dd >= n0(p.total));
       di.textContent = dd >= n0(p.total) ? 'O desconto precisa ser menor que o total da mesa.' : brl(p.total) + ' − ' + brl(desc()) + ' de desconto = ' + brl(aPagar());
       $('#contaTotal').textContent = brl(aPagar());
-      if (s) {
-        const ps = partes(), ok = ps.length > 1 && ps.every((x) => x.valor > 0);
-        if (ps.length === 1) {
-          const falta = r2(aPagar() - ps[0].valor);
-          s.classList.toggle('erro', falta < 0);
-          s.textContent = !ps[0].valor ? 'Digite quanto vai no ' + nomeF(ps[0].forma) + '. Depois escolha a forma do restante.' : falta > 0 ? 'Faltam ' + brl(falta) + '. Toque na forma de pagamento do restante.' : falta < 0 ? 'Passou ' + brl(-falta) + ' do total.' : 'Esse valor já é o total. Desmarque "Dividir o pagamento".';
-          return;
-        }
-        s.classList.toggle('erro', !ok);
-        s.textContent = ok ? ps.map((x) => x.forma + ' ' + brl(x.valor)).join(' + ') + ' = ' + brl(aPagar()) + ' ✓'
-          : ult && ult.valor <= 0 ? 'Os valores passam do total. Diminua para sobrar algo no ' + nomeF(ult.forma) + '.' : 'Digite quanto vai em cada forma.';
-      }
+      const t = $('#contaTroco');
+      if (t) { const rec = lerValor(F.recebido), d = r2(rec - emDinheiro()); t.innerHTML = `<span>Troco</span><b>${!rec || d === 0 ? 'Sem troco' : d > 0 ? brl(d) : 'Faltam ' + brl(-d)}</b>`; }
+      const st = $('#contaStatus'), f = falta();
+      st.className = 'conta__status' + (!F.linhas.length ? '' : f === 0 ? ' conta__status--ok' : f > 0 ? ' conta__status--falta' : ' conta__status--erro');
+      st.innerHTML = !F.linhas.length ? '' : f === 0 ? `${IC.ok}<span>Pagamento completo: ${esc(partes().map((x) => x.forma + ' ' + brl(x.valor)).join(' + '))}</span>`
+        : f > 0 ? `<span>Falta <b>${brl(f)}</b>. Toque em outra forma para pagar o resto.</span>` : `<span>Passou <b>${brl(-f)}</b> do total. Diminua um dos valores.</span>`;
     }
-    function desenhar() {
-      $('#contaFormas').setAttribute('role', F.dividir ? 'group' : 'radiogroup');
-      $('#contaFormas').setAttribute('aria-label', 'Forma de pagamento');
-      $('#contaFormas').innerHTML = FORMAS.map((f) => `<button type="button" class="pilula" role="${F.dividir ? 'checkbox' : 'radio'}" aria-checked="${F.formas.includes(f)}" data-forma="${f}">${f}</button>`).join('');
-      const varias = F.dividir && F.formas.length > 0; // dividindo: o campo já aparece com a primeira forma escolhida
-      $('#contaCampos').innerHTML = (varias ? `<div class="mesa__campos">${F.formas.map((f, i) => (i < F.formas.length - 1
-          ? `<label class="campo">Quanto no ${nomeF(f)}?<input inputmode="numeric" autocomplete="off" placeholder="0,00" data-dinheiro data-parte="${f}" value="${esc(F.valores[f] || '')}"></label>`
-          : F.formas.length === 1 ? `<label class="campo">Quanto no ${nomeF(f)}?<input inputmode="numeric" autocomplete="off" placeholder="0,00" data-dinheiro data-parte="${f}" value="${esc(F.valores[f] || '')}"></label>`
-          : `<div class="campo mesa__resto"><span>Restante no ${nomeF(f)}</span><b id="contaResto"></b></div>`)).join('')}</div><p class="mesa__soma" id="contaSoma" aria-live="polite"></p>` : '') +
-        (F.formas.includes('Dinheiro') ? `<div class="mesa__campos"><label class="campo">Quanto o cliente entrega em dinheiro? <small id="contaParteDin"></small><input inputmode="numeric" autocomplete="off" placeholder="Valor certo, sem troco" data-dinheiro id="contaRecebido" value="${esc(F.recebido)}"></label><p class="mesa__troco" id="contaTroco" aria-live="polite"></p></div>` : '');
+    function desenhar(foco) {
+      $('#contaFormas').innerHTML = FORMAS.map((f) => `<button type="button" class="pilula" aria-pressed="${F.linhas.some((l) => l.forma === f)}" data-forma="${f}">${f}</button>`).join('');
+      $('#contaLinhas').innerHTML = F.linhas.map((l, i) => `<div class="conta__linha">
+          <div class="conta__topo"><span class="conta__forma">${esc(l.forma)}</span>
+            <label class="conta__valor"><span class="sr">Valor no ${esc(nomeF(l.forma))}</span><em>R$</em><input inputmode="numeric" autocomplete="off" placeholder="0,00" data-dinheiro data-linha="${i}" value="${esc(l.valor)}"></label>
+            <button type="button" class="conta__x" data-tirar="${i}" aria-label="Tirar ${esc(l.forma)}">✕</button></div>
+          ${l.forma === 'Dinheiro' ? `<div class="conta__din"><label class="campo">Cliente entrega<input inputmode="numeric" autocomplete="off" placeholder="Valor certo" data-dinheiro id="contaRecebido" value="${esc(F.recebido)}"></label><p class="mesa__troco" id="contaTroco" aria-live="polite"></p></div>` : ''}
+        </div>`).join('');
       $('#contaFormas').querySelectorAll('[data-forma]').forEach((b) => b.addEventListener('click', () => {
-        const f = b.dataset.forma;
-        F.formas = !F.dividir ? [f] : F.formas.includes(f) ? F.formas.filter((x) => x !== f) : F.formas.concat(f); // na ordem em que foram tocadas
-        erro(); desenhar();
-        const n = $('#contaFormas').querySelector(`[data-forma="${f}"]`); if (n) n.focus({ preventScroll: true });
+        const f = b.dataset.forma, ja = F.linhas.findIndex((l) => l.forma === f);
+        erro();
+        if (ja >= 0) { const i = $(`[data-linha="${ja}"]`); if (i) { i.focus(); i.select(); } return; }
+        // Uma forma só e já com o total: troca a forma (mudou de ideia). Senão, soma uma forma com o que falta.
+        if (F.linhas.length === 1 && falta() === 0) F.linhas[0].forma = f;
+        else F.linhas.push({ forma: f, valor: falta() > 0 ? valorTxt(falta()) : '' });
+        desenhar(F.linhas.length > 1 ? F.linhas.length - 1 : null);
       }));
-      $('#contaCampos').querySelectorAll('[data-parte]').forEach((i) => i.addEventListener('input', () => { F.valores[i.dataset.parte] = i.value; erro(); resumo(); }));
+      $('#contaLinhas').querySelectorAll('[data-linha]').forEach((i) => i.addEventListener('input', () => { F.linhas[i.dataset.linha].valor = i.value; erro(); resumo(); }));
+      $('#contaLinhas').querySelectorAll('[data-tirar]').forEach((b) => b.addEventListener('click', () => {
+        F.linhas.splice(Number(b.dataset.tirar), 1);
+        if (F.linhas.length === 1) F.linhas[0].valor = valorTxt(aPagar()); // sobrou uma forma: ela paga tudo
+        erro(); desenhar();
+      }));
       const rec = $('#contaRecebido'); if (rec) rec.addEventListener('input', () => { F.recebido = rec.value; erro(); resumo(); });
       resumo();
+      if (foco != null) { const i = $(`[data-linha="${foco}"]`); if (i) { i.focus(); i.select(); } }
     }
-    $('#contaDesconto').addEventListener('input', (e) => { F.desconto = e.target.value; erro(); resumo(); });
-    $('#contaDividir').addEventListener('change', (e) => { F.dividir = e.target.checked; F.formas = F.dividir ? F.formas : F.formas.slice(0, 1); erro(); desenhar(); });
+    $('#contaDesconto').addEventListener('input', (e) => {
+      F.desconto = e.target.value; erro();
+      if (F.linhas.length === 1) { F.linhas[0].valor = valorTxt(aPagar()); const i = $('[data-linha="0"]'); if (i) i.value = F.linhas[0].valor; }
+      resumo();
+    });
     $('#contaImprimir').addEventListener('click', () => imprimir(desc() ? Object.assign({}, p, { total: aPagar(), desconto: r2(n0(p.desconto) + desc()) }) : p, ['completa'], true));
     $('#formConta').addEventListener('submit', async (ev) => {
       ev.preventDefault();
-      const ps = partes(), din = F.formas.includes('Dinheiro'), rec = lerValor(F.recebido);
-      if (!ps.length) return erro('Escolha a forma de pagamento.');
-      if (F.dividir && ps.length < 2) return erro('Para dividir, escolha pelo menos duas formas.');
-      if (ps.some((x) => x.valor <= 0)) return erro('Preencha o valor de cada forma.');
+      const ps = partes(), din = ps.some((x) => x.forma === 'Dinheiro'), rec = lerValor(F.recebido);
+      if (!ps.length) return erro('Toque na forma de pagamento.');
+      const zerada = ps.find((x) => x.valor <= 0);
+      if (zerada) return erro('Digite o valor no ' + nomeF(zerada.forma) + ' ou toque no ✕ para tirar.');
       if (lerValor(F.desconto) >= n0(p.total)) return erro('O desconto precisa ser menor que o total da mesa.');
-      if (r2(ps.reduce((a, x) => a + x.valor, 0)) !== aPagar()) return erro('A soma das formas precisa dar ' + brl(aPagar()) + '.');
+      if (falta() > 0) return erro('Ainda falta ' + brl(falta()) + '. Toque em outra forma para pagar o resto.');
+      if (falta() < 0) return erro('Os valores passam ' + brl(-falta()) + ' do total. Diminua um deles.');
       if (din && rec && rec < emDinheiro()) return erro('O valor em dinheiro não cobre a conta.');
       const b = $('#contaFechar'); b.disabled = true;
       const pago = din ? (rec || emDinheiro()) : null;

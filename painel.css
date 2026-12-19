@@ -620,3 +620,27 @@ td.oculto { color: #8A867C; letter-spacing: .06em; }
 .mesa__resto.erro b { color: var(--vermelho); }
 #contaParteDin { display: block; font-size: 12px; font-weight: 700; color: var(--texto2); }
 .mesa__resto span { font-size: 13px; font-weight: 700; } .mesa__resto b { white-space: nowrap; }
+
+/* Fechar conta: uma linha por forma de pagamento, como no caixa */
+.conta__pergunta { margin: 6px 0 10px; font-weight: 900; font-size: 16px; }
+.conta__pergunta small { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--texto2); }
+.conta__linhas { display: grid; gap: 10px; margin: 14px 0 4px; }
+.conta__linhas:empty { display: none; }
+.conta__linha { padding: 12px 14px; border: 2px solid var(--preto); border-radius: 14px; background: #FFFCF4; }
+.conta__topo { display: grid; grid-template-columns: 1fr minmax(140px, 190px) 44px; align-items: center; gap: 10px; }
+.conta__forma { font-size: 18px; font-weight: 900; }
+.conta__valor { display: flex; align-items: center; gap: 6px; min-height: 52px; padding: 0 12px; border: 2px solid var(--preto); border-radius: 12px; background: #fff; }
+.conta__valor:focus-within { box-shadow: 0 0 0 3px var(--amarelo); }
+.conta__valor em { font-style: normal; font-weight: 800; color: var(--texto2); }
+.conta__valor input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 20px; font-weight: 900; text-align: right; }
+.conta__x { width: 44px; height: 44px; border: 0; border-radius: 10px; background: #F2EFE6; font-size: 18px; font-weight: 900; cursor: pointer; }
+.conta__x:hover { background: #E9E2D0; }
+.conta__din { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 10px; margin-top: 10px; }
+.conta__din .campo input { width: 100%; min-height: 48px; font-size: 17px; font-weight: 800; }
+.conta__status { display: flex; align-items: center; gap: 8px; margin: 6px 0 12px; padding: 12px 14px; border-radius: 12px; font-size: 15px; font-weight: 700; }
+.conta__status:empty { display: none; }
+.conta__status--ok { background: #E3F4E8; color: #0F5B2B; }
+.conta__status--falta { background: #FFF1CC; color: #6B4A00; }
+.conta__status--erro { background: #FDE4E1; color: var(--vermelho); }
+.conta__status svg { flex: none; }
+@media (max-width: 560px) { .conta__topo { grid-template-columns: 1fr 44px; } .conta__valor { grid-column: 1 / -1; grid-row: 2; } .conta__din { grid-template-columns: 1fr; } }
