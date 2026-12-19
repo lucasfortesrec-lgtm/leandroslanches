@@ -65,6 +65,7 @@ Usuário que não é administrador vê só os pedidos do dia, que recomeça no h
 | `pacifico.woff2` | Fonte do slogan |
 | `favicon-hamburguer.png` | Ícone da aba do navegador (emoji de hambúrguer) |
 | `icon-192.png` | Ícone do atalho na tela inicial |
+| `instalar-painel-leandros.bat` | Instalador do painel no Windows, com impressão direta |
 | `og.jpg` | Imagem de pré-visualização ao compartilhar o link |
 
 ## Atualização

@@ -1441,16 +1441,6 @@
       try { localStorage.setItem(VIAS_KEY, JSON.stringify(v)); } catch (e) { /* vale até recarregar */ }
     });
   });
-  // Atalho do Windows: abre o painel no Chrome com impressão direta (sem a janela de confirmação)
-  $('#impAtalho').addEventListener('click', () => {
-    const bat = ['@echo off', 'echo Abrindo o painel do Leandro\'s com impressao direta...', 'taskkill /im chrome.exe /f >nul 2>&1', 'timeout /t 2 /nobreak >nul',
-      'start "" chrome.exe --kiosk-printing "' + location.origin + '/painel.html"', ''].join('\r\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([bat], { type: 'application/octet-stream' }));
-    a.download = 'Painel Leandros - impressao direta.bat';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  });
   $('#impAjuda').addEventListener('click', () => { $('#impComo').hidden = !$('#impComo').hidden; });
   $('#impTeste').addEventListener('click', () => imprimir({
     id: 'teste', numero: 'TESTE', origem: 'balcao', recebimento: 'Entrega', rua: 'Rua de Teste', numero_end: '100', bairro: 'Centro', criado_em: new Date().toISOString(), cliente_nome: 'Teste de impressão',

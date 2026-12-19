@@ -66,14 +66,15 @@
         </div>
         <button type="button" class="link link--claro auto-imp__ajuda" id="impAjuda">Imprimir sem a janela do Chrome</button>
         <div class="auto-imp__como" id="impComo" hidden>
-          <p>No computador do balcão (Windows), use este atalho para abrir o painel. Com ele, a comanda vai direto para a impressora padrão, sem a janela de confirmação.</p>
+          <p>No computador do balcão (Windows), instale o painel uma única vez. A comanda vai direto para a impressora, sem a janela de confirmação, e o painel abre sozinho quando o computador ligar.</p>
           <ol>
-            <li>Deixe a POS-58 como <b>impressora padrão</b> do Windows.</li>
-            <li>Baixe o atalho abaixo e salve na área de trabalho.</li>
-            <li>Abra o painel sempre por ele. <b>Ele fecha o Chrome aberto</b> e abre de novo no modo de impressão direta.</li>
+            <li>Deixe a impressora <b>POS-58</b> ligada e conectada.</li>
+            <li>Baixe o instalador, feche esta janela do painel e dê dois cliques no arquivo.</li>
+            <li>Na janela nova, entre com o login, ligue a <b>impressão automática</b> e clique em <b>Imprimir teste</b>.</li>
+            <li>Daí em diante, abra o painel pelo ícone do hambúrguer na área de trabalho.</li>
           </ol>
-          <button type="button" class="btn btn--amarelo btn--peq" id="impAtalho">Baixar atalho para o Windows</button>
-          <p class="auto-imp__mini">Se o Chrome avisar sobre o arquivo, escolha <b>Manter</b>.</p>
+          <a class="btn btn--amarelo btn--peq" id="impAtalho" href="instalar-painel-leandros.bat?v=1" download="Instalar Painel Leandros.bat">Baixar instalador para o Windows</a>
+          <p class="auto-imp__mini">Se o Chrome avisar sobre o arquivo, escolha <b>Manter</b>. Se o Windows avisar, escolha <b>Mais informações</b> e <b>Executar assim mesmo</b>.</p>
         </div>
       </div>
       </div>
@@ -97,6 +98,6 @@
   <script src="supabase.js"></script>
   <script src="xlsx.mini.min.js"></script>
   <script src="cardapio.js?v=74"></script>
-  <script src="painel.js?v=75"></script>
+  <script src="painel.js?v=76"></script>
 </body>
 </html>
