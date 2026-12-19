@@ -768,7 +768,13 @@
       if (F.linhas.length === 1) { F.linhas[0].valor = valorTxt(aPagar()); const i = $('[data-linha="0"]'); if (i) i.value = F.linhas[0].valor; }
       resumo();
     });
-    $('#contaImprimir').addEventListener('click', () => imprimir(desc() ? Object.assign({}, p, { total: aPagar(), desconto: r2(n0(p.desconto) + desc()) }) : p, ['completa'], true));
+    // A conta impressa mostra o desconto e as formas de pagamento escolhidas na tela (com troco, se tiver dinheiro)
+    $('#contaImprimir').addEventListener('click', () => {
+      const ps = partes().filter((x) => x.valor > 0), din = ps.some((x) => x.forma === 'Dinheiro'), rec = lerValor(F.recebido) || emDinheiro();
+      const conta = Object.assign({}, p, { total: aPagar(), desconto: r2(n0(p.desconto) + desc()) });
+      if (ps.length) Object.assign(conta, { aberto: false, pagamento: ps.map((x) => x.forma).join(' + '), pagamentos: ps, valor_pago: din ? rec : null, troco: din ? Math.max(0, r2(rec - emDinheiro())) : null });
+      imprimir(conta, ['completa'], true);
+    });
     $('#formConta').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const ps = partes(), din = ps.some((x) => x.forma === 'Dinheiro'), rec = lerValor(F.recebido);
@@ -1052,7 +1058,7 @@
       ${p.observacao ? `<hr><p class="c-tit">OBSERVAÇÃO</p><p>${esc(p.observacao)}</p>` : ''}
       ${completa ? `<hr>${linhasDesconto(p)}<p class="c-total"><span>TOTAL</span><span>${brl(p.total)}</span></p>
       ${p.aberto ? '<p class="c-troco">CONTA EM ABERTO</p>' : (Array.isArray(p.pagamentos) && p.pagamentos.length > 1 ? '<p class="c-tit">PAGAMENTO DIVIDIDO</p>' : '<p class="c-tit">PAGAMENTO</p>') + pags}
-      ${din ? `<p class="c-linha"><span>Paga com</span><b>${brl(p.valor_pago)}</b></p><p class="c-troco">${p.troco > 0 ? 'LEVAR TROCO: ' + brl(p.troco) : 'SEM TROCO'}</p>` : ''}
+      ${din ? `<p class="c-linha"><span>Paga com</span><b>${brl(p.valor_pago)}</b></p><p class="c-troco">${p.troco > 0 ? (entrega ? 'LEVAR TROCO: ' : 'TROCO: ') + brl(p.troco) : 'SEM TROCO'}</p>` : ''}
       <p class="c-fim">Obrigado pela preferência!</p>` : ''}
       <p class="c-corte">- - - - - corte aqui - - - - -</p>`;
   }
