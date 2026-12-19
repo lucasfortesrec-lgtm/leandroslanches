@@ -576,7 +576,7 @@
         <div><h1 style="margin:0;font-size:26px">${esc(c.nome || 'Sem nome')}</h1>
           <p style="margin:4px 0 0;color:#D6D6D6">${c.tel === 'sem-telefone' ? 'Pedidos sem nome e sem telefone' : esc(telFmt(c.tel))}${e ? ' · ' + esc(endereco(e)) : ''}</p>
           <p style="margin:4px 0 0;color:#FFAA01;font-size:13px">${souAdmin ? 'Cliente desde ' + dataBR(c.primeiro) : 'Pedidos de hoje'}</p></div>
-        <div class="pilulas">${e ? `<a class="btn" href="${esc(mapa(e))}" target="_blank" rel="noopener">Ver no mapa</a>` : ''}${c.tel === 'sem-telefone' ? '' : `<a class="btn btn--amarelo" href="https://wa.me/55${c.tel}" target="_blank" rel="noopener">Chamar no WhatsApp</a>`}</div>
+        <div class="pilulas">${souAdmin && c.tel !== 'sem-telefone' ? '<button type="button" class="btn" id="cliEditar">Editar</button>' : ''}${e ? `<a class="btn" href="${esc(mapa(e))}" target="_blank" rel="noopener">Ver no mapa</a>` : ''}${c.tel === 'sem-telefone' ? '' : `<a class="btn btn--amarelo" href="https://wa.me/55${c.tel}" target="_blank" rel="noopener">Chamar no WhatsApp</a>`}</div>
       </div>
       <div class="grade grade--kpi" style="--min:170px">
         <div class="card"><div class="kpi__nome">Pedidos</div><div class="kpi__valor">${c.qtd}</div></div>
@@ -591,6 +591,104 @@
         <div class="card"><h2>Personalizações</h2>${barras(pers, '×')}</div>
       </div>
       <div class="card"><h2>Histórico de pedidos</h2>${tabelaPedidos(ps)}</div>`;
+    const ed = $('#cliEditar');
+    if (ed) ed.addEventListener('click', async () => {
+      const abertos = (await carregarAbertos()).filter((p) => chaveTel(p.cliente_tel) === c.tel);
+      editarCliente(c, abertos);
+    });
+  }
+
+  // ---------- Editar ou excluir um cliente (só administrador). O cliente existe a partir dos pedidos dele. ----------
+  const mascaraTelP = (v) => {
+    const d = String(v || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '').slice(0, 11);
+    if (d.length <= 2) return d ? '(' + d : '';
+    if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+    if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+    return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  };
+  function editarCliente(c, abertos) {
+    if ($('#cliModal')) return;
+    const todos = c.pedidos.concat(abertos), ids = todos.map((p) => p.id);
+    const ult = c.pedidos[c.pedidos.length - 1], e = c.ultimoEnd || {};
+    const gasto = c.pedidos.reduce((a, p) => a + n0(p.total), 0);
+    const fundo = document.createElement('div');
+    fundo.className = 'trava'; fundo.id = 'cliModal';
+    const campo = (id, rot, val, extra) => `<label class="campo">${rot}<input id="${id}" value="${esc(val || '')}" autocomplete="off" ${extra || ''}></label>`;
+    fundo.innerHTML = `<form class="trava__card cli-modal" role="dialog" aria-modal="true" aria-labelledby="cliTit">
+        <button type="button" class="trava__x" aria-label="Fechar">✕</button>
+        <h2 id="cliTit">Editar cliente</h2>
+        <div class="cli-modal__grade">
+          ${campo('cliNome', 'Nome', c.nome === 'NÃO INFORMADO' ? '' : c.nome, 'maxlength="120" placeholder="NÃO INFORMADO"')}
+          ${campo('cliTel', 'Telefone / WhatsApp', mascaraTelP(c.tel), 'inputmode="numeric" placeholder="(48) 99999-9999"')}
+        </div>
+        <p class="cli-modal__sub">Endereço <small>(fica como o endereço atual do cliente)</small></p>
+        <div class="cli-modal__grade">
+          <label class="campo">CEP <small>(preenche a rua e o bairro sozinho)</small><input id="cliCep" inputmode="numeric" maxlength="9" placeholder="00000-000" autocomplete="off"></label>
+          <p class="cli-modal__cep" id="cliCepInfo" aria-live="polite"></p>
+          ${campo('cliRua', 'Rua', e.rua, 'maxlength="200"')}
+          ${campo('cliNum', 'Número', e.numero_end, 'maxlength="20"')}
+          ${campo('cliComp', 'Complemento', e.complemento, 'maxlength="120"')}
+          ${campo('cliBairro', 'Bairro', e.bairro, 'maxlength="120"')}
+          ${campo('cliRef', 'Ponto de referência', e.referencia, 'maxlength="200"')}
+        </div>
+        <p class="trava__erro" id="cliErro" role="alert" hidden></p>
+        <button class="btn btn--amarelo" id="cliSalvar">Salvar alterações</button>
+        <div class="cli-modal__perigo" id="cliPerigo">
+          <button type="button" class="btn btn--perigo" id="cliExcluir">Excluir cliente</button>
+        </div>
+      </form>`;
+    document.body.appendChild(fundo);
+    const tecla = (ev) => { if (ev.key === 'Escape') fechar(); };
+    const fechar = () => { fundo.remove(); document.removeEventListener('keydown', tecla); window.removeEventListener('hashchange', fechar); };
+    document.addEventListener('keydown', tecla); window.addEventListener('hashchange', fechar);
+    fundo.addEventListener('click', (ev) => { if (ev.target === fundo || ev.target.closest('.trava__x')) fechar(); });
+    const erro = (t) => { $('#cliErro').textContent = t || ''; $('#cliErro').hidden = !t; };
+    $('#cliTel').addEventListener('input', (ev) => { ev.target.value = mascaraTelP(ev.target.value); });
+    // CEP: busca a rua e o bairro (ViaCEP), igual ao site
+    $('#cliCep').addEventListener('input', async (ev) => {
+      const d = ev.target.value.replace(/\D/g, '').slice(0, 8), info = $('#cliCepInfo');
+      ev.target.value = d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d;
+      info.textContent = ''; info.classList.remove('erro');
+      if (d.length !== 8) return;
+      info.textContent = 'Buscando o endereço…';
+      try {
+        const r = await (await fetch('https://viacep.com.br/ws/' + d + '/json/')).json();
+        if (r.erro) throw new Error();
+        if (r.logradouro) $('#cliRua').value = r.logradouro;
+        if (r.bairro) $('#cliBairro').value = r.bairro;
+        info.textContent = '✓ ' + [r.logradouro, r.bairro, r.localidade].filter(Boolean).join(', ') + '. Confira e digite o número.';
+        $('#cliNum').focus();
+      } catch (e3) { info.textContent = 'CEP não encontrado. Digite a rua e o bairro.'; info.classList.add('erro'); }
+    });
+    $('#cliNome').focus();
+    const limpa = (id, n) => ($('#' + id).value.trim().slice(0, n) || null);
+    fundo.querySelector('form').addEventListener('submit', async (ev) => {
+      ev.preventDefault(); erro();
+      const tel = $('#cliTel').value.replace(/\D/g, '');
+      if (tel && tel.length < 10) return erro('O telefone ficou incompleto: digite com DDD (10 ou 11 números) ou deixe em branco.');
+      const b = $('#cliSalvar'); b.disabled = true; b.textContent = 'Salvando…';
+      try {
+        let r = await sb.from('pedidos').update({ cliente_nome: limpa('cliNome', 120) || 'NÃO INFORMADO', cliente_tel: tel || null }).in('id', ids);
+        if (r.error) throw r.error;
+        const alvo = (c.ultimoEnd || ult).id; // o endereço atual vem do pedido mais recente com endereço
+        r = await sb.from('pedidos').update({ rua: limpa('cliRua', 200), numero_end: limpa('cliNum', 20), complemento: limpa('cliComp', 120), sem_complemento: !limpa('cliComp', 120) && !!limpa('cliRua', 200), bairro: limpa('cliBairro', 120), referencia: limpa('cliRef', 200) }).eq('id', alvo);
+        if (r.error) throw r.error;
+      } catch (e2) { b.disabled = false; b.textContent = 'Salvar alterações'; return erro('Não foi possível salvar: ' + (e2.message || e2)); }
+      cache = {}; fechar(); aviso('Cliente atualizado.');
+      location.hash = tel ? '#/cliente/' + chaveTel(tel) : '#/clientes'; // sem telefone: entra no grupo NÃO INFORMADO
+      rotear();
+    });
+    $('#cliExcluir').addEventListener('click', () => {
+      $('#cliPerigo').innerHTML = `<p class="cli-modal__aviso"><b>Apagar ${esc(c.nome || 'este cliente')} e ${todos.length} ${todos.length === 1 ? 'pedido' : 'pedidos'}${podeVer() ? ` (${brl(gasto)})` : ''}?</b> Os pedidos saem do histórico, do faturamento e dos resumos. Isso não pode ser desfeito.</p>
+        <div class="pilulas"><button type="button" class="btn btn--perigo" id="cliApagarSim">Sim, apagar tudo</button><button type="button" class="btn" id="cliApagarNao">Cancelar</button></div>`;
+      $('#cliApagarNao').addEventListener('click', () => { fechar(); editarCliente(c, abertos); });
+      $('#cliApagarSim').addEventListener('click', async (ev) => {
+        ev.target.disabled = true; ev.target.textContent = 'Apagando…';
+        const { error } = await sb.from('pedidos').delete().in('id', ids);
+        if (error) { ev.target.disabled = false; ev.target.textContent = 'Sim, apagar tudo'; return erro('Não foi possível apagar: ' + error.message); }
+        cache = {}; fechar(); aviso('Cliente e pedidos apagados.'); location.hash = '#/clientes';
+      });
+    });
   }
 
   function tabelaPedidos(ps) {

@@ -645,3 +645,15 @@ td.oculto { color: #8A867C; letter-spacing: .06em; }
 .conta__status svg { flex: none; }
 @media (max-width: 560px) { .conta__topo { grid-template-columns: 1fr 44px; } .conta__valor { grid-column: 1 / -1; grid-row: 2; } .conta__din { grid-template-columns: 1fr; } }
 .conta__status--falta { background: #FDE4E1; color: var(--vermelho); }
+
+/* Editar / excluir cliente */
+.trava__card.cli-modal { width: min(620px, 100%); max-height: calc(100vh - 40px); overflow: auto; }
+.cli-modal h2 { text-align: left !important; }
+.cli-modal__grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.cli-modal__grade .campo input { width: 100%; min-height: 46px; }
+.cli-modal__sub { margin: 6px 0 0; font-weight: 900; }
+.cli-modal__sub small { font-weight: 600; color: var(--texto2); }
+.cli-modal__perigo { margin-top: 6px; padding-top: 14px; border-top: 1px dashed var(--borda); display: grid; gap: 10px; }
+.cli-modal__aviso { margin: 0; padding: 12px 14px; border-radius: 12px; background: #FDE4E1; color: var(--vermelho); font-size: 14px; }
+.cli-modal__grade .campo input { background: #fff; color: var(--preto); border: 2px solid var(--preto); border-radius: 12px; padding: 0 12px; font: 700 15px inherit; font-family: inherit; }
+.cli-modal__cep { margin: 0; align-self: end; padding-bottom: 12px; font-size: 13px; font-weight: 700; color: var(--verde); } .cli-modal__cep.erro { color: var(--vermelho); }
