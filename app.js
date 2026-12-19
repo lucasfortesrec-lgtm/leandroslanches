@@ -748,8 +748,10 @@
   }
   function abrirWhats(texto) {
     const url = `https://wa.me/${CONFIG.whatsPedidos}?text=${encodeURIComponent(texto)}`;
-    const w = window.open(url, '_blank', 'noopener');
-    if (!w) location.href = url;
+    // Abre só uma aba nova e o site continua aberto onde estava. (Com 'noopener' o navegador devolve null mesmo
+    // abrindo a aba, e o site também ia para o WhatsApp: duas abas.) Se o navegador bloquear a aba, abre aqui mesmo.
+    const w = window.open(url, '_blank');
+    if (w) { try { w.opener = null; } catch (e) { /* */ } } else location.href = url;
   }
   function verificar() {
     const { falta, campos } = faltando();
