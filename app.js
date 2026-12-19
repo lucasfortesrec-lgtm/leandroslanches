@@ -62,7 +62,9 @@
   const totalItens = () => E.carrinho.reduce((a, l) => a + precoUnit(l) * l.q, 0);
   // Desconto (só no painel, em pedido fechado na hora): o total já sai com ele descontado
   const subtotal = () => totalItens() + maioExtraValor();
-  function temDesconto() { return BALCAO && !ACRESCENTAR && !(E.modo === 'Mesa' && !(EDITAR && original && !original.aberto)); }
+  // Mesa e mensalista: a conta fica aberta (só no painel); o pagamento e o desconto ficam para o fechamento
+  function contaPendura() { return E.modo === 'Mesa' || E.modo === 'Mensalista'; }
+  function temDesconto() { return BALCAO && !ACRESCENTAR && !(contaPendura() && !(EDITAR && original && !original.aberto)); }
   function descontoDigitado() { const n = parseFloat(String(E.form.desconto || '').replace(/\./g, '').replace(',', '.')); return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0; }
   function desconto() { const d = temDesconto() ? descontoDigitado() : 0; return d <= subtotal() ? d : 0; } // maior que o pedido: não vale até corrigir
   const total = () => Math.round((subtotal() - desconto()) * 100) / 100;
@@ -500,9 +502,9 @@
   }
 
   // Atendimento na mesa (só no painel): a conta fica aberta e o pagamento é escolhido ao fechar
-  const contaAberta = () => BALCAO && E.modo === 'Mesa' && !(EDITAR && original && !original.aberto);
+  const contaAberta = () => BALCAO && contaPendura() && !(EDITAR && original && !original.aberto);
   function renderOpcoes() {
-    if (!BALCAO && E.modo === 'Mesa') E.modo = 'Entrega'; // atendimento na mesa só existe no painel
+    if (!BALCAO && contaPendura()) E.modo = 'Entrega'; // mesa e mensalista só existem no painel
     const entrega = E.modo === 'Entrega';
     document.querySelectorAll('.aba').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.modo === E.modo)));
     $('#mesaBox').hidden = E.modo !== 'Mesa';
@@ -519,6 +521,9 @@
     $('.dividir').hidden = $('.pagamentos').hidden = aberta || CAIXA;
     if (CAIXA) { $('#divisao').hidden = true; $('#caixaPag').hidden = aberta; if (!aberta) renderCaixa(); }
     $('#contaAberta').hidden = !aberta;
+    $('#contaAberta').innerHTML = E.modo === 'Mensalista'
+      ? '<strong>Conta de mensalista</strong><span>Fica aberta até o cliente pagar, mesmo por vários dias. Se ele já tiver uma conta aberta, este pedido entra nela.</span>'
+      : '<strong>A conta fica aberta</strong><span>O cliente paga no final. Até lá, dá para acrescentar itens quando quiser.</span>';
     renderDesconto();
     document.querySelectorAll('[data-pag="Débito"] small, [data-pag="Crédito"] small').forEach((s) => { s.textContent = entrega ? 'Na entrega, na maquininha' : E.modo === 'Mesa' ? 'Na mesa, na maquininha' : 'Na retirada, na maquininha'; });
     renderTroco();
@@ -678,7 +683,8 @@
     }
     if (ACRESCENTAR) return { falta, campos };
     if (contaAberta()) {
-      if (!(f.mesa || '').trim() && !(f.nome || '').trim()) { falta.push('número da mesa ou nome do cliente'); campos.push('mesa'); }
+      if (E.modo === 'Mensalista') { if (!(f.nome || '').trim()) { falta.push('nome do mensalista'); campos.push('nome'); } }
+      else if (!(f.mesa || '').trim() && !(f.nome || '').trim()) { falta.push('número da mesa ou nome do cliente'); campos.push('mesa'); }
       return { falta, campos };
     }
     if (temDesconto() && E.carrinho.length && descontoDigitado() > subtotal()) { falta.push('desconto menor que o valor do pedido'); campos.push('desconto'); }
@@ -796,7 +802,7 @@
     const comEndereco = entrega || (BALCAO && !aberta);
     const limpa = (t, n) => ((t || '').trim().slice(0, n) || null);
     return Object.assign(BALCAO ? { aberto: aberta, desconto: desconto() } : {}, {
-      numero: E.numero, origem: 'site', recebimento: entrega ? 'Entrega' : (BALCAO && E.modo === 'Mesa') ? 'Mesa' : 'Retirada',
+      numero: E.numero, origem: 'site', recebimento: entrega ? 'Entrega' : (BALCAO && contaPendura()) ? E.modo : 'Retirada',
       cliente_nome: nomePadrao(limpa(f.nome, 120)) || (BALCAO ? 'NÃO INFORMADO' : null), cliente_tel: (f.tel || '').replace(/\D/g, '').slice(0, 13) || null,
       mesa: E.modo === 'Mesa' ? limpa(f.mesa, 10) : null,
       rua: comEndereco ? limpa(f.rua, 200) : null, numero_end: comEndereco ? limpa(f.numero, 20) : null,
@@ -844,7 +850,7 @@
     });
     E.maio = Number(p.maionese_qtd) || (extra ? lanchesQtd() + extra : (p.molhos || []).includes('Maionese caseira') ? 1 : 0);
     E.molhos = (p.molhos || []).filter((m) => m !== 'Maionese caseira');
-    E.modo = p.recebimento === 'Entrega' || p.recebimento === 'Mesa' ? p.recebimento : 'Retirada';
+    E.modo = ['Entrega', 'Mesa', 'Mensalista'].includes(p.recebimento) ? p.recebimento : 'Retirada';
     const txt = (v) => (v == null ? '' : String(v)), val = (v) => Number(v).toFixed(2).replace('.', ',');
     E.form = { desconto: Number(p.desconto) > 0 ? val(p.desconto) : '', nome: p.cliente_nome === 'NÃO INFORMADO' ? '' : txt(p.cliente_nome), tel: p.cliente_tel ? mascaraTel(p.cliente_tel) : '', mesa: txt(p.mesa),
       rua: txt(p.rua), numero: txt(p.numero_end), bairro: txt(p.bairro), comp: txt(p.complemento), ref: txt(p.referencia), semComp: !!p.sem_complemento };
@@ -954,11 +960,11 @@
   });
 
   function renderEnvio() {
-    $('#envioInfo').textContent = ACRESCENTAR ? 'Na cozinha sai só o que for acrescentado agora.' : !EDITAR && contaAberta() ? 'A comanda vai para o começo do varal e fica aberta até fechar a conta.' : EDITAR ? 'A alteração vale só no painel. O cliente não recebe aviso.' : BALCAO ? 'O pedido é registrado no painel como Balcão (sem WhatsApp).' : 'O pedido abre no WhatsApp do Leandro\'s já escrito. É só tocar em enviar.';
+    $('#envioInfo').textContent = ACRESCENTAR ? 'Na cozinha sai só o que for acrescentado agora.' : !EDITAR && contaAberta() ? (E.modo === 'Mensalista' ? 'O pedido entra na conta do mensalista (em Pedidos → Mensalistas).' : 'A comanda vai para o começo do varal e fica aberta até fechar a conta.') : EDITAR ? 'A alteração vale só no painel. O cliente não recebe aviso.' : BALCAO ? 'O pedido é registrado no painel como Balcão (sem WhatsApp).' : 'O pedido abre no WhatsApp do Leandro\'s já escrito. É só tocar em enviar.';
     $('#viaDelivery').hidden = E.modo !== 'Entrega';
     $('#envioOk').hidden = !(ultimoEnviado && !E.carrinho.length);
     $('#okNumero').textContent = ultimoEnviado ? '#' + ultimoEnviado : '';
-    if (BALCAO && !EDITAR && !ACRESCENTAR) $('#btnEnvio1 span').textContent = contaAberta() ? 'Abrir comanda' + ((E.form.mesa || '').trim() ? ' da mesa ' + E.form.mesa.trim() : '') : 'Registrar pedido do balcão';
+    if (BALCAO && !EDITAR && !ACRESCENTAR) $('#btnEnvio1 span').textContent = contaAberta() ? (E.modo === 'Mensalista' ? 'Lançar na conta do mensalista' : 'Abrir comanda' + ((E.form.mesa || '').trim() ? ' da mesa ' + E.form.mesa.trim() : '')) : 'Registrar pedido do balcão';
     $('#btnNovo').hidden = EDITAR || ACRESCENTAR || !E.carrinho.length && !Object.values(E.form).some((v) => (v || '').trim());
   }
 
@@ -970,6 +976,7 @@
   }
   if (BALCAO) {
     $('.aba[data-modo="Mesa"]').hidden = false;
+    $('.aba[data-modo="Mensalista"]').hidden = false;
     $('#viasOp').hidden = false;
     viasPadrao();
     window.addEventListener('storage', (ev) => { if (ev.key === 'll_impressao_auto' || ev.key === 'll_vias_auto_3') viasPadrao(); });

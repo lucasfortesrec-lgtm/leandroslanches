@@ -595,3 +595,10 @@ label.molho:has(input:checked)::after { border-color: var(--amarelo); background
   .ae__conta { margin-top: 10px; } .ae__conta > div { padding: 8px 0; }
   .ae__passos { margin: 12px 0; gap: 8px; } .ae__passos li { font-size: 14px; }
 }
+/* Painel: quatro formas de receber (entrega, retirada, mesa e mensalista) em duas linhas */
+.modo-balcao .abas { flex-wrap: wrap; }
+.modo-balcao .aba { flex: 1 1 40%; }
+/* Regra do projeto: tudo que exclui/remove é vermelho, pequeno e discreto */
+.linha__ctrl .remover { color: #FF6B6B; }
+.cx-x { color: #FF6B6B; background: rgba(255, 107, 107, .14); }
+.cx-x:hover { background: rgba(255, 107, 107, .24); }

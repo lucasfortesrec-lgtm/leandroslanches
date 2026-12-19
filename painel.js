@@ -21,7 +21,10 @@
     return d;
   };
   const recebTxt = (p) => (p.recebimento === 'Mesa' ? 'Mesa' + (p.mesa ? ' ' + p.mesa : '') : p.recebimento);
-  const nomeMesa = (p) => (p.mesa ? 'Mesa ' + p.mesa : 'Mesa');
+  const ehMensal = (p) => p && p.recebimento === 'Mensalista';
+  const nomeMesa = (p) => (ehMensal(p) ? 'Mensalista' + (p.cliente_nome && p.cliente_nome !== 'NÃO INFORMADO' ? ' · ' + p.cliente_nome : '') : p.mesa ? 'Mesa ' + p.mesa : 'Mesa');
+  // Mensalistas aparecem só no filtro "Mensalistas" de Pedidos (depois de pagos, o valor entra no faturamento)
+  const semMensal = (lista) => (filtro.origem === 'mensal' ? lista : lista.filter((p) => !ehMensal(p)));
   const chaveTel = (t) => String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
   const nomeItem = (it) => it.nome + (it.variante ? ' (' + it.variante + ')' : '');
   const endereco = (p) => [p.rua && (p.rua + (p.numero_end ? ', ' + p.numero_end : '')), p.complemento, p.bairro].filter(Boolean).join(' — ');
@@ -237,7 +240,7 @@
     cache.abertos = data;
     return data;
   }
-  const porOrigem = (lista) => (filtro.origem === 'todos' ? lista : filtro.origem === 'mesa' ? lista.filter((p) => p.recebimento === 'Mesa') : lista.filter((p) => p.origem === filtro.origem));
+  const porOrigem = (lista) => (filtro.origem === 'todos' ? lista : filtro.origem === 'mesa' ? lista.filter((p) => p.recebimento === 'Mesa') : filtro.origem === 'mensal' ? lista.filter(ehMensal) : lista.filter((p) => p.origem === filtro.origem));
 
   // Pedidos deste painel ainda sendo salvos: a impressão espera a tela do pedido receber a resposta,
   // porque a janela de impressão do Chrome congela a página enquanto está aberta
@@ -374,7 +377,7 @@
   }
   function filtrosHTML(comResumo, comSelecao) {
     return `${!souAdmin ? '' : `<div class="pilulas" role="group" aria-label="Período">${['hoje', '7', '30', 'mes', 'tudo'].map((k) => [k, PERIODOS[k]]).map(([k, v]) => `<button type="button" class="pilula" data-per="${k}" aria-pressed="${filtro.periodo === k}">${v}</button>`).join('')}</div>`}
-      <div class="pilulas" role="group" aria-label="Origem">${[['todos', 'Todos'], ['mesa', 'Mesas'], ['site', 'Só site'], ['balcao', 'Só balcão']].map(([k, v]) => `<button type="button" class="pilula" data-ori="${k}" aria-pressed="${filtro.origem === k}">${v}</button>`).join('')}</div>
+      <div class="pilulas" role="group" aria-label="Origem">${[['todos', 'Todos'], ['mesa', 'Mesas'], ['mensal', 'Mensalistas'], ['site', 'Só site'], ['balcao', 'Só balcão']].map(([k, v]) => `<button type="button" class="pilula" data-ori="${k}" aria-pressed="${filtro.origem === k}">${v}</button>`).join('')}</div>
       ${comResumo && podeVer() ? `<button type="button" class="btn btn--preto btn--resumo" data-resumo>${IC.imp}Resumo da noite</button>` : ''}${comSelecao && souAdmin ? `<button type="button" class="btn btn--resumo btn--selecionar" data-selecionar aria-pressed="${selPed.on}">${svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}${selPed.on ? 'Sair da seleção' : 'Selecionar para excluir'}</button>` : ''}`;
   }
   function ligarFiltros(el) {
@@ -460,7 +463,7 @@
   async function telaInicio() {
     carregando();
     if (!souAdmin) await conferirAcesso(); // senha criada ou removida pelo administrador vale sem precisar entrar de novo
-    const abertos = porOrigem(await carregarAbertos());
+    const abertos = semMensal(porOrigem(await carregarAbertos()));
     const lista = porOrigem(await carregar(filtro.periodo));
     const fat = lista.reduce((a, p) => a + n0(p.total), 0);
     const clientes = clientesDe(lista);
@@ -711,8 +714,8 @@
   const selPed = { on: false, ids: new Set() };
   async function telaPedidos() {
     carregando();
-    const abertos = porOrigem(await carregarAbertos());
-    const fechados = porOrigem(await carregar(filtro.periodo));
+    const abertos = semMensal(porOrigem(await carregarAbertos()));
+    const fechados = semMensal(porOrigem(await carregar(filtro.periodo)));
     C().innerHTML = `<section class="faixa"><div><h1>Pedidos</h1><p id="pedResumo"></p></div>
         <div class="faixa__busca"><label class="busca"><span class="sr">Pesquisar pedido</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" id="buscaPedido" placeholder="${souAdmin ? 'Número, nome, mesa, telefone, bairro ou item' : 'Pedido de hoje ou nº completo'}" autocomplete="off" value="${esc(filtro.busca || '')}"><button type="button" class="busca__limpar" id="buscaLimpar" aria-label="Limpar pesquisa" hidden>✕</button></label>
         <div class="faixa__filtros">${filtrosHTML(true, true)}</div></div></section>
@@ -736,7 +739,7 @@
       $('#buscaLimpar').hidden = !termo;
       $('#pedResumo').textContent = termo
         ? `${n} ${n === 1 ? 'pedido encontrado' : 'pedidos encontrados'} para "${termo}"${antigos.ps.length ? '' : ' · ' + per}`
-        : (abertos.length ? `${abertos.length} ${abertos.length === 1 ? 'mesa aberta' : 'mesas abertas'}${liberado() ? ', ' + brl(abertos.reduce((a, p) => a + n0(p.total), 0)) + ' até agora' : ''} · ` : '') + `${fechados.length} ${fechados.length === 1 ? 'pedido' : 'pedidos'} · ${per}`;
+        : (abertos.length ? `${abertos.length} ${filtro.origem === 'mensal' ? (abertos.length === 1 ? 'conta de mensalista aberta' : 'contas de mensalista abertas') : abertos.length === 1 ? 'mesa aberta' : 'mesas abertas'}${liberado() ? ', ' + brl(abertos.reduce((a, p) => a + n0(p.total), 0)) + ' até agora' : ''} · ` : '') + `${fechados.length} ${fechados.length === 1 ? 'pedido' : 'pedidos'} · ${per}`;
       // Comandas em aberto sempre na frente, da que espera há mais tempo para a mais nova
       const lista = mesas.concat(ps.slice(0, 300));
       $('#varal').innerHTML = lista.length ? lista.map(cardPedido).join('')
@@ -809,8 +812,8 @@
     const itens = (p.itens || []).map((it) => `<li>${esc(it.qtd + '× ' + nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</li>`).join('');
     const extra = (p.molhos && p.molhos.length ? `<p class="cmd__obs">Molhos: ${esc(molhosTxt(p))}</p>` : '') + (p.observacao ? `<p class="cmd__obs">Obs.: ${esc(p.observacao)}</p>` : '');
     if (p.aberto) return `<article class="cmd cmd--aberta" data-abrir="${p.id}" tabindex="0" aria-label="${esc(nomeMesa(p))}, comanda aberta"><div class="cmd__papel">
-        <div class="cmd__topo"><strong class="cmd__num">${esc(nomeMesa(p))}</strong>${/^SIM-/.test(p.numero) ? '<span class="tag tag--sim">Simulação</span>' : '<span class="tag tag--aberta">Aberta</span>'}</div>
-        <div class="cmd__quem"><span>${nome}</span><span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></div>
+        <div class="cmd__topo"><strong class="cmd__num">${esc(ehMensal(p) ? p.cliente_nome || 'Mensalista' : nomeMesa(p))}</strong>${/^SIM-/.test(p.numero) ? '<span class="tag tag--sim">Simulação</span>' : (ehMensal(p) ? '<span class="tag tag--aberta">Mensalista</span>' : '<span class="tag tag--aberta">Aberta</span>')}</div>
+        <div class="cmd__quem"><span>${ehMensal(p) ? (p.cliente_tel ? esc(telFmt(p.cliente_tel)) : 'Mensalista') : nome}</span><span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></div>
         <ul>${itens}</ul>${extra}
         <div class="cmd__total"><span>Até agora</span><b>${brl(p.total)}</b></div>
         <div class="cmd__acoes"><a class="btn" href="#/adicionar/${p.id}" aria-label="Acrescentar itens: ${esc(nomeMesa(p))}">${IC.mais}Itens</a><a class="btn btn--preto" href="#/pedido/${p.id}">Fechar conta</a></div></div></article>`;
@@ -833,15 +836,16 @@
     mesaTela = { id: p.id, total: n0(p.total) };
     const grupos = new Map();
     (p.itens || []).forEach((it) => { const k = it.em || ''; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(it); });
+    const mensal = ehMensal(p), quandoG = (iso) => (mensal ? dataBR(iso).slice(0, 5) + ' ' : '') + horaBR(iso);
     const linhas = (l) => l.map((it) => `<div class="mesa__item"><span>${esc(it.qtd)}×</span><span>${esc(nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</span><b>${brl(it.subtotal)}</b></div>`).join('');
     // Pagamento como no caixa: cada forma tocada vira uma linha com o valor (já vem com o que falta pagar)
     const F = { linhas: [], recebido: '', desconto: '' };
     const desc = () => Math.min(lerValor(F.desconto), n0(p.total));
     const aPagar = () => r2(n0(p.total) - desc());
-    C().innerHTML = `<section class="faixa"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a><h1>${esc(nomeMesa(p))}</h1><p>${esc(p.cliente_nome || 'NÃO INFORMADO')} · aberta às ${horaBR(p.criado_em)}, <span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></p></div>
-        <div class="pilulas"><a class="btn btn--preto" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" id="mesaApagar">Cancelar mesa</button></div></section>
+    C().innerHTML = `<section class="faixa"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a><h1>${esc(mensal ? p.cliente_nome || 'Mensalista' : nomeMesa(p))}</h1><p>${mensal ? 'Conta de mensalista' : esc(p.cliente_nome || 'NÃO INFORMADO')} · aberta ${mensal ? 'em ' + dataBR(p.criado_em).slice(0, 5) + ' às' : 'às'} ${horaBR(p.criado_em)}, <span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></p></div>
+        <div class="pilulas"><a class="btn btn--preto" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" id="mesaApagar">${mensal ? 'Cancelar conta' : 'Cancelar mesa'}</button></div></section>
       <div class="mesa"><div class="mesa__comanda"><div class="cmd cmd--aberta cmd--grande"><div class="cmd__papel">
-          ${[...grupos].map(([k, l]) => `<div class="mesa__grupo"><p><span>${k ? 'Acrescentado' : 'Primeiro pedido'}</span><span>${horaBR(k || p.criado_em)}</span></p>${linhas(l)}</div>`).join('')}
+          ${[...grupos].map(([k, l]) => `<div class="mesa__grupo"><p><span>${k ? 'Acrescentado' : 'Primeiro pedido'}</span><span>${quandoG(k || p.criado_em)}</span></p>${linhas(l)}</div>`).join('')}
           ${p.molhos && p.molhos.length ? `<p class="cmd__obs">Molhos: ${esc(molhosTxt(p))}</p>` : ''}
           <div class="cmd__total"><span>Até agora</span><b>${brl(p.total)}</b></div>
           <a class="btn" href="#/adicionar/${p.id}">${IC.mais}Adicionar itens</a><p class="mesa__nota">Na cozinha sai só o que for acrescentado.</p></div></div></div>
@@ -931,7 +935,7 @@
       let data, error;
       // Só fecha se a comanda ainda estiver aberta e com o mesmo total que está na tela
       try {
-        ({ data, error } = await sb.from('pedidos').update({ aberto: false, total: aPagar(), desconto: r2(n0(p.desconto) + desc()), pagamento: ps.map((x) => x.forma).join(' + '), pagamentos: ps.map((x) => ({ forma: x.forma, valor: x.valor })), valor_pago: pago, troco: din ? r2(pago - emDinheiro()) : null })
+        ({ data, error } = await sb.from('pedidos').update({ ...(mensal ? { criado_em: new Date().toISOString(), itens: (p.itens || []).map((it) => (it.em ? it : Object.assign({}, it, { em: p.criado_em }))) } : {}), aberto: false, total: aPagar(), desconto: r2(n0(p.desconto) + desc()), pagamento: ps.map((x) => x.forma).join(' + '), pagamentos: ps.map((x) => ({ forma: x.forma, valor: x.valor })), valor_pago: pago, troco: din ? r2(pago - emDinheiro()) : null })
           .eq('id', p.id).eq('aberto', true).eq('total', p.total).select('*'));
       } catch (e) { error = { message: 'sem conexão. Confira em Pedidos antes de tentar de novo.' }; }
       if (error) { b.disabled = false; return erro('Não foi possível fechar: ' + error.message); }
@@ -943,7 +947,7 @@
     });
     const ap = $('#mesaApagar');
     ap.addEventListener('click', async () => {
-      if (!ap.classList.contains('conf')) { ap.classList.add('conf'); ap.textContent = 'Apagar a comanda?'; setTimeout(() => { ap.classList.remove('conf'); ap.textContent = 'Cancelar mesa'; }, 4000); return; }
+      if (!ap.classList.contains('conf')) { ap.classList.add('conf'); ap.textContent = 'Apagar a comanda?'; setTimeout(() => { ap.classList.remove('conf'); ap.textContent = mensal ? 'Cancelar conta' : 'Cancelar mesa'; }, 4000); return; }
       const { error } = await sb.from('pedidos').delete().eq('id', p.id);
       if (error) return aviso('Não foi possível apagar: ' + error.message);
       cache = {}; mesaTela = null; aviso('Comanda apagada.'); location.hash = '#/pedidos';
@@ -959,7 +963,8 @@
       const em = new Date().toISOString();
       const novos = (d.itens || []).map((it) => Object.assign({}, it, { em }));
       const itens = (p.itens || []).concat(novos);
-      if (itens.length > 60) throw new Error('a comanda chegou ao limite de 60 linhas. Feche esta e abra outra.');
+      const lim = ehMensal(p) ? 300 : 60; // conta de mensalista junta pedidos de vários dias
+      if (itens.length > lim) throw new Error(`a comanda chegou ao limite de ${lim} linhas. Feche esta e abra outra.`);
       const r = await sb.from('pedidos').update({
         itens, molhos: [...new Set((p.molhos || []).concat(d.molhos || []))], maionese_qtd: Math.min(20, n0(p.maionese_qtd) + n0(d.maionese_qtd)), total: r2(n0(p.total) + n0(d.total))
       }).eq('id', id).eq('aberto', true).eq('total', p.total).select('*');
@@ -1202,7 +1207,7 @@
     const entrega = p.recebimento === 'Entrega';
     return `<p class="c-dest">${NOME_VIA[via].toUpperCase()}</p><p class="c-loja">LEANDRO'S LANCHES</p>
       <p class="c-num">PEDIDO #${esc(p.numero)}</p>${p.acrescimo ? '<p class="c-alt">ACRÉSCIMO</p>' : ''}${p.alterado ? '<p class="c-alt">PEDIDO ALTERADO</p>' : ''}
-      <p class="c-modo">${entrega ? 'ENTREGA' : p.recebimento === 'Mesa' ? 'MESA' + (p.mesa ? ' ' + esc(p.mesa) : '') : 'RETIRADA'}</p>
+      <p class="c-modo">${entrega ? 'ENTREGA' : p.recebimento === 'Mesa' ? 'MESA' + (p.mesa ? ' ' + esc(p.mesa) : '') : ehMensal(p) ? 'MENSALISTA' : 'RETIRADA'}</p>
       <p class="c-data">${dataBR(p.criado_em)} às ${horaBR(p.criado_em)} · ${p.origem === 'balcao' ? 'Balcão' : 'Site'}</p>
       <hr>
       ${p.cliente_nome ? `<p class="c-cli">${esc(p.cliente_nome)}</p>` : ''}${p.cliente_tel ? `<p>${esc(telFmt(p.cliente_tel))}</p>` : ''}
@@ -1475,14 +1480,30 @@
     if (Array.isArray(d.vias)) viasEscolhidas.set(p.numero, VIAS.filter((v) => d.vias.includes(v)));
     let liberar;
     salvando.set(p.numero, new Promise((ok) => { liberar = () => setTimeout(() => { salvando.delete(p.numero); ok(); }, 600); }));
-    let error;
-    try { ({ error } = await sb.from('pedidos').insert(p)); } catch (e) { error = { message: 'sem conexão. Confira em Pedidos antes de tentar de novo.' }; }
+    let error, juntou = null;
+    try {
+      // Mensalista que já tem conta aberta: o pedido entra nela (mesmo telefone ou, sem telefone, mesmo nome)
+      if (p.aberto && ehMensal(p)) {
+        const { data: contas, error: e1 } = await sb.from('pedidos').select('id, cliente_nome, cliente_tel').eq('aberto', true).eq('recebimento', 'Mensalista');
+        if (e1) throw e1;
+        const tel = chaveTel(p.cliente_tel), nome = semAcento(p.cliente_nome).trim();
+        const conta = (contas || []).find((c) => (tel ? chaveTel(c.cliente_tel) === tel : !chaveTel(c.cliente_tel) && semAcento(c.cliente_nome).trim() === nome));
+        if (conta) juntou = await acrescentarNaMesa(conta.id, p);
+      }
+      if (!juntou) ({ error } = await sb.from('pedidos').insert(p));
+    } catch (e) { error = { message: e && e.message ? e.message : 'sem conexão. Confira em Pedidos antes de tentar de novo.' }; }
     if (fr.contentWindow) fr.contentWindow.postMessage({ tipo: 'balcao-resposta', numero: p.numero, ok: !error, erro: error ? error.message : null }, location.origin);
     liberar();
+    if (juntou) {
+      const vias = viasEscolhidas.get(p.numero) || []; viasEscolhidas.delete(p.numero);
+      cache = {}; aviso('Pedido lançado na conta de ' + nomeMesa(juntou) + '.');
+      if (vias.length) setTimeout(() => imprimir(juntou, vias), 600);
+      return;
+    }
     if (error) viasEscolhidas.delete(p.numero);
     if (error) return aviso('Não foi possível salvar: ' + error.message);
     cache = {};
-    aviso(p.aberto ? nomeMesa(p) + ' aberta. Já está no começo do varal.' : 'Pedido #' + p.numero + ' registrado como Balcão.');
+    aviso(p.aberto ? (ehMensal(p) ? 'Conta de ' + nomeMesa(p) + ' aberta. Ela fica em Pedidos → Mensalistas.' : nomeMesa(p) + ' aberta. Já está no começo do varal.') : 'Pedido #' + p.numero + ' registrado como Balcão.');
   });
 
   // ---------- Acrescentar itens a uma mesa aberta: o mesmo cardápio do site ----------
