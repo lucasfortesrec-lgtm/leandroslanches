@@ -26,8 +26,8 @@
   try { E = Object.assign({}, padrao, JSON.parse(localStorage.getItem(CHAVE) || '{}')); } catch (e) { E = Object.assign({}, padrao); }
   E.carrinho = (E.carrinho || []).filter((l) => ITENS[l.id]);
   E.pag = ''; E.dividir = false; E.pags = []; E.linhas = []; // nenhuma forma vem marcada: o cliente escolhe
-  // Painel (Fazer Pedido e Editar): pagamento como no caixa, uma linha por forma com o seu valor
-  const CAIXA = BALCAO && !ACRESCENTAR;
+  // Pagamento como no caixa, no site e no painel: uma linha por forma com o seu valor
+  const CAIXA = !ACRESCENTAR;
   // Maionese agora tem quantidade (versões anteriores guardavam só se estava marcada)
   E.molhos = (E.molhos || []).filter((m) => { if (m === 'Maionese caseira') { if (!E.maio) E.maio = 1; return false; } return true; });
   E.maio = Math.max(0, parseInt(E.maio, 10) || 0);
@@ -566,12 +566,14 @@
   function renderCaixa(foco) {
     const cx = $('#caixaPag'); if (!cx) return;
     if (E.linhas.length === 1 && document.activeElement !== cx.querySelector('[data-cx-linha]')) E.linhas[0].valor = valorTxt(total()); // uma forma só: paga tudo
-    cx.innerHTML = `<p class="cx-pergunta">Como o cliente vai pagar?<small>Toque numa forma. Se ele for pagar parte em outra, toque em outra forma também.</small></p>
+    const entrega = E.modo === 'Entrega', quando = entrega ? 'na entrega' : E.modo === 'Mesa' ? 'na mesa' : 'na retirada';
+    const nota = (f) => (f === 'Pix' ? (BALCAO ? '' : 'Mais rápido e sem maquininha') : f === 'Dinheiro' ? '' : 'Na maquininha, ' + quando);
+    cx.innerHTML = `<p class="cx-pergunta">${BALCAO ? 'Como o cliente vai pagar?' : 'Como você vai pagar?'}<small>${BALCAO ? 'Toque numa forma. Se ele for pagar parte em outra, toque em outra forma também.' : 'Toque numa forma. Para pagar uma parte em outra forma, toque nela também.'}</small></p>
       <div class="cx-formas">${ORDEM_PAG.map((f) => `<button type="button" class="cx-forma" data-cx-forma="${f}" aria-pressed="${E.linhas.some((l) => l.forma === f)}">${f}</button>`).join('')}</div>
-      <div class="cx-linhas">${E.linhas.map((l, i) => `<div class="cx-linha"><div class="cx-topo"><span class="cx-nome">${l.forma}</span>
+      <div class="cx-linhas">${E.linhas.map((l, i) => `<div class="cx-linha"><div class="cx-topo"><span class="cx-nome">${l.forma === 'Débito' || l.forma === 'Crédito' ? 'Cartão de ' + l.forma.toLowerCase() : l.forma}${nota(l.forma) ? `<small>${nota(l.forma)}</small>` : ''}</span>
           <label class="cx-valor"><span class="sr">Valor no ${nomeCx(l.forma)}</span><em>R$</em><input inputmode="numeric" autocomplete="off" placeholder="0,00" data-cx-linha="${i}" value="${l.valor || ''}"></label>
           <button type="button" class="cx-x" data-cx-tirar="${i}" aria-label="Tirar ${l.forma}">✕</button></div>
-          ${l.forma === 'Dinheiro' ? `<div class="cx-din"><label class="campo">Cliente entrega<input inputmode="numeric" autocomplete="off" placeholder="Valor certo" data-cx-receb value="${E.form.troco || ''}"></label><p class="cx-troco" id="cxTroco"></p></div>` : ''}</div>`).join('')}</div>
+          ${l.forma === 'Dinheiro' ? `<div class="cx-din"><label class="campo">${BALCAO ? 'Cliente entrega' : 'Vai pagar com quanto?'}<input inputmode="numeric" autocomplete="off" placeholder="${BALCAO ? 'Valor certo' : 'Ex.: 100,00'}" data-cx-receb value="${E.form.troco || ''}"></label><p class="cx-troco" id="cxTroco"></p></div>` : ''}</div>`).join('')}</div>
       <p class="cx-status" id="cxStatus" aria-live="polite"></p>`;
     statusCaixa();
     if (foco != null) { const i = cx.querySelector(`[data-cx-linha="${foco}"]`); if (i) { i.focus(); i.select(); } }
@@ -682,7 +684,8 @@
       if (!ps.length) falta.push('forma de pagamento');
       ps.filter((p) => p.valor <= 0).forEach((p) => falta.push('valor no ' + nomeForma(p.forma) + ' (ou toque no ✕ para tirar)'));
       if (E.carrinho.length && ps.length && ps.every((p) => p.valor > 0) && f !== 0) falta.push(f > 0 ? `pagar o resto (faltam ${dinheiro(f)})` : `diminuir um valor (passou ${dinheiro(-f)} do total)`);
-      if (temDinheiro() && numero(E.form.troco) && troco() < 0) falta.push(`o cliente entregar pelo menos ${dinheiro(parteDe('Dinheiro'))} em dinheiro`);
+      if (temDinheiro() && numero(E.form.troco) && troco() < 0) falta.push(BALCAO ? `o cliente entregar pelo menos ${dinheiro(parteDe('Dinheiro'))} em dinheiro` : `pagar pelo menos ${dinheiro(parteDe('Dinheiro'))} em dinheiro`);
+      if (!BALCAO && temDinheiro() && parteDe('Dinheiro') > 0 && !numero(E.form.troco)) { falta.push('com quanto vai pagar em dinheiro (para o troco)'); }
       return { falta, campos };
     }
     if (!E.dividir && !E.pag) falta.push('forma de pagamento');
