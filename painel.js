@@ -396,22 +396,18 @@
   }
   function filtrosHTML(comResumo, comSelecao) {
     const hoje = diaNoite(Date.now());
-    return `${!souAdmin ? '' : `<div class="pilulas" role="group" aria-label="Período (toque para marcar ou desmarcar)">${['hoje', 'ontem', '7', '30', 'mes', 'periodo', 'tudo'].map((k) => `<button type="button" class="pilula" data-per="${k}" aria-pressed="${filtro.pers.has(k)}">${PERIODOS[k]}</button>`).join('')}</div>
+    return `${!souAdmin ? '' : `<div class="pilulas" role="group" aria-label="Período">${['hoje', 'ontem', '7', '30', 'mes', 'periodo', 'tudo'].map((k) => `<button type="button" class="pilula" data-per="${k}" aria-pressed="${filtro.pers.has(k)}">${PERIODOS[k]}</button>`).join('')}</div>
       ${filtro.pers.has('periodo') ? `<div class="filtro-datas"><label>De<input type="date" data-pdata="de" value="${filtro.de}" max="${hoje}"></label><label>Até<input type="date" data-pdata="ate" value="${filtro.ate}" max="${hoje}"></label></div>` : ''}`}
       <div class="pilulas" role="group" aria-label="Origem (toque para marcar ou desmarcar)">${[['todos', 'Todos'], ['mesa', 'Mesas'], ['mensal', 'Mensalistas'], ['site', 'Só site'], ['balcao', 'Só balcão']].map(([k, v]) => `<button type="button" class="pilula" data-ori="${k}" aria-pressed="${k === 'todos' ? !filtro.oris.size : filtro.oris.has(k)}">${v}</button>`).join('')}</div>
       ${comResumo && podeVer() ? `<button type="button" class="btn btn--preto btn--resumo" data-resumo>${IC.imp}Resumo da noite</button>` : ''}${comSelecao && souAdmin ? `<button type="button" class="btn btn--perigo btn--selecionar" data-selecionar aria-pressed="${selPed.on}">${svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}${selPed.on ? 'Sair da seleção' : 'Excluir pedidos'}</button>` : ''}`;
   }
   function ligarFiltros(el) {
-    // Período: "Tudo" desmarca os outros e vice-versa; desmarcando o último, volta para "Tudo"
+    // Período: uma opção por vez (as origens, abaixo, podem ser várias)
     el.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => {
-      const k = b.dataset.per, P = filtro.pers;
-      if (k === 'tudo') { P.clear(); P.add('tudo'); }
-      else {
-        P.delete('tudo');
-        if (P.has(k)) P.delete(k); else P.add(k);
-        if (k === 'periodo' && P.has('periodo') && !filtro.de) { filtro.de = filtro.ate = diaNoite(Date.now()); }
-        if (!P.size) P.add('tudo');
-      }
+      const k = b.dataset.per;
+      if (filtro.pers.has(k) && filtro.pers.size === 1) return;
+      filtro.pers = new Set([k]);
+      if (k === 'periodo' && !filtro.de) filtro.de = filtro.ate = diaNoite(Date.now());
       chavePeriodo(); rotear();
     }));
     el.querySelectorAll('[data-pdata]').forEach((i) => i.addEventListener('change', () => {
