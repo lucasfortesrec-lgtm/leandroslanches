@@ -504,8 +504,11 @@
     const abertos = semMensal(porOrigem(await carregarAbertos()));
     const lista = porOrigem(await carregar(filtro.periodo));
     const fat = lista.reduce((a, p) => a + n0(p.total), 0);
-    const clientes = clientesDe(lista);
-    const todos = clientesDe(await carregar('tudo'));
+    // Só Mensalistas marcado: em destaque o que está em aberto (a receber); o faturamento pago vai para a direita
+    const soMensal = filtro.oris.size === 1 && filtro.oris.has('mensal');
+    const devido = abertos.reduce((a, p) => a + n0(p.total), 0);
+    const clientes = clientesDe(soMensal ? lista.concat(abertos) : lista);
+    const todos = clientesDe(porOrigem(await comMensalistas(await carregar('tudo')))); // "novos" respeita a origem marcada
     const ini = inicioPeriodo();
     const novos = ini ? todos.filter((c) => new Date(c.primeiro) >= ini).length : todos.length;
     const itens = itensDe(lista);
@@ -531,12 +534,13 @@
         <div class="faixa__num">
           <div class="faixa__filtros">${filtrosHTML()}</div>
           <div class="faixa__dados"${liberado() || !podeVer() ? '' : ' data-desbloquear role="button" tabindex="0" title="Dados protegidos: toque para liberar"'}>
-          ${!podeVer() ? `<h1 class="faixa__rotulo">Pedidos · ${per}</h1><div class="faixa__valor">${lista.length}</div>` : `<h1 class="faixa__rotulo">Faturamento · ${per}${liberado() ? ` <button type="button" class="olhinho" data-bloquear aria-label="Ocultar valores">${IC.olho}</button>` : ''}</h1>
-          ${liberado() ? `<div class="faixa__valor">${brl(fat)}</div>` : `<div class="faixa__valor faixa__valor--oculto">R$ •••• <span>${CADEADO} Toque para ver</span></div>`}`}
-          <p class="faixa__linha">${podeVer() ? `<span><b>${lista.length}</b> ${lista.length === 1 ? 'pedido' : 'pedidos'}</span><span><b>${liberado() ? brl(lista.length ? fat / lista.length : 0) : 'R$ ••'}</b> valor médio</span>` : ''}<span><b>${clientes.length}</b> ${clientes.length === 1 ? 'cliente' : 'clientes'}${souAdmin ? `, ${novos} ${novos === 1 ? 'novo' : 'novos'}` : ''}</span>${abertos.length ? `<span><b>${abertos.length}</b> ${abertos.length === 1 ? 'mesa aberta' : 'mesas abertas'}</span>` : ''}</p>
+          ${!podeVer() ? `<h1 class="faixa__rotulo">${soMensal ? 'Contas de mensalistas abertas' : 'Pedidos · ' + per}</h1><div class="faixa__valor">${soMensal ? abertos.length : lista.length}</div>` : `<h1 class="faixa__rotulo">${soMensal ? 'Em aberto · mensalistas' : 'Faturamento · ' + per}${liberado() ? ` <button type="button" class="olhinho" data-bloquear aria-label="Ocultar valores">${IC.olho}</button>` : ''}</h1>
+          ${liberado() ? `<div class="faixa__valor${soMensal ? ' faixa__valor--devido' : ''}">${brl(soMensal ? devido : fat)}</div>` : `<div class="faixa__valor faixa__valor--oculto">R$ •••• <span>${CADEADO} Toque para ver</span></div>`}`}
+          <p class="faixa__linha">${podeVer() && !soMensal ? `<span><b>${lista.length}</b> ${lista.length === 1 ? 'pedido' : 'pedidos'}</span><span><b>${liberado() ? brl(lista.length ? fat / lista.length : 0) : 'R$ ••'}</b> valor médio</span>` : ''}<span><b>${clientes.length}</b> ${clientes.length === 1 ? 'cliente' : 'clientes'}${souAdmin ? `, ${novos} ${novos === 1 ? 'novo' : 'novos'}` : ''}</span>${abertos.length ? `<span><b>${abertos.length}</b> ${soMensal ? (abertos.length === 1 ? 'conta aberta' : 'contas abertas') : abertos.length === 1 ? 'mesa aberta' : 'mesas abertas'}</span>` : ''}</p>
           </div>
         </div>
-        ${picoH[1] ? `<div class="faixa__horas"><h2>Pedidos por hora · pico às ${picoH[0]}</h2>${colunas(horas)}</div>` : ''}
+        ${soMensal && podeVer() ? `<div class="faixa__lado"><h2>Faturamento · ${per}</h2><div class="faixa__lado-valor">${liberado() ? brl(fat) : 'R$ ••••'}</div><p>${lista.length} ${lista.length === 1 ? 'conta paga' : 'contas pagas'} no período</p></div>`
+          : picoH[1] ? `<div class="faixa__horas"><h2>Pedidos por hora · pico às ${picoH[0]}</h2>${colunas(horas)}</div>` : ''}
       </section>
       <div class="varal varal--inicio" id="varal">${recentes.map(cardPedido).join('') || '<p class="vazio">Nenhum pedido no período.</p>'}</div>
       ${lista.length ? `<a class="btn varal__todos" href="#/pedidos">Ver todos os pedidos</a>` : ''}

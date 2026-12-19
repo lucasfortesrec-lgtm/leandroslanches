@@ -709,3 +709,12 @@ td.oculto { color: #8A867C; letter-spacing: .06em; }
 /* Revisão: excluir sempre vermelho, pequeno e afastado das ações principais */
 .faixa__filtros { align-items: center; }
 .selbar .btn--perigo, .sens-remover .btn--perigo, td .btn--perigo { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+
+/* Visão geral com só Mensalistas: valor em aberto em vermelho e faturamento à direita */
+.faixa__valor--devido { color: var(--vermelho); }
+.faixa__lado { flex: 0 1 340px; align-self: center; padding: 18px 22px; border: 2px solid var(--preto); border-radius: 16px; background: rgba(255, 255, 255, .35); text-align: right; }
+.faixa__lado h2 { margin: 0; font-size: 15px; font-weight: 800; }
+.faixa__lado-valor { font-size: clamp(30px, 4vw, 48px); line-height: 1.1; font-weight: 900; letter-spacing: -.03em; white-space: nowrap; margin-top: 6px; }
+.faixa__lado p { margin: 6px 0 0 !important; font-size: 14px !important; }
+@media (max-width: 720px) { .faixa__lado { text-align: left; flex-basis: 100%; } }
+.cmd--mensal .cmd__num { font-size: 19px; overflow-wrap: normal; word-break: normal; }
