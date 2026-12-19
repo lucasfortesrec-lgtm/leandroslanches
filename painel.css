@@ -694,3 +694,8 @@ td.oculto { color: #8A867C; letter-spacing: .06em; }
 .conta__x { color: var(--vermelho); background: #FDE4E1; }
 .conta__x:hover { background: #F9CFC9; }
 [data-usensrem] { color: var(--vermelho) !important; font-size: 12px; }
+/* Mensalista: comanda em vermelho clarinho, como um post-it, para diferenciar das mesas */
+.cmd--mensal .cmd__papel { background: #FFC9C2; }
+.cmd--mensal .cmd__quem, .cmd--mensal .cmd__total { border-color: #C2554A; }
+.cmd--mensal .cmd__quem, .cmd--mensal small, .cmd--mensal .cmd__obs { color: #4A1A14; }
+.cmd--mensal .tag--aberta { background: #B42318; }

@@ -811,7 +811,7 @@
     const tel = chaveTel(p.cliente_tel), nome = esc(p.cliente_nome || 'NÃO INFORMADO');
     const itens = (p.itens || []).map((it) => `<li>${esc(it.qtd + '× ' + nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</li>`).join('');
     const extra = (p.molhos && p.molhos.length ? `<p class="cmd__obs">Molhos: ${esc(molhosTxt(p))}</p>` : '') + (p.observacao ? `<p class="cmd__obs">Obs.: ${esc(p.observacao)}</p>` : '');
-    if (p.aberto) return `<article class="cmd cmd--aberta" data-abrir="${p.id}" tabindex="0" aria-label="${esc(nomeMesa(p))}, comanda aberta"><div class="cmd__papel">
+    if (p.aberto) return `<article class="cmd cmd--aberta${ehMensal(p) ? ' cmd--mensal' : ''}" data-abrir="${p.id}" tabindex="0" aria-label="${esc(nomeMesa(p))}, comanda aberta"><div class="cmd__papel">
         <div class="cmd__topo"><strong class="cmd__num">${esc(ehMensal(p) ? p.cliente_nome || 'Mensalista' : nomeMesa(p))}</strong>${/^SIM-/.test(p.numero) ? '<span class="tag tag--sim">Simulação</span>' : (ehMensal(p) ? '<span class="tag tag--aberta">Mensalista</span>' : '<span class="tag tag--aberta">Aberta</span>')}</div>
         <div class="cmd__quem"><span>${ehMensal(p) ? (p.cliente_tel ? esc(telFmt(p.cliente_tel)) : 'Mensalista') : nome}</span><span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></div>
         <ul>${itens}</ul>${extra}
@@ -844,7 +844,7 @@
     const aPagar = () => r2(n0(p.total) - desc());
     C().innerHTML = `<section class="faixa"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a><h1>${esc(mensal ? p.cliente_nome || 'Mensalista' : nomeMesa(p))}</h1><p>${mensal ? 'Conta de mensalista' : esc(p.cliente_nome || 'NÃO INFORMADO')} · aberta ${mensal ? 'em ' + dataBR(p.criado_em).slice(0, 5) + ' às' : 'às'} ${horaBR(p.criado_em)}, <span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></p></div>
         <div class="pilulas"><a class="btn btn--preto" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" id="mesaApagar">${mensal ? 'Cancelar conta' : 'Cancelar mesa'}</button></div></section>
-      <div class="mesa"><div class="mesa__comanda"><div class="cmd cmd--aberta cmd--grande"><div class="cmd__papel">
+      <div class="mesa"><div class="mesa__comanda"><div class="cmd cmd--aberta cmd--grande${mensal ? ' cmd--mensal' : ''}"><div class="cmd__papel">
           ${[...grupos].map(([k, l]) => `<div class="mesa__grupo"><p><span>${k ? 'Acrescentado' : 'Primeiro pedido'}</span><span>${quandoG(k || p.criado_em)}</span></p>${linhas(l)}</div>`).join('')}
           ${p.molhos && p.molhos.length ? `<p class="cmd__obs">Molhos: ${esc(molhosTxt(p))}</p>` : ''}
           <div class="cmd__total"><span>Até agora</span><b>${brl(p.total)}</b></div>
