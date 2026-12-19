@@ -537,9 +537,14 @@
       '</tbody></table></div>';
   }
 
+  // O mensalista vira cliente assim que a conta dele é aberta (antes mesmo de pagar)
+  async function comMensalistas(lista) {
+    const ab = (await carregarAbertos()).filter(ehMensal), ids = new Set(lista.map((p) => p.id));
+    return lista.concat(ab.filter((p) => !ids.has(p.id)));
+  }
   async function telaClientes() {
     carregando();
-    const cs = clientesDe(porOrigem(await carregar(filtro.periodo)));
+    const cs = clientesDe(porOrigem(await comMensalistas(await carregar(filtro.periodo))));
     C().innerHTML = `<div class="topo"><div><h1>Clientes</h1><p>${cs.length} clientes · ${esc(PERIODOS[filtro.periodo])}</p></div></div>
       <label class="busca"><span class="sr">Pesquisar cliente</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" id="busca" placeholder="Pesquisar cliente: nome, telefone ou bairro" autocomplete="off"><button type="button" class="busca__limpar" id="buscaCliLimpar" aria-label="Limpar pesquisa" hidden>✕</button></label>
       <div class="topo">${filtrosHTML()}</div><div class="card" id="listaCli">${tabelaClientes(cs)}</div>`;
@@ -556,7 +561,7 @@
 
   async function telaCliente(tel) {
     carregando();
-    const c = clientesDe(await carregar('tudo')).find((x) => x.tel === tel);
+    const c = clientesDe(await comMensalistas(await carregar('tudo'))).find((x) => x.tel === tel);
     if (!c) { C().innerHTML = `<div class="card"><h2>${souAdmin ? 'Cliente não encontrado' : 'Nenhum pedido deste cliente hoje'}</h2><a href="#/clientes">← Voltar</a></div>`; return; }
     const ps = c.pedidos.slice().reverse();
     const intervalo = c.qtd > 1 ? Math.round((new Date(c.ultimo) - new Date(c.primeiro)) / 864e5 / (c.qtd - 1)) : null;
@@ -611,7 +616,7 @@
   };
   function editarCliente(c, abertos) {
     if ($('#cliModal')) return;
-    const todos = c.pedidos.concat(abertos), ids = todos.map((p) => p.id);
+    const todos = [...new Map(c.pedidos.concat(abertos).map((p) => [p.id, p])).values()], ids = todos.map((p) => p.id);
     const ult = c.pedidos[c.pedidos.length - 1], e = c.ultimoEnd || {};
     const gasto = c.pedidos.reduce((a, p) => a + n0(p.total), 0);
     const fundo = document.createElement('div');

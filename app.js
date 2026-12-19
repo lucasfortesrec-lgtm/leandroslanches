@@ -683,7 +683,10 @@
     }
     if (ACRESCENTAR) return { falta, campos };
     if (contaAberta()) {
-      if (E.modo === 'Mensalista') { if (!(f.nome || '').trim()) { falta.push('nome do mensalista'); campos.push('nome'); } }
+      if (E.modo === 'Mensalista') { // o mensalista vira cliente no sistema: nome e telefone identificam a conta dele
+        if (!(f.nome || '').trim()) { falta.push('nome do mensalista'); campos.push('nome'); }
+        if (nTel < 10) { falta.push('telefone do mensalista'); campos.push('tel'); }
+      }
       else if (!(f.mesa || '').trim() && !(f.nome || '').trim()) { falta.push('número da mesa ou nome do cliente'); campos.push('mesa'); }
       return { falta, campos };
     }
