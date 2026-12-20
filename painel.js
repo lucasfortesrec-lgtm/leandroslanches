@@ -31,7 +31,8 @@
   const endereco = (p) => [p.rua && (p.rua + (p.numero_end ? ', ' + p.numero_end : '')), p.complemento, p.bairro].filter(Boolean).join(' — ');
   const mapa = (p) => (p.rua ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([p.rua + ' ' + (p.numero_end || ''), p.bairro, CONFIG.cidade].filter(Boolean).join(', ')) : '');
   // Molhos com a quantidade de maionese; pagamento com a divisão por forma
-  const molhosTxt = (p) => (p.molhos || []).map((m) => (m === 'Maionese caseira' && p.maionese_qtd > 1 ? m + ' (' + p.maionese_qtd + ')' : m)).join(', ');
+  const molhosTxt = (p) => (p.molhos || []).map((m) => (m === 'Maionese caseira' && p.maionese_qtd > 1 ? m + ' (' + p.maionese_qtd + ')' : m))
+    .concat(String(p.criado_em || '') >= '2026-12-20T17:30' && (p.molhos || []).includes('Maionese caseira') ? ['Ketchup', 'Mostarda'].filter((m) => !(p.molhos || []).includes(m)).map((m) => 'SEM ' + m.toUpperCase()) : []).join(', ');
   const formasDe = (p) => (Array.isArray(p.pagamentos) && p.pagamentos.length ? p.pagamentos.map((x) => x.forma) : String(p.pagamento || '').split(' + ').filter(Boolean));
   const pagTxt = (p) => (Array.isArray(p.pagamentos) && p.pagamentos.length > 1
     ? p.pagamentos.map((x) => x.forma + ' ' + brl(x.valor)).join(' + ') : (p.pagamento || ''));
