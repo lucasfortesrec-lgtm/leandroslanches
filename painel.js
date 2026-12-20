@@ -199,13 +199,12 @@
   function chavePeriodo() { filtro.periodo = filtro.pers.has('tudo') ? 'tudo' : [...filtro.pers].sort().join('+') + (filtro.pers.has('periodo') ? ':' + filtro.de + ':' + filtro.ate : ''); return filtro.periodo; }
   const brCurto = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
   function rotuloPeriodo() {
-    if (!souAdmin) return 'Hoje';
     return ['hoje', 'ontem', '7', '30', 'mes', 'periodo', 'tudo'].filter((k) => filtro.pers.has(k))
       .map((k) => (k === 'periodo' ? (filtro.de ? brCurto(filtro.de) + (filtro.ate && filtro.ate !== filtro.de ? ' a ' + brCurto(filtro.ate) : '') : 'Período') : PERIODOS[k])).join(' + ') || 'Tudo';
   }
   async function carregar(per, forcar) {
     if (cache[per] && !forcar) return cache[per];
-    const f = souAdmin && per !== 'tudo' ? faixas() : null; // conta comum: o banco já devolve só o dia
+    const f = per !== 'tudo' ? faixas() : null; // conta comum: o banco devolve só esta noite e a anterior
     const ini = f ? inicioNoite(f.map((x) => x[0]).sort()[0]) : null, fim = f ? inicioNoite(somaDias(f.map((x) => x[1]).sort().pop(), 1)) : null;
     let todos = [], de = 0;
     for (;;) {
@@ -396,7 +395,7 @@
   }
   function filtrosHTML(comResumo, comSelecao) {
     const hoje = diaNoite(Date.now());
-    return `${!souAdmin ? '' : `<div class="pilulas" role="group" aria-label="Período">${['hoje', 'ontem', '7', '30', 'mes', 'periodo', 'tudo'].map((k) => `<button type="button" class="pilula" data-per="${k}" aria-pressed="${filtro.pers.has(k)}">${PERIODOS[k]}</button>`).join('')}</div>
+    return `${`<div class="pilulas" role="group" aria-label="Período">${(souAdmin ? ['hoje', 'ontem', '7', '30', 'mes', 'periodo', 'tudo'] : ['hoje', 'ontem']).map((k) => `<button type="button" class="pilula" data-per="${k}" aria-pressed="${filtro.pers.has(k)}">${PERIODOS[k]}</button>`).join('')}</div>
       ${filtro.pers.has('periodo') ? `<div class="filtro-datas"><label>De<input type="date" data-pdata="de" value="${filtro.de}" max="${hoje}"></label><label>Até<input type="date" data-pdata="ate" value="${filtro.ate}" max="${hoje}"></label></div>` : ''}`}
       <div class="pilulas" role="group" aria-label="Origem (toque para marcar ou desmarcar)">${[['todos', 'Todos'], ['mesa', 'Mesas'], ['mensal', 'Mensalistas'], ['site', 'Só site'], ['balcao', 'Só balcão']].map(([k, v]) => `<button type="button" class="pilula" data-ori="${k}" aria-pressed="${k === 'todos' ? !filtro.oris.size : filtro.oris.has(k)}">${v}</button>`).join('')}</div>
       ${comResumo && podeVer() ? `<button type="button" class="btn btn--preto btn--resumo" data-resumo>${IC.imp}Resumo da noite</button>` : ''}${comSelecao && souAdmin ? `<button type="button" class="btn btn--perigo btn--selecionar" data-selecionar aria-pressed="${selPed.on}">${svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}${selPed.on ? 'Sair da seleção' : 'Excluir pedidos'}</button>` : ''}`;
@@ -764,7 +763,7 @@
     const abertos = semMensal(porOrigem(await carregarAbertos()));
     const fechados = semMensal(porOrigem(await carregar(filtro.periodo)));
     C().innerHTML = `<section class="faixa"><div><h1>Pedidos</h1><p id="pedResumo"></p></div>
-        <div class="faixa__busca"><label class="busca"><span class="sr">Pesquisar pedido</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" id="buscaPedido" placeholder="${souAdmin ? 'Número, nome, mesa, telefone, bairro ou item' : 'Pedido de hoje ou nº completo'}" autocomplete="off" value="${esc(filtro.busca || '')}"><button type="button" class="busca__limpar" id="buscaLimpar" aria-label="Limpar pesquisa" hidden>✕</button></label>
+        <div class="faixa__busca"><label class="busca"><span class="sr">Pesquisar pedido</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" id="buscaPedido" placeholder="${souAdmin ? 'Número, nome, mesa, telefone, bairro ou item' : 'Pedido de hoje, de ontem ou nº completo'}" autocomplete="off" value="${esc(filtro.busca || '')}"><button type="button" class="busca__limpar" id="buscaLimpar" aria-label="Limpar pesquisa" hidden>✕</button></label>
         <div class="faixa__filtros">${filtrosHTML(true, true)}</div></div></section>
       <div class="selbar" id="selBar" hidden></div>
       <div id="varal" class="varal"></div>`;
@@ -1174,7 +1173,7 @@
     fundo.innerHTML = `<div class="trava__card resumo" role="dialog" aria-modal="true" aria-labelledby="resumoTit">
         <button type="button" class="trava__x" aria-label="Fechar">✕</button>
         <div class="resumo__op"><h2 id="resumoTit">Resumo</h2>
-          <div class="resumo__datas"><label class="campo">De<input type="date" id="resumoDe" value="${hoje}" max="${hoje}"${souAdmin ? '' : ' disabled'}></label><label class="campo">Até<input type="date" id="resumoAte" value="${hoje}" max="${hoje}"${souAdmin ? '' : ' disabled'}></label></div>
+          <div class="resumo__datas"><label class="campo">De<input type="date" id="resumoDe" value="${hoje}" max="${hoje}"${souAdmin ? '' : ` min="${somaDias(hoje, -1)}"`}></label><label class="campo">Até<input type="date" id="resumoAte" value="${hoje}" max="${hoje}"${souAdmin ? '' : ` min="${somaDias(hoje, -1)}"`}></label></div>
           ${souAdmin ? `<div class="resumo__atalhos"><button type="button" class="btn btn--peq" data-dias="0">Hoje</button><button type="button" class="btn btn--peq" data-dias="6">7 dias</button><button type="button" class="btn btn--peq" data-dias="mes">Este mês</button></div>` : ''}
           <p class="resumo__dica">Marque o que vai sair na comanda</p>
           <div class="resumo__lista">${RESUMO_OP.map(([k, t]) => `<label class="check"><input type="checkbox" value="${k}"${op.has(k) ? ' checked' : ''}>${t}</label>`).join('')}</div>
@@ -1642,7 +1641,7 @@
     const catalogo = X.modo === 'cliente' ? COLS_CLI : COLS, sel = X.modo === 'cliente' ? X.selCli : X.sel;
     const grupos = [...new Set(catalogo.map((c) => c[0]))];
     const { cols, linhas } = await linhasExport();
-    C().innerHTML = `<div class="topo"><div><h1>Exportar planilha</h1><p>${souAdmin ? 'Escolha o período e as colunas.' : 'Pedidos de hoje. Escolha as colunas.'} O arquivo abre no Excel.</p></div></div>
+    C().innerHTML = `<div class="topo"><div><h1>Exportar planilha</h1><p>${souAdmin ? 'Escolha o período e as colunas.' : 'Pedidos de hoje ou de ontem. Escolha as colunas.'} O arquivo abre no Excel.</p></div></div>
       <div class="card" style="display:flex;flex-direction:column;gap:12px">${filtrosHTML(true)}
         <div class="pilulas" role="group" aria-label="Cada linha é">${[['pedido', 'Uma linha por pedido'], ['cliente', 'Uma linha por cliente'], ['produto', 'Uma linha por produto']].map(([k, v]) => `<button type="button" class="pilula" data-modo="${k}" aria-pressed="${X.modo === k}">${v}</button>`).join('')}</div></div>
       <div class="card"><div class="topo" style="margin-bottom:12px"><h2 style="margin:0">O que vai na planilha</h2><div class="pilulas">${Object.keys(MODELOS).map((m) => `<button type="button" class="pilula" data-modelo="${m}">${m}</button>`).join('')}<button type="button" class="pilula" data-nenhuma>Limpar</button></div></div>
