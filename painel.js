@@ -22,7 +22,8 @@
   };
   const recebTxt = (p) => (p.recebimento === 'Mesa' ? 'Mesa' + (p.mesa ? ' ' + p.mesa : '') : p.recebimento);
   const ehMensal = (p) => p && p.recebimento === 'Mensalista';
-  const nomeMesa = (p) => (ehMensal(p) ? 'Mensalista' + (p.cliente_nome && p.cliente_nome !== 'NÃO INFORMADO' ? ' · ' + p.cliente_nome : '') : p.mesa ? 'Mesa ' + p.mesa : 'Mesa');
+  const ehConta = (p) => p && (p.recebimento === 'Mesa' || ehMensal(p)); // mesa e mensalista: conta que vai somando
+  const nomeMesa = (p) => (ehMensal(p) ? 'Mensalista' + (p.cliente_nome && p.cliente_nome !== 'NÃO INFORMADO' ? ' · ' + p.cliente_nome : '') : p.recebimento === 'Mesa' ? (p.mesa ? 'Mesa ' + p.mesa : 'Mesa') : 'Pedido #' + p.numero);
   // Mensalistas aparecem só no filtro "Mensalistas" de Pedidos (depois de pagos, o valor entra no faturamento)
   const semMensal = (lista) => (filtro.oris.has('mensal') ? lista : lista.filter((p) => !ehMensal(p)));
   const chaveTel = (t) => String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
@@ -284,7 +285,7 @@
           else if (mesaTela && location.hash === '#/pedido/' + p.id && mesaTela.id === p.id && (!p.aberto || n0(p.total) !== mesaTela.total)) rotear();
           return;
         }
-        aviso(p.aberto ? nomeMesa(p) + ' aberta — ' + brl(p.total) : 'Novo pedido ' + (p.numero ? '#' + p.numero : '') + (p.origem === 'balcao' ? ' (balcão)' : ' pelo site') + ' — ' + brl(p.total));
+        aviso(p.aberto && ehConta(p) ? nomeMesa(p) + ' aberta — ' + brl(p.total) : 'Novo pedido ' + (p.numero ? '#' + p.numero : '') + (p.origem === 'balcao' ? ' (balcão)' : ' pelo site') + ' — ' + brl(p.total));
         // Automática: as vias escolhidas para a origem do pedido (site ou painel)
         // Pedido feito neste painel: exatamente o que foi marcado antes de registrar, mesmo com a automática desligada
         const marcadas = p.origem === 'balcao' ? viasEscolhidas.get(p.numero) : null;
@@ -535,7 +536,7 @@
           <div class="faixa__dados"${liberado() || !podeVer() ? '' : ' data-desbloquear role="button" tabindex="0" title="Dados protegidos: toque para liberar"'}>
           ${!podeVer() ? `<h1 class="faixa__rotulo">${soMensal ? 'Contas de mensalistas abertas' : 'Pedidos · ' + per}</h1><div class="faixa__valor">${soMensal ? abertos.length : lista.length}</div>` : `<h1 class="faixa__rotulo">${soMensal ? 'Em aberto · mensalistas' : 'Faturamento · ' + per}${liberado() ? ` <button type="button" class="olhinho" data-bloquear aria-label="Ocultar valores">${IC.olho}</button>` : ''}</h1>
           ${liberado() ? `<div class="faixa__valor${soMensal ? ' faixa__valor--devido' : ''}">${brl(soMensal ? devido : fat)}</div>` : `<div class="faixa__valor faixa__valor--oculto">R$ •••• <span>${CADEADO} Toque para ver</span></div>`}`}
-          <p class="faixa__linha">${podeVer() && !soMensal ? `<span><b>${lista.length}</b> ${lista.length === 1 ? 'pedido' : 'pedidos'}</span><span><b>${liberado() ? brl(lista.length ? fat / lista.length : 0) : 'R$ ••'}</b> valor médio</span>` : ''}<span><b>${clientes.length}</b> ${clientes.length === 1 ? 'cliente' : 'clientes'}${souAdmin ? `, ${novos} ${novos === 1 ? 'novo' : 'novos'}` : ''}</span>${abertos.length ? `<span><b>${abertos.length}</b> ${soMensal ? (abertos.length === 1 ? 'conta aberta' : 'contas abertas') : abertos.length === 1 ? 'mesa aberta' : 'mesas abertas'}</span>` : ''}</p>
+          <p class="faixa__linha">${podeVer() && !soMensal ? `<span><b>${lista.length}</b> ${lista.length === 1 ? 'pedido' : 'pedidos'}</span><span><b>${liberado() ? brl(lista.length ? fat / lista.length : 0) : 'R$ ••'}</b> valor médio</span>` : ''}<span><b>${clientes.length}</b> ${clientes.length === 1 ? 'cliente' : 'clientes'}${souAdmin ? `, ${novos} ${novos === 1 ? 'novo' : 'novos'}` : ''}</span>${abertos.length ? `<span><b>${abertos.length}</b> ${soMensal ? (abertos.length === 1 ? 'conta aberta' : 'contas abertas') : 'em aberto'}</span>` : ''}</p>
           </div>
         </div>
         ${soMensal && podeVer() ? `<div class="faixa__lado"><h2>Faturamento · ${per}</h2><div class="faixa__lado-valor">${liberado() ? brl(fat) : 'R$ ••••'}</div><p>${lista.length} ${lista.length === 1 ? 'conta paga' : 'contas pagas'} no período</p></div>`
@@ -580,7 +581,7 @@
 
   // O mensalista vira cliente assim que a conta dele é aberta (antes mesmo de pagar)
   async function comMensalistas(lista) {
-    const ab = (await carregarAbertos()).filter(ehMensal), ids = new Set(lista.map((p) => p.id));
+    const ab = await carregarAbertos(), ids = new Set(lista.map((p) => p.id));
     return lista.concat(ab.filter((p) => !ids.has(p.id)));
   }
   async function telaClientes() {
@@ -785,7 +786,7 @@
       $('#buscaLimpar').hidden = !termo;
       $('#pedResumo').textContent = termo
         ? `${n} ${n === 1 ? 'pedido encontrado' : 'pedidos encontrados'} para "${termo}"${antigos.ps.length ? '' : ' · ' + per}`
-        : (abertos.length ? `${abertos.length} ${filtro.oris.size === 1 && filtro.oris.has('mensal') ? (abertos.length === 1 ? 'conta de mensalista aberta' : 'contas de mensalista abertas') : abertos.length === 1 ? 'mesa aberta' : 'mesas abertas'}${liberado() ? ', ' + brl(abertos.reduce((a, p) => a + n0(p.total), 0)) + ' até agora' : ''} · ` : '') + `${fechados.length} ${fechados.length === 1 ? 'pedido' : 'pedidos'} · ${per}`;
+        : (abertos.length ? `${abertos.length} ${filtro.oris.size === 1 && filtro.oris.has('mensal') ? (abertos.length === 1 ? 'conta de mensalista aberta' : 'contas de mensalista abertas') : 'em aberto'}${liberado() ? ', ' + brl(abertos.reduce((a, p) => a + n0(p.total), 0)) + ' até agora' : ''} · ` : '') + `${fechados.length} ${fechados.length === 1 ? 'pedido' : 'pedidos'} · ${per}`;
       // Comandas em aberto sempre na frente, da que espera há mais tempo para a mais nova
       const lista = mesas.concat(ps.slice(0, 300));
       $('#varal').innerHTML = lista.length ? lista.map(cardPedido).join('')
@@ -857,20 +858,21 @@
     const tel = chaveTel(p.cliente_tel), nome = esc(p.cliente_nome || 'NÃO INFORMADO');
     const itens = (p.itens || []).map((it) => `<li>${esc(it.qtd + '× ' + nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</li>`).join('');
     const extra = (p.molhos && p.molhos.length ? `<p class="cmd__obs">Molhos: ${esc(molhosTxt(p))}</p>` : '') + (p.observacao ? `<p class="cmd__obs">Obs.: ${esc(p.observacao)}</p>` : '');
-    if (p.aberto) return `<article class="cmd cmd--aberta${ehMensal(p) ? ' cmd--mensal' : ''}" data-abrir="${p.id}" tabindex="0" aria-label="${esc(nomeMesa(p))}, comanda aberta"><div class="cmd__papel">
+    if (p.aberto && ehConta(p)) return `<article class="cmd cmd--aberta${ehMensal(p) ? ' cmd--mensal' : ''}" data-abrir="${p.id}" tabindex="0" aria-label="${esc(nomeMesa(p))}, comanda aberta"><div class="cmd__papel">
         <div class="cmd__topo"><strong class="cmd__num">${esc(ehMensal(p) ? p.cliente_nome || 'Mensalista' : nomeMesa(p))}</strong>${/^SIM-/.test(p.numero) ? '<span class="tag tag--sim">Simulação</span>' : (ehMensal(p) ? '<span class="tag tag--aberta">Mensalista</span>' : '<span class="tag tag--aberta">Aberta</span>')}</div>
         <div class="cmd__quem"><span>${ehMensal(p) ? (p.cliente_tel ? esc(telFmt(p.cliente_tel)) : 'Mensalista') : nome}</span><span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></div>
         <ul>${itens}</ul>${extra}
         <div class="cmd__total"><span>Até agora</span><b>${brl(p.total)}</b></div>
         <div class="cmd__acoes"><a class="btn" href="#/adicionar/${p.id}" aria-label="Acrescentar itens: ${esc(nomeMesa(p))}">${IC.mais}Itens</a><a class="btn btn--preto" href="#/pedido/${p.id}">Fechar conta</a></div></div></article>`;
-    return `<article class="cmd" data-abrir="${p.id}" tabindex="0" aria-label="Abrir o pedido #${esc(p.numero)}"><div class="cmd__papel">
-        <div class="cmd__topo"><strong class="cmd__num">#${esc(p.numero)}</strong>${/^SIM-/.test(p.numero) ? '<span class="tag tag--sim">Simulação</span>' : `<span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span>`}</div>
+    return `<article class="cmd${p.aberto ? ' cmd--pendente' : ''}" data-abrir="${p.id}" tabindex="0" aria-label="Abrir o pedido #${esc(p.numero)}${p.aberto ? ', em aberto' : ''}"><div class="cmd__papel">
+        <div class="cmd__topo cmd__topo--num"><strong class="cmd__num">#${esc(p.numero)}</strong>${/^SIM-/.test(p.numero) ? '<span class="tag tag--sim">Simulação</span>' : `<span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span>`}${p.aberto ? '<span class="tag tag--aberta">Em aberto</span>' : ''}</div>
         <div class="cmd__quem"><span>${tel && p.cliente_nome && !achados.has(p.id) ? `<a href="#/cliente/${tel}">${nome}</a>` : nome}</span><span>${quando(p.criado_em)}</span></div>
         <ul>${itens}</ul>${extra}
         <div class="cmd__receb">${p.recebimento === 'Entrega' ? IC.moto : p.recebimento === 'Mesa' ? IC.mesa : IC.sacola}<span>${esc(recebTxt(p))}${p.recebimento === 'Entrega' && p.bairro ? ' · ' + esc(p.bairro) : ''}</span></div>
         <div class="cmd__total"><span>${esc(formasDe(p).join(' + '))}</span><b>${brl(p.total)}</b></div>
         <button type="button" class="btn btn--preto cmd__imp" data-vias aria-expanded="false">${IC.imp}Imprimir</button>
-        <div class="cmd__vias" hidden>${[...VIAS.map((v) => [v, NOME_VIA[v]]), ['todas', 'Todas']].map(([v, n]) => `<button type="button" class="btn" data-imprimir="${p.id}" data-via="${v}" aria-label="Imprimir: ${n}">${n}</button>`).join('')}</div></div></article>`;
+        <div class="cmd__vias" hidden>${[...VIAS.map((v) => [v, NOME_VIA[v]]), ['todas', 'Todas']].map(([v, n]) => `<button type="button" class="btn" data-imprimir="${p.id}" data-via="${v}" aria-label="Imprimir: ${n}">${n}</button>`).join('')}</div>
+        ${p.aberto ? `<a class="btn btn--amarelo cmd__fechar" href="#/pedido/${p.id}">${IC.ok}Fechar pedido</a>` : ''}</div></article>`;
   }
 
   // ---------- Comanda de mesa em aberto: itens, acréscimos e fechamento da conta ----------
@@ -882,21 +884,21 @@
     mesaTela = { id: p.id, total: n0(p.total) };
     const grupos = new Map();
     (p.itens || []).forEach((it) => { const k = it.em || ''; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(it); });
-    const mensal = ehMensal(p), quandoG = (iso) => (mensal ? dataBR(iso).slice(0, 5) + ' ' : '') + horaBR(iso);
+    const mensal = ehMensal(p), avulso = !ehConta(p), quandoG = (iso) => (mensal ? dataBR(iso).slice(0, 5) + ' ' : '') + horaBR(iso);
     const linhas = (l) => l.map((it) => `<div class="mesa__item"><span>${esc(it.qtd)}×</span><span>${esc(nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</span><b>${brl(it.subtotal)}</b></div>`).join('');
     // Pagamento como no caixa: cada forma tocada vira uma linha com o valor (já vem com o que falta pagar)
     const F = { linhas: [], recebido: '', desconto: '', entrega: '' };
     const taxa = () => lerValor(F.entrega); // taxa de entrega somada à conta (sai na comanda)
     const desc = () => Math.min(lerValor(F.desconto), n0(p.total));
     const aPagar = () => r2(n0(p.total) - desc() + taxa());
-    C().innerHTML = `<section class="faixa"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a><h1>${esc(mensal ? p.cliente_nome || 'Mensalista' : nomeMesa(p))}</h1><p>${mensal ? 'Conta de mensalista' : esc(p.cliente_nome || 'NÃO INFORMADO')} · aberta ${mensal ? 'em ' + dataBR(p.criado_em).slice(0, 5) + ' às' : 'às'} ${horaBR(p.criado_em)}, <span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></p></div>
-        <div class="pilulas"><a class="btn btn--preto" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" id="mesaApagar">${mensal ? 'Cancelar conta' : 'Cancelar mesa'}</button></div></section>
+    C().innerHTML = `<section class="faixa"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a><h1>${esc(mensal ? p.cliente_nome || 'Mensalista' : nomeMesa(p))}</h1><p>${mensal ? 'Conta de mensalista' : esc(p.cliente_nome || 'NÃO INFORMADO')}${avulso ? ' · ' + esc(recebTxt(p)) + (p.recebimento === 'Entrega' && p.bairro ? ' · ' + esc(p.bairro) : '') + ' · ' + (p.origem === 'balcao' ? 'feito no balcão' : 'feito pelo site') : ''} · ${avulso ? 'chegou' : 'aberta'} ${mensal ? 'em ' + dataBR(p.criado_em).slice(0, 5) + ' às' : 'às'} ${horaBR(p.criado_em)}, <span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></p></div>
+        <div class="pilulas"><a class="btn btn--preto" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" id="mesaApagar">${mensal ? 'Cancelar conta' : avulso ? 'Cancelar pedido' : 'Cancelar mesa'}</button></div></section>
       <div class="mesa"><div class="mesa__comanda"><div class="cmd cmd--aberta cmd--grande${mensal ? ' cmd--mensal' : ''}"><div class="cmd__papel">
           ${[...grupos].map(([k, l]) => `<div class="mesa__grupo"><p><span>${k ? 'Acrescentado' : 'Primeiro pedido'}</span><span>${quandoG(k || p.criado_em)}</span></p>${linhas(l)}</div>`).join('')}
           ${p.molhos && p.molhos.length ? `<p class="cmd__obs">Molhos: ${esc(molhosTxt(p))}</p>` : ''}
           <div class="cmd__total"><span>Até agora</span><b>${brl(p.total)}</b></div>
           <a class="btn" href="#/adicionar/${p.id}">${IC.mais}Adicionar itens</a><p class="mesa__nota">Na cozinha sai só o que for acrescentado.</p></div></div></div>
-        <form class="card mesa__conta" id="formConta"><h2>Fechar conta</h2>
+        <form class="card mesa__conta" id="formConta"><h2>${avulso ? 'Fechar pedido' : 'Fechar conta'}</h2>${avulso && p.pagamento ? '<p class="conta__cliente">O cliente escolheu: <b>' + esc(p.pagamento) + '</b>. Confira e troque se ele pagou de outro jeito.</p>' : ''}
           <div class="mesa__total"><span>Total</span><b id="contaTotal">${brl(p.total)}</b></div>
           <div class="mesa__desc"><label class="campo">Desconto <small>(opcional, em R$)</small><input inputmode="numeric" autocomplete="off" placeholder="0,00" data-dinheiro id="contaDesconto"></label><label class="campo">Taxa de entrega <small>(opcional, em R$)</small><input inputmode="numeric" autocomplete="off" placeholder="0,00" data-dinheiro id="contaEntrega"></label><p class="mesa__soma" id="contaDescInfo" aria-live="polite" hidden></p></div>
           <p class="conta__pergunta">Como o cliente vai pagar?<small>Toque numa forma. Se ele for pagar parte em outra, toque em outra forma também.</small></p>
@@ -999,6 +1001,12 @@
       if (error) return aviso('Não foi possível apagar: ' + error.message);
       cache = {}; mesaTela = null; aviso('Comanda apagada.'); location.hash = '#/pedidos';
     });
+    // Pedido avulso (site, entrega, retirada, balcão): a forma que o cliente escolheu já vem marcada; dá para trocar
+    if (avulso && !F.linhas.length) {
+      const ps0 = Array.isArray(p.pagamentos) && p.pagamentos.length ? p.pagamentos : (p.pagamento ? p.pagamento.split(' + ').map((f) => ({ forma: f, valor: p.pagamento.includes('+') ? 0 : p.total })) : []);
+      F.linhas = ps0.filter((x) => FORMAS.includes(x.forma)).map((x) => ({ forma: x.forma, valor: valorTxt(n0(x.valor)) }));
+      if (n0(p.valor_pago)) F.recebido = valorTxt(n0(p.valor_pago));
+    }
     desenhar();
   }
   // Soma itens à comanda: lê a versão mais nova e só grava se ninguém mexeu nela nesse meio tempo
@@ -1078,7 +1086,7 @@
     ['fat', 'Valor bruto, descontos e líquido'], ['qtd', 'Quantidade de pedidos'], ['ticket', 'Ticket médio'],
     ['formas', 'Quanto entrou em cada forma de pagamento'], ['dinheiro', 'Dinheiro: recebido e troco'], ['desc', 'Descontos dados'],
     ['receb', 'Entrega, retirada e mesa'], ['origem', 'Site e balcão'], ['itens', 'Itens vendidos'], ['adic', 'Adicionais vendidos'],
-    ['horas', 'Primeiro e último pedido'], ['abertas', 'Mesas ainda abertas'], ['mensal', 'Mensalistas: em aberto e pago'], ['lista', 'Lista dos pedidos']
+    ['horas', 'Primeiro e último pedido'], ['abertas', 'Pedidos ainda em aberto'], ['mensal', 'Mensalistas: em aberto e pago'], ['lista', 'Lista dos pedidos']
   ];
   const RES_KEY = 'll_resumo_op';
   const isoNoite = (t) => noite(t).toLocaleDateString('en-CA', { timeZone: TZ });
@@ -1160,7 +1168,7 @@
       h += T('MENSALISTAS') + L('Em aberto', brl(ab.reduce((a2, p) => a2 + n0(p.total), 0))) + L('Contas abertas', ab.length)
         + L('Pago', brl(pagos.reduce((a2, p) => a2 + n0(p.total), 0))) + L('Contas pagas', pagos.length);
     }
-    if (op.has('abertas')) h += T('MESAS AINDA ABERTAS') + (abertas.map((p) => L(nomeMesa(p), brl(p.total))).join('') || '<p>Nenhuma</p>');
+    if (op.has('abertas')) h += T('AINDA EM ABERTO') + (abertas.map((p) => L(nomeMesa(p), brl(p.total))).join('') || '<p>Nenhuma</p>');
     if (op.has('lista')) h += T('PEDIDOS') + (ps.map((p) => L('#' + p.numero + ' ' + (umaNoite ? '' : dataBR(p.criado_em).slice(0, 5) + ' ') + horaBR(p.criado_em), brl(p.total))).join('') || '<p>Nenhum</p>');
     return h + '<p class="c-corte">- - - - - corte aqui - - - - -</p>';
   }
@@ -1231,7 +1239,7 @@
   // logo abaixo, uma linha de apoio mostra quanto o cliente entregou (ou com quanto vai pagar) e o troco
   // (na via do entregador, um lembrete embaixo do Pix e do cartão)
   function blocoPagamento(p, entregador) {
-    if (p.aberto) return '<p class="c-troco">CONTA EM ABERTO</p>';
+    if (p.aberto && !p.pagamento) return '<p class="c-troco">CONTA EM ABERTO</p>'; // pedido em aberto que já tem forma escolhida mostra a forma
     const formas = Array.isArray(p.pagamentos) && p.pagamentos.length ? p.pagamentos : (p.pagamento ? [{ forma: p.pagamento, valor: p.total }] : []);
     if (!formas.length) return '';
     const partes = formas.filter((x) => x.forma !== 'Dinheiro').concat(formas.filter((x) => x.forma === 'Dinheiro'));
@@ -1502,6 +1510,7 @@
     if (d.tipo !== 'editar-salvar' || !d.pedido || d.pedido.numero !== editando.numero) return;
     const { id, numero } = editando, novo = Object.assign({}, d.pedido);
     delete novo.numero; delete novo.origem; // número, origem e data do pedido não mudam
+    novo.aberto = !!editando.aberto; // editar não fecha nem reabre: quem fecha é o Fechar conta
     let data, error;
     let alvo = sb.from('pedidos').update(novo).eq('id', id);
     if (editando.aberto) alvo = alvo.eq('aberto', true).eq('total', editando.total); // comanda aberta: não passa por cima de acréscimo ou fechamento feito em outro aparelho
@@ -1883,4 +1892,21 @@
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', rotear);
+})();
+
+// Caixa alta: tudo o que se digita em campos de texto vira MAIÚSCULA na hora (o cursor fica onde estava).
+// Ficam de fora e-mail, senha, números, valores em dinheiro e datas.
+(() => {
+  const FORA = /^(email|password|number|date|datetime-local|time|month|week|url|hidden|checkbox|radio|range|color|file)$/;
+  const caixaAlta = (el) => (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !FORA.test(el.type)))
+    && !el.readOnly && el.inputMode !== 'numeric' && el.inputMode !== 'decimal' && !el.hasAttribute('data-dinheiro') && !el.hasAttribute('data-livre');
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (e.isComposing || !el || !caixaAlta(el)) return;
+    const v = el.value, up = v.toLocaleUpperCase('pt-BR');
+    if (v === up || up.length !== v.length) { if (v !== up) el.value = up; return; }
+    let a = null, b = null; try { a = el.selectionStart; b = el.selectionEnd; } catch (_) {}
+    el.value = up;
+    if (a != null) try { el.setSelectionRange(a, b); } catch (_) {}
+  }, true);
 })();

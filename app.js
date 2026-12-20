@@ -21,7 +21,7 @@
   CARDAPIO.forEach((s) => s.itens.forEach((it) => { ITENS[it.id] = it; }));
 
   // ---------- Estado (fica salvo no aparelho, para não perder ao voltar do WhatsApp) ----------
-  const padrao = { carrinho: [], modo: BALCAO ? 'Retirada' : 'Entrega', pag: '', dividir: false, pags: [], linhas: [], form: {}, molhos: [], maio: 0, numero: null, passo: 0 };
+  const padrao = { carrinho: [], modo: BALCAO ? 'Retirada' : 'Entrega', pag: '', dividir: false, pags: [], linhas: [], form: {}, molhos: [], maioAd: 0, numero: null, passo: 0 };
   let E;
   try { E = Object.assign({}, padrao, JSON.parse(localStorage.getItem(CHAVE) || '{}')); } catch (e) { E = Object.assign({}, padrao); }
   E.carrinho = (E.carrinho || []).filter((l) => ITENS[l.id]);
@@ -29,8 +29,9 @@
   // Pagamento como no caixa, no site e no painel: uma linha por forma com o seu valor
   const CAIXA = !ACRESCENTAR;
   // Maionese agora tem quantidade (versões anteriores guardavam só se estava marcada)
-  E.molhos = (E.molhos || []).filter((m) => { if (m === 'Maionese caseira') { if (!E.maio) E.maio = 1; return false; } return true; });
-  E.maio = Math.max(0, parseInt(E.maio, 10) || 0);
+  // Ketchup, mostarda e 1 maionese caseira já vêm em cada lanche; o cliente só escolhe a maionese adicional (paga)
+  delete E.maio; E.molhos = [];
+  E.maioAd = Math.max(0, parseInt(E.maioAd, 10) || 0);
   const salvar = () => { if (EDITAR || ACRESCENTAR) return; try { localStorage.setItem(CHAVE, JSON.stringify(E)); } catch (e) { /* sem armazenamento */ } };
 
   // ---------- Cálculos ----------
@@ -57,7 +58,7 @@
   // Maionese caseira: 1 grátis por lanche; cada unidade a mais custa MAIO_EXTRA
   const MAIO_EXTRA = 3;
   const lanchesQtd = () => E.carrinho.reduce((a, l) => a + (ITENS[l.id].bebida ? 0 : l.q), 0);
-  const maioExtraQtd = () => Math.max(0, E.maio - lanchesQtd());
+  const maioExtraQtd = () => E.maioAd;
   const maioExtraValor = () => maioExtraQtd() * MAIO_EXTRA;
   const totalItens = () => E.carrinho.reduce((a, l) => a + precoUnit(l) * l.q, 0);
   // Desconto (só no painel, em pedido fechado na hora): o total já sai com ele descontado
@@ -438,28 +439,22 @@
     renderSemComp(); mudou(true);
   });
   renderSemComp();
-  // Molhos: ketchup e mostarda (sem custo, quantidade padrão por lanche) e maionese caseira com quantidade
-  const molhosInputs = [...document.querySelectorAll('#molhos input')];
+  // Maionese caseira adicional: cada unidade a mais custa MAIO_EXTRA (a do lanche, o ketchup e a mostarda já vêm inclusos)
   function renderMolhos() {
-    molhosInputs.forEach((i) => { i.checked = (E.molhos || []).includes(i.value); });
-    const n = E.maio, lanches = lanchesQtd(), extra = maioExtraQtd();
-    $('#maioQtd').textContent = n;
-    $('#maioMenos').disabled = !n;
-    $('#maioBox').classList.toggle('molho--on', n > 0);
-    $('#maioDica').textContent = lanches ? '1 grátis por lanche' : `${dinheiro(MAIO_EXTRA)} cada`;
+    const extra = maioExtraQtd(), lanches = lanchesQtd();
+    $('#maioQtd').textContent = extra;
+    $('#maioMenos').disabled = !extra;
+    $('#maioBox').classList.toggle('molho--on', extra > 0);
     const ex = $('#maioExtra');
     ex.hidden = !extra;
-    if (extra) ex.textContent = `+ ${dinheiro(maioExtraValor())} de maionese extra (${extra} × ${dinheiro(MAIO_EXTRA)})` +
-      (lanches ? ` — ${lanches} ${lanches === 1 ? 'grátis' : 'grátis'} pelo${lanches === 1 ? '' : 's'} ${lanches} lanche${lanches === 1 ? '' : 's'}` : '');
+    if (extra) ex.textContent = `+ ${dinheiro(maioExtraValor())} de maionese adicional (${extra} × ${dinheiro(MAIO_EXTRA)})`;
+    $('#molhosInclusos').textContent = lanches > 1 ? `Ketchup, mostarda e 1 maionese caseira já vêm em cada um dos ${lanches} lanches.` : 'Ketchup, mostarda e 1 maionese caseira já vêm em cada lanche.';
   }
-  molhosInputs.forEach((i) => i.addEventListener('change', () => {
-    E.molhos = molhosInputs.filter((x) => x.checked).map((x) => x.value);
-    salvar();
-  }));
-  $('#maioMais').addEventListener('click', () => { if (E.maio < 20) { E.maio++; mudou(); } });
-  $('#maioMenos').addEventListener('click', () => { if (E.maio > 0) { E.maio--; mudou(); } });
+  $('#maioMais').addEventListener('click', () => { if (E.maioAd < 20) { E.maioAd++; mudou(); } });
+  $('#maioMenos').addEventListener('click', () => { if (E.maioAd > 0) { E.maioAd--; mudou(); } });
   renderMolhos();
-  const molhosTexto = () => [E.maio ? `Maionese caseira (${E.maio})` : null, ...(E.molhos || [])].filter(Boolean).join(', ');
+  const maioTotal = () => lanchesQtd() + maioExtraQtd(); // 1 por lanche + as adicionais
+  const molhosTexto = () => (lanchesQtd() ? `Ketchup, mostarda e maionese caseira (${maioTotal()})` : maioExtraQtd() ? `Maionese caseira (${maioExtraQtd()})` : '');
   function mascaraTel(v) {
     const d = v.replace(/\D/g, '').slice(0, 11);
     if (d.length <= 2) return d ? '(' + d : '';
@@ -822,8 +817,8 @@
         };
       }).concat(maioExtraQtd() ? [{ id: 'maionese_extra', nome: 'Maionese caseira extra', variante: null, qtd: maioExtraQtd(),
         preco_unit: MAIO_EXTRA, subtotal: maioExtraValor(), completo: true, ingredientes: null, adicionais: [], obs: null }] : []),
-      molhos: (E.maio ? ['Maionese caseira'] : []).concat((E.molhos || []).filter((m) => ['Ketchup', 'Mostarda'].includes(m))),
-      maionese_qtd: E.maio,
+      molhos: maioTotal() ? ['Maionese caseira'].concat(lanchesQtd() ? ['Ketchup', 'Mostarda'] : []) : [],
+      maionese_qtd: maioTotal(),
       total: Math.round(total() * 100) / 100, pagamento: ps.map((p) => p.forma).join(' + '),
       pagamentos: aberta ? null : ps.map((p) => ({ forma: p.forma, valor: p.valor })),
       valor_pago: din ? valorPago() : null, troco: din ? Math.max(0, troco()) : null
@@ -851,8 +846,7 @@
       if (!ITENS[id]) ITENS[id] = { id, nome: it.nome, preco: Number(it.preco_unit) }; // saiu do cardápio
       E.carrinho.push({ id, v: -1, ad: [], obs: it.obs || '', q: Number(it.qtd) || 1, c: !!it.completo, ing: it.ingredientes || [], sem: it.sem || [], reg: it });
     });
-    E.maio = Number(p.maionese_qtd) || (extra ? lanchesQtd() + extra : (p.molhos || []).includes('Maionese caseira') ? 1 : 0);
-    E.molhos = (p.molhos || []).filter((m) => m !== 'Maionese caseira');
+    E.maioAd = extra; // pedido antigo sem linha de maionese extra: nada adicional
     E.modo = ['Entrega', 'Mesa', 'Mensalista'].includes(p.recebimento) ? p.recebimento : 'Retirada';
     const txt = (v) => (v == null ? '' : String(v)), val = (v) => Number(v).toFixed(2).replace('.', ',');
     E.form = { desconto: Number(p.desconto) > 0 ? val(p.desconto) : '', nome: p.cliente_nome === 'NÃO INFORMADO' ? '' : txt(p.cliente_nome), tel: p.cliente_tel ? mascaraTel(p.cliente_tel) : '', mesa: txt(p.mesa),
@@ -1022,4 +1016,21 @@
     $('#viasOp legend').textContent = 'Imprimir ao acrescentar';
     window.parent.postMessage({ tipo: 'acrescentar-pronto' }, location.origin);
   }
+})();
+
+// Caixa alta: tudo o que se digita em campos de texto vira MAIÚSCULA na hora (o cursor fica onde estava).
+// Ficam de fora e-mail, senha, números, valores em dinheiro e datas.
+(() => {
+  const FORA = /^(email|password|number|date|datetime-local|time|month|week|url|hidden|checkbox|radio|range|color|file)$/;
+  const caixaAlta = (el) => (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !FORA.test(el.type)))
+    && !el.readOnly && el.inputMode !== 'numeric' && el.inputMode !== 'decimal' && !el.hasAttribute('data-dinheiro') && !el.hasAttribute('data-livre');
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (e.isComposing || !el || !caixaAlta(el)) return;
+    const v = el.value, up = v.toLocaleUpperCase('pt-BR');
+    if (v === up || up.length !== v.length) { if (v !== up) el.value = up; return; }
+    let a = null, b = null; try { a = el.selectionStart; b = el.selectionEnd; } catch (_) {}
+    el.value = up;
+    if (a != null) try { el.setSelectionRange(a, b); } catch (_) {}
+  }, true);
 })();
