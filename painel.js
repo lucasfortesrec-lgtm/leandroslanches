@@ -418,6 +418,9 @@
   }
   // Chave do cliente: o telefone; sem telefone, o nome (NÃO INFORMADO sem telefone fica tudo junto)
   const tituloTxt = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim().split(' ').map((w, i) => (i && /^(de|da|do|das|dos|e|di|du|del)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
+  // Endereço da página do cliente (telefone; sem telefone, o nome). Sem nome e sem telefone: não tem cadastro
+  const linkCliente = (p) => { const t = chaveTel(p.cliente_tel); return t ? '#/cliente/' + t : temNome(p.cliente_nome) ? '#/cliente/' + chaveNome(p.cliente_nome) : ''; };
+  const btnCliente = (p, cls) => { const h = linkCliente(p); return h ? `<a class="btn ${cls || ''}" data-perm="clientes" href="${h}">${svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>')}Ver cliente</a>` : ''; };
   const nomeChave = (n) => semAcento(n).replace(/\s+/g, ' ').trim();
   const temNome = (n) => { const k = nomeChave(n); return !!k && k !== 'nao informado'; };
   const chaveNome = (n) => 'n-' + nomeChave(n).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -1025,7 +1028,7 @@
     const contaCheia = () => r2(n0(p.total) - desc() + taxa());
     const aPagar = () => r2(contaCheia() - jaPago);
     C().innerHTML = `<section class="faixa"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a><h1>${esc(mensal ? p.cliente_nome || 'Mensalista' : nomeMesa(p))}</h1><p>${mensal ? 'Conta de mensalista' : esc(p.cliente_nome || 'NÃO INFORMADO')}${avulso ? ' · ' + esc(recebTxt(p)) + (p.recebimento === 'Entrega' && p.bairro ? ' · ' + esc(p.bairro) : '') + ' · ' + (p.origem === 'balcao' ? 'feito no balcão' : 'feito pelo site') : ''} · ${avulso ? 'chegou' : 'aberta'} ${mensal ? 'em ' + dataBR(p.criado_em).slice(0, 5) + ' às' : 'às'} ${horaBR(p.criado_em)}, <span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></p></div>
-        <div class="pilulas"><a class="btn btn--preto" data-perm="editar" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" data-perm="cancelar" id="mesaApagar">${mensal ? 'Cancelar conta' : avulso ? 'Cancelar pedido' : 'Cancelar mesa'}</button></div></section>
+        <div class="pilulas"><a class="btn btn--preto" data-perm="editar" href="#/editar/${p.id}">Editar</a>${btnCliente(p, 'btn--preto')}<button type="button" class="btn btn--perigo" data-perm="cancelar" id="mesaApagar">${mensal ? 'Cancelar conta' : avulso ? 'Cancelar pedido' : 'Cancelar mesa'}</button></div></section>
       <div class="mesa"><div class="mesa__comanda"><div class="cmd cmd--aberta cmd--grande${mensal ? ' cmd--mensal' : ''}${(p.origem === 'site' && !/^SIM-/.test(p.numero || '')) ? ' cmd--site' : ''}"><div class="cmd__papel">
           ${[...grupos].map(([k, l]) => `<div class="mesa__grupo"><p><span>${k ? 'Acrescentado' : 'Primeiro pedido'}</span><span>${quandoG(k || p.criado_em)}</span></p>${linhas(l)}</div>`).join('')}
           ${p.molhos && p.molhos.length ? `<p class="cmd__obs">Molhos: ${esc(molhosTxt(p))}</p>` : ''}
@@ -1392,7 +1395,7 @@
       <div class="topo"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a>
         <h1>Pedido #${esc(p.numero)} <span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span></h1>
         <p>${dataBR(p.criado_em)} às ${horaBR(p.criado_em)} · ${esc(recebTxt(p))}</p></div>
-        ${soVer ? '' : `<div class="pilulas"><a class="btn btn--preto" data-perm="acrescentar" href="#/adicionar/${p.id}">${IC.mais}Adicionar itens</a><a class="btn btn--amarelo" data-perm="editar" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" data-perm="cancelar" id="pedApagar">Apagar</button></div>`}</div>
+        ${soVer ? '' : `<div class="pilulas"><a class="btn btn--preto" data-perm="acrescentar" href="#/adicionar/${p.id}">${IC.mais}Adicionar itens</a><a class="btn btn--amarelo" data-perm="editar" href="#/editar/${p.id}">Editar</a>${soVer ? '' : btnCliente(p, 'btn--preto')}<button type="button" class="btn btn--perigo" data-perm="cancelar" id="pedApagar">Apagar</button></div>`}</div>
       <div class="grade${p.aberto && (p.origem === 'site' && !/^SIM-/.test(p.numero || '')) ? ' ped--site' : ''}" style="--min:280px">
         <div class="card"><h2>Cliente</h2>
           <p class="ped__nome">${p.cliente_nome ? (tel && !soVer ? `<a href="#/cliente/${tel}">${esc(p.cliente_nome)}</a>` : esc(p.cliente_nome)) : 'NÃO INFORMADO'}</p>
