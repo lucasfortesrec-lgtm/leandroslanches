@@ -927,3 +927,7 @@ body.sem-zerar [data-perm="zerar"], body.sem-cancelar [data-perm="cancelar"] { d
 .ed-ad .ed-txt:hover, .ed-ad .ed-txt:focus { background: #fff; }
 .ed-ads .ed-link { justify-self: start; }
 @media (max-width: 600px) { .ed-barra { position: static; } .ed-cat { padding: 16px; } .ed-nome { font-size: 18px; max-width: 60%; } }
+/* Valor oculto (dados sensíveis): todo ele é tocável para liberar */
+.card--oculto, .sens-oculto, .faixa__lado-valor[data-desbloquear] { cursor: pointer; }
+.card--oculto:hover { box-shadow: 0 0 0 3px var(--amarelo); }
+.sens-oculto { text-decoration: underline dotted; }

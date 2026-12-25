@@ -350,10 +350,15 @@
   const podeVer = () => souAdmin || temSenhaSens;
   const liberado = () => !!sessao && libUser === sessao.user.id && podeVer();
   // Cartão de valor: some para quem não pode ver; para quem pode, fica oculto até liberar na Visão geral
-  const kpiSensivel = (nome, valor) => (podeVer() ? `<div class="card"><div class="kpi__nome">${nome}</div><div class="kpi__valor${liberado() ? '' : ' kpi__valor--oculto'}">${liberado() ? valor : 'R$ ••••'}</div></div>` : '');
+  const kpiSensivel = (nome, valor) => (podeVer() ? `<div class="card${liberado() ? '' : ' card--oculto'}"${liberado() ? '' : ' data-desbloquear tabindex="0" role="button" aria-label="' + nome + ' oculto. Toque para liberar os dados sensíveis"'}><div class="kpi__nome">${nome}</div><div class="kpi__valor${liberado() ? '' : ' kpi__valor--oculto'}">${liberado() ? valor : 'R$ ••••'}</div></div>` : '');
+  // Tocar em qualquer valor oculto pede a senha uma vez; liberada, a tela redesenha e todos os valores ocultos se abrem juntos
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-desbloquear]');
+    if (!t || e.target.closest('a') || !sessao || liberado()) return;
+    pedirSenhaSensivel();
+  });
   function ligarSensiveis(raiz) {
     raiz.querySelectorAll('[data-desbloquear]').forEach((c) => {
-      c.addEventListener('click', (e) => { if (!e.target.closest('a')) pedirSenhaSensivel(); });
       c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pedirSenhaSensivel(); } });
     });
     raiz.querySelectorAll('[data-bloquear]').forEach((b) => b.addEventListener('click', () => {
@@ -595,7 +600,7 @@
           <p class="faixa__linha">${podeVer() && !soMensal ? `<span><b>${lista.length}</b> ${lista.length === 1 ? 'pedido' : 'pedidos'}</span><span><b>${liberado() ? brl(lista.length ? fat / lista.length : 0) : 'R$ ••'}</b> valor médio</span>` : ''}<span><b>${clientes.length}</b> ${clientes.length === 1 ? 'cliente' : 'clientes'}${souAdmin ? `, ${novos} ${novos === 1 ? 'novo' : 'novos'}` : ''}</span>${abertos.length ? `<span><b>${abertos.length}</b> ${soMensal ? (abertos.length === 1 ? 'conta aberta' : 'contas abertas') : 'em aberto'}</span>` : ''}</p>
           </div>
         </div>
-        ${soMensal && podeVer() ? `<div class="faixa__lado"><h2>Faturamento · ${per}</h2><div class="faixa__lado-valor">${liberado() ? brl(fat) : 'R$ ••••'}</div><p>${lista.length} ${lista.length === 1 ? 'conta paga' : 'contas pagas'} no período</p></div>`
+        ${soMensal && podeVer() ? `<div class="faixa__lado"><h2>Faturamento · ${per}</h2><div class="faixa__lado-valor"${liberado() ? '' : ' data-desbloquear role="button" tabindex="0"'}>${liberado() ? brl(fat) : 'R$ ••••'}</div><p>${lista.length} ${lista.length === 1 ? 'conta paga' : 'contas pagas'} no período</p></div>`
           : picoH[1] ? `<div class="faixa__horas"><h2>Pedidos por hora · pico às ${picoH[0]}</h2>${colunas(horas)}</div>` : ''}
       </section>
       <div class="varal varal--inicio" id="varal">${recentes.map(cardPedido).join('') || '<p class="vazio">Nenhum pedido no período.</p>'}</div>
@@ -631,7 +636,7 @@
   function tabelaClientes(cs) {
     if (!cs.length) return '<p class="vazio">Nenhum cliente no período.</p>';
     return `<div class="tabela-box"><table><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Bairro</th><th class="num">Pedidos</th>${podeVer() ? '<th class="num">Total gasto</th>' : ''}<th>Mais pede</th><th>Último pedido</th><th class="num">Dias sem pedir</th></tr></thead><tbody>` +
-      cs.map((c) => `<tr><td><a href="#/cliente/${c.tel}"><b>${esc(c.nome || 'NÃO INFORMADO')}</b></a></td><td style="white-space:nowrap">${semTel(c.tel) ? '—' : esc(telFmt(c.tel))}</td><td>${esc(c.bairro || '—')}</td><td class="num"><b>${c.qtd}</b></td>${podeVer() ? `<td class="num">${liberado() ? brl(c.gasto) : 'R$ ••••'}</td>` : ''}<td>${esc(c.fav)}</td><td>${dataBR(c.ultimo)}</td><td class="num">${semPedir(c.ultimo)}</td></tr>`).join('') +
+      cs.map((c) => `<tr><td><a href="#/cliente/${c.tel}"><b>${esc(c.nome || 'NÃO INFORMADO')}</b></a></td><td style="white-space:nowrap">${semTel(c.tel) ? '—' : esc(telFmt(c.tel))}</td><td>${esc(c.bairro || '—')}</td><td class="num"><b>${c.qtd}</b></td>${podeVer() ? `<td class="num">${liberado() ? brl(c.gasto) : '<span class="sens-oculto" data-desbloquear role="button" tabindex="0">R$ ••••</span>'}</td>` : ''}<td>${esc(c.fav)}</td><td>${dataBR(c.ultimo)}</td><td class="num">${semPedir(c.ultimo)}</td></tr>`).join('') +
       '</tbody></table></div>';
   }
 
