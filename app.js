@@ -58,7 +58,7 @@
   const principalNome = (it, v) => principalBase(it) + (v >= 0 ? ' (' + it.variantes[v].nome.toLowerCase() + ')' : '');
   // Maionese caseira: 1 grátis por lanche; cada unidade a mais custa MAIO_EXTRA
   const MAIO_EXTRA = 3;
-  const lanchesQtd = () => E.carrinho.reduce((a, l) => a + (ITENS[l.id].bebida ? 0 : l.q), 0);
+  const lanchesQtd = () => E.carrinho.reduce((a, l) => a + (ITENS[l.id].bebida || ITENS[l.id].doce ? 0 : l.q), 0);
   const maioExtraQtd = () => E.maioAd;
   const maioExtraValor = () => maioExtraQtd() * MAIO_EXTRA;
   const totalItens = () => E.carrinho.reduce((a, l) => a + precoUnit(l) * l.q, 0);
@@ -212,7 +212,7 @@
     $('#mDesc').textContent = it.desc || '';
     $('#mDesc').hidden = !it.desc;
     $('#mObs').value = '';
-    $('.modal__obs').hidden = !!it.bebida; // bebidas não têm observações
+    $('.modal__obs').hidden = !!(it.bebida || it.doce); // bebidas e doces não têm observações
     $('#mVariantes').innerHTML = it.variantes ? `
       <h3>${it.escolha || (it.bebida ? 'Escolha o sabor' : 'Escolha uma opção')} <small>Obrigatório</small></h3>
       <div class="opcoes" role="radiogroup">

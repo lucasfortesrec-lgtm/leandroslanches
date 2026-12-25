@@ -37,6 +37,7 @@ Propriedades de um item em `CARDAPIO`:
 - `adicionais: true`: mostra a opção COMPLETO e a lista de adicionais.
 - `info` (na seção): linha de destaque exibida abaixo do título da seção.
 - `bebida: true`: oculta observação e usa o título "Escolha o sabor" nas variantes.
+- `doce: true`: oculta observação e não conta como lanche (sem maionese grátis) nem como bebida.
 - `escolha`: título próprio da escolha da variante (ex.: "Com ou sem gás?").
 
 ## Comandas de mesa (painel)

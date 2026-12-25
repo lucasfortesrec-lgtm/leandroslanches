@@ -37,6 +37,7 @@ const ADICIONAIS = [
 
 // variantes: o cliente escolhe uma (ex.: desfiado ou bife)
 // adicionais: true = mostra a lista de adicionais na tela do produto
+// doce: true = sem observação e sem maionese grátis (não conta como lanche nem como bebida)
 // fixos: ingredientes que não podem ser tirados no lanche personalizado
 // fotos: imagens do produto (WebP, fundo transparente) mostradas ao tocar na câmera; sem fotos, o botão é o "+"
 const CARDAPIO = [
@@ -76,7 +77,15 @@ const CARDAPIO = [
     ]
   },
   {
+    id: 'bombons', titulo: 'Bombons', itens: [
+      { id: 'bombom', fotos: [{ src: 'foto-bombom-sonho.webp', w: 316, h: 290, alt: 'Bombom Sonho de Valsa' }, { src: 'foto-bombom-ouro.webp', w: 316, h: 290, alt: 'Bombom Ouro Branco' }], nome: 'Bombom', preco: 3, doce: true, escolha: 'Escolha o bombom',
+        variantes: [{ nome: 'Sonho de Valsa', preco: 3 }, { nome: 'Ouro Branco', preco: 3 }] }
+    ]
+  },
+  {
     id: 'bebidas', titulo: 'Bebidas', itens: [
+      { id: 'coca200', fotos: [{ src: 'foto-200-coca.webp', w: 99, h: 300, alt: 'Coca-Cola 200ml' }, { src: 'foto-200-coca-zero.webp', w: 99, h: 300, alt: 'Coca-Cola Zero 200ml' }], nome: 'Coca-Cola 200ml', preco: 4, bebida: true, escolha: 'Original ou zero?',
+        variantes: [{ nome: 'Original', preco: 4 }, { nome: 'Zero', preco: 4 }] },
       { id: 'refrilata', fotos: [{ src: 'foto-lata-coca.webp', w: 170, h: 334, alt: 'Coca-Cola lata' }, { src: 'foto-lata-guarana.webp', w: 164, h: 338, alt: 'Guaraná Antarctica lata' }, { src: 'foto-lata-fanta.webp', w: 163, h: 333, alt: 'Fanta Laranja lata' }, { src: 'foto-lata-sprite.webp?v=2', w: 165, h: 334, alt: 'Sprite lata' }], nome: 'Refri lata 350ml', preco: 8, bebida: true,
         variantes: [{ nome: 'Coca-Cola', preco: 8 }, { nome: 'Coca-Cola Zero', preco: 8 }, { nome: 'Guaraná', preco: 8 }, { nome: 'Fanta Laranja', preco: 8 }, { nome: 'Fanta Uva', preco: 8 }, { nome: 'Sprite', preco: 8 }] },
       { id: 'refri600', fotos: [{ src: 'foto-600-coca.webp', w: 104, h: 329, alt: 'Coca-Cola 600ml' }], nome: 'Refri 600ml', preco: 11, bebida: true,
@@ -89,9 +98,9 @@ const CARDAPIO = [
         variantes: [{ nome: 'Laranja', preco: 8 }, { nome: 'Uva', preco: 8 }, { nome: 'Goiaba', preco: 8 }] },
       { id: 'agua', fotos: [{ src: 'foto-agua-1.webp?v=3', w: 108, h: 380, alt: 'Água sem gás (rótulo azul)' }, { src: 'foto-agua-2.webp?v=3', w: 108, h: 380, alt: 'Água com gás (rótulo branco)' }], nome: 'Água mineral 500ml', preco: 5, bebida: true, escolha: 'Com ou sem gás?',
         variantes: [{ nome: 'Com gás', preco: 5 }, { nome: 'Sem gás', preco: 5 }] },
-      { id: 'brahma', fotos: [{ src: 'foto-brahma.webp', w: 180, h: 328, alt: 'Brahma lata' }], nome: 'Brahma 350ml', preco: 8 },
-      { id: 'original', fotos: [{ src: 'foto-original.webp', w: 180, h: 328, alt: 'Original lata' }], nome: 'Original 350ml', preco: 10 },
-      { id: 'heineken', fotos: [{ src: 'foto-heineken.webp', w: 181, h: 328, alt: 'Heineken lata' }], nome: 'Heineken 350ml', preco: 11 }
+      { id: 'brahma', fotos: [{ src: 'foto-brahma.webp', w: 180, h: 328, alt: 'Brahma lata' }], nome: 'Brahma 350ml', preco: 8, bebida: true },
+      { id: 'original', fotos: [{ src: 'foto-original.webp', w: 180, h: 328, alt: 'Original lata' }], nome: 'Original 350ml', preco: 10, bebida: true },
+      { id: 'heineken', fotos: [{ src: 'foto-heineken.webp', w: 181, h: 328, alt: 'Heineken lata' }], nome: 'Heineken 350ml', preco: 11, bebida: true }
     ]
   }
 ];
