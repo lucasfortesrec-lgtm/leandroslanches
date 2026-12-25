@@ -1232,12 +1232,13 @@
           ${S.forma === 'Dinheiro' ? `<div class="conta__din"><label class="campo">Cliente entrega<input inputmode="numeric" autocomplete="off" placeholder="Valor certo" data-dinheiro id="consRecebido" value="${esc(S.recebido)}"></label><p class="mesa__troco"><span>Troco</span><b>${troco == null || troco === 0 ? 'Sem troco' : troco > 0 ? brl(troco) : 'Faltam ' + brl(-troco)}</b></p></div>` : ''}
           <p class="mesa__erro" id="consErro" role="alert" hidden></p>
           <button type="button" class="btn btn--amarelo mesa__fechar" id="consPagar" ${total > 0 && S.forma ? '' : 'disabled'}>${IC.ok}${total > 0 ? `Confirmar pagamento · ${brl(total)}` : 'Confirmar pagamento'}</button>
+          <button type="button" class="btn cons__imprimir" id="consImprimir" ${total > 0 ? '' : 'disabled'}>${IC.imp}Imprimir a conta deste cliente</button>
           ${S.sel.size || B.valor ? '<button type="button" class="cons__limpar" id="consLimpar">Limpar seleção</button>' : ''}
         </div>
         ${PP.length ? `<div class="cons__hist"><div class="cons__histtopo"><h3 class="cons__tit">Pagamentos desta comanda</h3><button type="button" class="btn btn--perigo cons__zerar" data-perm="zerar" id="consZerar">Zerar pagamentos</button></div><div id="consZerarBox" hidden></div><ol>${PP.map((x) => {
           const its = (x.unidades || []).map(([l, u]) => UN.find((y) => y.l === l && y.u === u)).filter(Boolean).map((y) => nomeItem(y.it));
           const beb = x.rateio_cotas ? `${x.rateio_cotas} ${x.rateio_cotas === 1 ? 'cota' : 'cotas'} das bebidas divididas` : x.bebidas_modo === 'unico' ? 'pagou as bebidas' : '';
-          return `<li><div><b>Cliente ${x.seq}</b><span>${horaBR(x.criado_em)} · ${esc(x.forma)}${x.operador ? ' · ' + esc(String(x.operador).split('@')[0]) : ''}</span></div><p>${esc([its.join(', '), beb].filter(Boolean).join(' · ') || '—')}</p><b class="cons__hv">${brl(x.valor)}</b></li>`;
+          return `<li><div><b>Cliente ${x.seq}</b><span>${horaBR(x.criado_em)} · ${esc(x.forma)}${x.operador ? ' · ' + esc(String(x.operador).split('@')[0]) : ''}</span></div><p>${esc([its.join(', '), beb].filter(Boolean).join(' · ') || '—')}</p><b class="cons__hv">${brl(x.valor)}</b><button type="button" class="cons__himp" data-himp="${x.seq}" aria-label="Imprimir o comprovante do cliente ${x.seq}" title="Imprimir">${IC.imp}</button></li>`;
         }).join('')}</ol></div>` : ''}`;
       // eventos
       box.querySelectorAll('[data-un]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.un; S.sel.has(k) ? S.sel.delete(k) : S.sel.add(k); desenharConsumo(); }));
@@ -1266,6 +1267,28 @@
           cache = {}; aviso('Pagamentos zerados. A comanda está toda em aberto de novo.'); rotear();
         });
       });
+      // Imprimir: a conta só do que este cliente vai pagar (ou do pagamento já feito, no histórico)
+      const contaCliente = (n, uns, linhaBeb, valorBeb, forma, valor, recebido, troco) => {
+        const porLinha = new Map();
+        uns.forEach((x) => { const k = x.l; const a = porLinha.get(k) || { it: x.it, qtd: 0, sub: 0 }; a.qtd++; a.sub = r2(a.sub + x.v); porLinha.set(k, a); });
+        const itens = [...porLinha.values()].map((a) => Object.assign({}, a.it, { qtd: a.qtd, subtotal: a.sub, preco_unit: r2(a.sub / a.qtd) }));
+        if (valorBeb > 0) itens.push({ id: 'bebidas_div', nome: linhaBeb, qtd: 1, preco_unit: valorBeb, subtotal: valorBeb, completo: false, adicionais: [] });
+        return Object.assign({}, p, { itens, molhos: [], maionese_qtd: 0, total: valor, desconto: 0, taxa_entrega: 0,
+          cliente_nome: (p.recebimento === 'Mesa' && p.mesa ? 'Mesa ' + p.mesa + ' · ' : '') + 'Cliente ' + n,
+          aberto: !forma, pagamento: forma || '', pagamentos: forma ? [{ forma, valor }] : null,
+          valor_pago: forma === 'Dinheiro' ? (recebido || valor) : null, troco: forma === 'Dinheiro' ? Math.max(0, r2((recebido || valor) - valor)) : null });
+      };
+      $('#consImprimir').addEventListener('click', () => {
+        const rec = S.forma === 'Dinheiro' ? lerValor(rc ? rc.value : S.recebido) : 0;
+        imprimir(contaCliente(proximo, selUn, B.texto, B.valor, S.forma, total, rec), ['completa'], true);
+      });
+      box.querySelectorAll('[data-himp]').forEach((b) => b.addEventListener('click', () => {
+        const x = PP.find((y) => String(y.seq) === b.dataset.himp); if (!x) return;
+        const uns = (x.unidades || []).map(([l, u]) => UN.find((y) => y.l === l && y.u === u)).filter(Boolean);
+        const vb = n0(x.rateio_valor) || r2(n0(x.valor) - uns.reduce((a, y) => a + y.v, 0));
+        const tb = x.rateio_cotas ? `Bebidas divididas: ${x.rateio_cotas} ${x.rateio_cotas === 1 ? 'cota' : 'cotas'}` : 'Bebidas';
+        imprimir(contaCliente(x.seq, uns, tb, vb > 0.004 ? vb : 0, x.forma, n0(x.valor), n0(x.recebido)), ['completa'], true);
+      }));
       const lp = $('#consLimpar'); if (lp) lp.addEventListener('click', () => { S.sel.clear(); S.quitar = false; S.cotas = E.rat ? 1 : S.cotas; S.forma = ''; S.recebido = ''; desenharConsumo(); });
       $('#consPagar').addEventListener('click', async () => {
         const ev = { target: $('#consPagar') };
