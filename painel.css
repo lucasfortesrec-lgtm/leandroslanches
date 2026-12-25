@@ -931,3 +931,5 @@ body.sem-zerar [data-perm="zerar"], body.sem-cancelar [data-perm="cancelar"] { d
 .card--oculto, .sens-oculto, .faixa__lado-valor[data-desbloquear] { cursor: pointer; }
 .card--oculto:hover { box-shadow: 0 0 0 3px var(--amarelo); }
 .sens-oculto { text-decoration: underline dotted; }
+.card[data-ocultar], .sens-aberto, [data-ocultar].faixa__lado-valor, [data-ocultar].faixa__valor { cursor: pointer; }
+.card[data-ocultar]:hover { box-shadow: 0 0 0 3px var(--amarelo); }
