@@ -306,7 +306,7 @@ body.tela-balcao .conteudo:has(.editando) { display: flex; flex-direction: colum
 /* Pedido: card clicável e página do pedido */
 .pedido--abre { cursor: pointer; transition: transform .15s, box-shadow .15s; }
 .pedido--abre:hover, .pedido--abre:focus-visible { transform: translateY(-2px); box-shadow: 0 6px 0 var(--preto); outline: none; }
-.ped__voltar { display: inline-block; margin-bottom: 6px; font-weight: 800; color: var(--preto); }
+.ped__voltar { display: inline-block; width: max-content; max-width: 100%; justify-self: start; align-self: flex-start; margin-bottom: 6px; font-weight: 800; color: var(--preto); }
 .ped__nome { margin: 0 0 6px; font-size: 18px; font-weight: 800; }
 .ped__nome a { color: var(--preto); }
 .ped__linha { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #EADFC2; }

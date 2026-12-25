@@ -718,7 +718,7 @@
     const pers = contar(its.filter((it) => it.obs || !it.completo), (it) => personalizacao(it)).slice(0, 8);
     const e = c.ultimoEnd;
     C().innerHTML = `
-      <a href="#/clientes" style="font-weight:800">← Clientes</a>
+      <a class="ped__voltar" href="#/clientes">← Clientes</a>
       <div class="card card--preto" style="background:#141414;color:#FFF;display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px;align-items:center">
         <div><h1 style="margin:0;font-size:26px">${esc(c.nome || 'Sem nome')}</h1>
           <p style="margin:4px 0 0;color:#D6D6D6">${c.tel === 'sem-telefone' ? 'Pedidos sem nome e sem telefone' : semTel(c.tel) ? 'Sem telefone' : esc(telFmt(c.tel))}${e ? ' · ' + esc(endereco(e)) : ''}</p>
