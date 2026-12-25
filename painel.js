@@ -1515,11 +1515,11 @@
     }
     if (op.has('itens')) {
       const it = contar(itensDe(ps), (x) => nomeItem(x), (x) => x.qtd);
-      h += T('ITENS VENDIDOS') + (it.map(([k, q]) => `<p class="c-conf">${esc(q)}x ${esc(k)}</p>`).join('') || '<p>Nenhum</p>');
+      h += T('ITENS VENDIDOS') + (it.map(([k, q]) => `<p class="c-conf">${esc(q)} un. · ${esc(k)}</p>`).join('') || '<p>Nenhum</p>');
     }
     if (op.has('adic')) {
       const ad = contar([].concat(...itensDe(ps).map((x) => (x.adicionais || []).map((nome) => ({ nome, q: x.qtd })))), (x) => x.nome, (x) => x.q);
-      h += T('ADICIONAIS') + (ad.map(([k, q]) => `<p class="c-conf">${esc(q)}x ${esc(k)}</p>`).join('') || '<p>Nenhum</p>');
+      h += T('ADICIONAIS') + (ad.map(([k, q]) => `<p class="c-conf">${esc(q)} un. · ${esc(k)}</p>`).join('') || '<p>Nenhum</p>');
     }
     if (op.has('horas') && ps.length) h += T('HORÁRIOS') + L('Primeiro pedido', (umaNoite ? '' : dataBR(ps[0].criado_em).slice(0, 5) + ' ') + horaBR(ps[0].criado_em)) + L('Último pedido', (umaNoite ? '' : dataBR(ps[ps.length - 1].criado_em).slice(0, 5) + ' ') + horaBR(ps[ps.length - 1].criado_em));
     if (op.has('mensal')) { // em aberto: todas as contas de mensalista abertas agora; pago: as que foram pagas no período
@@ -1631,7 +1631,7 @@
       else if (it.ingredientes) sub.push(`<p class="c-sub">SÓ COM: ${esc(it.ingredientes.join(', '))}</p>`);
       if (it.adicionais && it.adicionais.length) it.adicionais.forEach((a) => sub.push(`<p class="c-sub">+ ${esc(a)}</p>`));
       if (it.obs) sub.push(`<p class="c-sub c-obs">Preparo: ${esc(it.obs)}</p>`);
-      return `<div class="c-item"><p class="c-nome"><span class="c-qtd">${esc(it.qtd)}x</span> ${esc(nomeItem(it).toUpperCase())}</p>${sub.join('')}${valores ? `<p class="c-preco">${brl(it.subtotal)}</p>` : ''}</div>`;
+      return `<div class="c-item"><p class="c-nome"><span class="c-qtd">${esc(it.qtd)} un.</span> · ${esc(nomeItem(it).toUpperCase())}</p>${sub.join('')}${valores ? `<p class="c-preco">${brl(it.subtotal)}</p>` : ''}</div>`;
     }).join('');
     const entrega = p.recebimento === 'Entrega';
     return `<p class="c-dest">${NOME_VIA[via].toUpperCase()}</p><p class="c-loja">LEANDRO'S LANCHES</p>
@@ -1661,7 +1661,7 @@
       <p class="c-num">PEDIDO #${esc(p.numero)}</p>${p.alterado ? '<p class="c-alt">PEDIDO ALTERADO</p>' : ''}
       <p class="c-data">${dataBR(p.criado_em)} às ${horaBR(p.criado_em)}</p>
       <hr><p class="c-tit">ENTREGAR PARA</p>${nomeCurto(p)}
-      <hr><p class="c-tit">CONFERIR ITENS</p>${(p.itens || []).map((it) => `<p class="c-conf">${esc(it.qtd)}x ${esc(nomeItem(it))}</p>`).join('')}
+      <hr><p class="c-tit">CONFERIR ITENS</p>${(p.itens || []).map((it) => `<p class="c-conf">${esc(it.qtd)} un. · ${esc(nomeItem(it))}</p>`).join('')}
       ${p.molhos && p.molhos.length ? `<p class="c-conf">Molhos: ${esc(molhosTxt(p))}</p>` : ''}
       <hr>${linhasDesconto(p)}<p class="c-total"><span>TOTAL</span><span>${brl(p.total)}</span></p>
       ${blocoPagamento(p, true)}
