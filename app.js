@@ -177,22 +177,23 @@
 
     // Destaca a categoria visível
     const links = [...document.querySelectorAll('#cats a')];
-    if ('IntersectionObserver' in window) {
-      let atual = null;
-      const io = new IntersectionObserver((ents) => {
-        ents.forEach((en) => {
-          if (!en.isIntersecting) return;
-          const id = en.target.id.slice(4);
-          if (id === atual || (atual === null && window.scrollY < 50)) { atual = atual || id; return; }
-          atual = id;
-          links.forEach((a) => a.classList.toggle('ativo', a.dataset.sec === id));
-          const at = links.find((a) => a.dataset.sec === id);
-          // Move só o menu na horizontal (nunca a página)
-          if (at) nav.scrollTo({ left: at.offsetLeft - (nav.clientWidth - at.offsetWidth) / 2, behavior: 'smooth' });
-        });
-      }, { rootMargin: '-30% 0px -60% 0px' });
-      document.querySelectorAll('.secao').forEach((s) => io.observe(s));
-    }
+    // A seção atual é a última cujo começo já chegou perto do menu (funciona também com seções curtas)
+    const secoes = [...document.querySelectorAll('.secao')];
+    let atual = null, espera = false;
+    const destacar = () => {
+      espera = false;
+      if (atual === null && window.scrollY < 50) return;
+      const linha = nav.getBoundingClientRect().bottom + 90;
+      const s = secoes.filter((x) => x.getBoundingClientRect().top <= linha).pop() || secoes[0];
+      const id = s.id.slice(4);
+      if (id === atual) return;
+      atual = id;
+      links.forEach((a) => a.classList.toggle('ativo', a.dataset.sec === id));
+      const at = links.find((a) => a.dataset.sec === id);
+      // Move só o menu na horizontal (nunca a página)
+      if (at) nav.scrollTo({ left: at.offsetLeft - (nav.clientWidth - at.offsetWidth) / 2, behavior: 'smooth' });
+    };
+    window.addEventListener('scroll', () => { if (!espera) { espera = true; requestAnimationFrame(destacar); } }, { passive: true });
   }
 
   // Bebidas: entram direto no pedido, sem opcionais nem observação

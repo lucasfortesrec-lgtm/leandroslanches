@@ -77,7 +77,7 @@ const CARDAPIO = [
     ]
   },
   {
-    id: 'bombons', titulo: 'Bombons', itens: [
+    id: 'doces', titulo: 'Doces', itens: [
       { id: 'bombom', fotos: [{ src: 'foto-bombom-sonho.webp', w: 316, h: 290, alt: 'Bombom Sonho de Valsa' }, { src: 'foto-bombom-ouro.webp', w: 316, h: 290, alt: 'Bombom Ouro Branco' }], nome: 'Bombom', preco: 3, doce: true, escolha: 'Escolha o bombom',
         variantes: [{ nome: 'Sonho de Valsa', preco: 3 }, { nome: 'Ouro Branco', preco: 3 }] }
     ]
