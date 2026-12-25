@@ -596,7 +596,7 @@
       .map(([k, v]) => [k, Math.round(v / (lista.filter((p) => p.origem === 'site').length || 1) * 100)]);
     const adic = contar([].concat(...itens.map((it) => (it.adicionais || []).map((a) => ({ a, q: it.qtd })))), (x) => x.a, (x) => x.q).slice(0, 8);
 
-    const recentes = abertos.concat(lista.slice(0, Math.max(5 - abertos.length, 0)));
+    const todosVar = abertos.concat(lista), recentes = todosVar.slice(0, 15); // só os 15 primeiros; o resto fica em Pedidos
     const picoH = horas.reduce((a, x) => (x[1] > a[1] ? x : a), horas[0]);
     const per = esc(rotuloPeriodo().toLowerCase());
     C().innerHTML = `
@@ -613,7 +613,7 @@
           : picoH[1] ? `<div class="faixa__horas"><h2>Pedidos por hora · pico às ${picoH[0]}</h2>${colunas(horas)}</div>` : ''}
       </section>
       <div class="varal varal--inicio" id="varal">${recentes.map(cardPedido).join('') || '<p class="vazio">Nenhum pedido no período.</p>'}</div>
-      ${lista.length ? `<a class="btn varal__todos" href="#/pedidos">Ver todos os pedidos</a>` : ''}
+      ${todosVar.length > recentes.length ? `<a class="mais-pedidos" href="#/pedidos"><span class="mais-pedidos__n">+${todosVar.length - recentes.length}</span><span><b>Pedidos</b><small>Ver todos na aba Pedidos</small></span>${svg('<path d="M9 6l6 6-6 6"/>')}</a>` : ''}
       <div class="grade" style="--min:320px">
         ${cardPagamentos(pags)}
         <div class="card"><h2>Mais pedidos</h2>${ranking(top)}</div>

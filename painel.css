@@ -933,3 +933,11 @@ body.sem-zerar [data-perm="zerar"], body.sem-cancelar [data-perm="cancelar"] { d
 .sens-oculto { text-decoration: underline dotted; }
 .card[data-ocultar], .sens-aberto, [data-ocultar].faixa__lado-valor, [data-ocultar].faixa__valor { cursor: pointer; }
 .card[data-ocultar]:hover { box-shadow: 0 0 0 3px var(--amarelo); }
+/* Visão geral: card no meio, abaixo do varal, leva para a aba Pedidos */
+.mais-pedidos { display: flex; align-items: center; gap: 16px; width: min(420px, 100%); margin: 8px auto 28px; padding: 18px 22px; border-radius: 18px; background: #141414; color: #fff; text-decoration: none; box-shadow: 6px 6px 0 rgba(0,0,0,.18); transition: transform .15s; }
+.mais-pedidos:hover { transform: translateY(-3px); }
+.mais-pedidos__n { flex: none; min-width: 64px; padding: 6px 10px; border-radius: 12px; background: var(--amarelo); color: var(--preto); font-size: 26px; font-weight: 900; text-align: center; }
+.mais-pedidos b { display: block; font-size: 20px; color: var(--amarelo); }
+.mais-pedidos small { display: block; font-size: 13px; color: #D6D6D6; }
+.mais-pedidos > span:nth-child(2) { flex: 1; }
+.mais-pedidos svg { flex: none; width: 26px; height: 26px; color: var(--amarelo); }
