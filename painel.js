@@ -1771,6 +1771,8 @@
     const { id, numero } = editando, novo = Object.assign({}, d.pedido);
     delete novo.numero; delete novo.origem; // número, origem e data do pedido não mudam
     novo.aberto = !!editando.aberto; // editar não fecha nem reabre: quem fecha é o Fechar conta
+    // Pedido já fechado editado sem forma de pagamento: continua com a forma que já tinha (o fechado precisa ter uma)
+    if (!novo.aberto && !novo.pagamento) Object.assign(novo, { pagamento: editando.pagamento, pagamentos: editando.pagamentos, valor_pago: editando.valor_pago, troco: editando.troco });
     let data, error;
     let alvo = sb.from('pedidos').update(novo).eq('id', id);
     if (editando.aberto) alvo = alvo.eq('aberto', true).eq('total', editando.total); // comanda aberta: não passa por cima de acréscimo ou fechamento feito em outro aparelho

@@ -696,6 +696,8 @@
       return { falta, campos };
     }
     if (temDesconto() && E.carrinho.length && descontoDigitado() > subtotal()) { falta.push('desconto menor que o valor do pedido'); campos.push('desconto'); }
+    // No painel a forma de pagamento não é obrigatória (o pedido fica em aberto; ela é exigida só no fechamento)
+    if (BALCAO) return { falta, campos };
     if (CAIXA) {
       const ps = partes(), f = faltaCaixa();
       if (!ps.length) falta.push('forma de pagamento');
@@ -806,7 +808,7 @@
   const nomePadrao = (n) => (n && /^n(a|ao)?[\s._-]*informad[oa]s?[\s.!]*$/.test(n.trim().toLowerCase().replace(/[ãáâà]/g, 'a')) ? 'NÃO INFORMADO' : n);
   function registroPedido() {
     const aberta = contaAberta();
-    const f = E.form, entrega = E.modo === 'Entrega', din = !aberta && temDinheiro(), ps = aberta ? [] : partes();
+    const f = E.form, entrega = E.modo === 'Entrega', ps = aberta ? [] : partes().filter((p) => p.valor > 0), din = ps.some((p) => p.forma === 'Dinheiro');
     const comEndereco = entrega || (BALCAO && !aberta);
     const limpa = (t, n) => ((t || '').trim().slice(0, n) || null);
     return Object.assign(BALCAO ? { aberto: aberta, desconto: desconto() } : {}, {
@@ -830,7 +832,7 @@
       molhos: maioTotal() ? ['Maionese caseira'].concat(lanchesQtd() ? molhosQuer() : []) : [],
       maionese_qtd: maioTotal(),
       total: Math.round(total() * 100) / 100, pagamento: ps.map((p) => p.forma).join(' + '),
-      pagamentos: aberta ? null : ps.map((p) => ({ forma: p.forma, valor: p.valor })),
+      pagamentos: aberta || !ps.length ? null : ps.map((p) => ({ forma: p.forma, valor: p.valor })),
       valor_pago: din ? valorPago() : null, troco: din ? Math.max(0, troco()) : null
     });
   }
