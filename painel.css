@@ -1006,3 +1006,14 @@ body.sem-zerar [data-perm="zerar"], body.sem-cancelar [data-perm="cancelar"] { d
 .mesa__desc .campo--extra .extra__lapis { font-size: 13px; color: #8A6A1F; }
 .cons__extra { margin: 12px 0 4px; }
 .cons__extra .mesa__soma { color: #D8D8D8; }
+/* Configurações: aviso no site */
+.cfg-aviso { display: grid; gap: 14px; }
+.cfg-aviso h2 { margin: 0; }
+.cfg-aviso__d { margin: 4px 0 0; color: #5b5b5b; }
+.cfg-aviso__st { display: inline-flex; align-items: center; gap: 6px; width: max-content; max-width: 100%; font-weight: 800; font-size: 14px; border-radius: 999px; padding: 4px 12px; background: #EFEFEF; color: #555; }
+.cfg-aviso__st--ok { background: #E3F4E8; color: #1E7B3E; }
+.cfg-aviso__st--esp { background: #FFF1CC; color: #7A5600; }
+.cfg-aviso__g2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.cfg-aviso textarea { min-height: 64px; resize: vertical; }
+.cfg-aviso__perg { margin: 0 0 6px; font-weight: 800; }
+.cfg-aviso__acoes { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
