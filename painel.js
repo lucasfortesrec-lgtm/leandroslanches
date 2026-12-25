@@ -112,6 +112,7 @@
     filtro.pers = new Set(['hoje']); filtro.oris = new Set(); chavePeriodo(); filtro.busca = ''; achados.clear(); // conta comum: só os pedidos do dia
     document.querySelectorAll('[data-rota="configuracoes"]').forEach((a) => { a.hidden = !souAdmin; });
     aplicarPerms();
+    lerSiteLig();
     temSenhaSens = false; await Promise.all([conferirAcesso(), lerVirada().catch(() => {})]);
     diaTela = diaEquipe();
     mostrar('app');
@@ -144,6 +145,26 @@
     aviso('Senha salva.');
     const { data } = await sb.auth.getSession();
     if (data.session) entrouComSessao(data.session); else mostrar('login');
+  });
+  // Pedidos pelo site (menu do topo, só administrador): desligado, o cliente não consegue enviar pedido pelo site
+  async function lerSiteLig() {
+    const box = $('#menuSite'); if (!box) return;
+    box.hidden = !souAdmin; if (!souAdmin) return;
+    const { data } = await sb.from('loja_status').select('site_recebendo').eq('id', true).maybeSingle();
+    pintarSiteLig(!data || data.site_recebendo !== false);
+  }
+  function pintarSiteLig(on) {
+    $('#siteLig').checked = on;
+    $('#menuSite').classList.toggle('menu__site--off', !on);
+    $('#menuSiteTxt').textContent = on ? 'Pedidos pelo site' : 'Site pausado';
+  }
+  $('#siteLig').addEventListener('change', async (e) => {
+    const on = e.target.checked; e.target.disabled = true;
+    const { data, error } = await sb.from('loja_status').update({ site_recebendo: on, atualizado_em: new Date().toISOString(), atualizado_por: sessao && sessao.user ? sessao.user.email : null }).eq('id', true).select('site_recebendo').maybeSingle();
+    e.target.disabled = false;
+    if (error || !data) { pintarSiteLig(!on); return aviso('Não foi possível mudar: ' + (error ? error.message : 'sem permissão')); }
+    pintarSiteLig(data.site_recebendo);
+    aviso(data.site_recebendo ? 'Pedidos pelo site ligados. Os clientes já podem enviar pedidos.' : 'Pedidos pelo site pausados. Os clientes veem o cardápio, mas não conseguem enviar pedido.', 'ok');
   });
   // Impressora (computador) e "Mais" (celular): abrem no toque e fecham ao tocar fora ou trocar de tela
   const MENUS = [['#btnImp', '#caixaImp'], ['#btnMais', '#caixaMais']];

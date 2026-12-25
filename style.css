@@ -617,3 +617,7 @@ label.molho:has(input:checked)::after { border-color: var(--amarelo); background
 .troco--falta b { color: #F87171 !important; }
 .troco--mais b { color: var(--amarelo) !important; }
 .troco--exato b { color: #4ADE80 !important; }
+/* Pedidos pelo site pausados no painel */
+.site-pausa { display: grid; gap: 4px; margin: 14px 16px 0; padding: 14px 16px; border-radius: 16px; background: #141414; color: #fff; border: 3px solid #D93A2B; text-align: center; font-size: 14px; line-height: 1.35; }
+.site-pausa b { color: #FFAA01; font-size: 16px; }
+.btn--whats.btn--pausado, .btn--whats:disabled.btn--pausado { background: #D93A2B; color: #fff; opacity: 1; cursor: not-allowed; }

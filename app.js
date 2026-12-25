@@ -911,9 +911,36 @@
       setTimeout(() => { if (esperando === reg.numero) { atrasado = esperando; esperando = null; $('#btnEnvio1').disabled = false; $('#falta').textContent = 'O painel não respondeu. Confira em Pedidos se ele já foi registrado antes de tentar de novo.'; $('#falta').hidden = false; } }, 15000);
       return;
     }
-    if (E.modo === 'Entrega') return abrirAvisoEntrega();
-    enviarPedido();
+    if (!siteAberto) return avisarPausa();
+    statusSite().then((ok) => { // confere de novo na hora de enviar: o painel pode ter pausado agora
+      if (!ok) return avisarPausa();
+      if (E.modo === 'Entrega') return abrirAvisoEntrega();
+      enviarPedido();
+    });
   });
+
+  // Pedidos pelo site ligados/desligados no painel (menu do topo): desligado, o botão de enviar fica travado
+  let siteAberto = true;
+  function statusSite() {
+    if (BALCAO || !CONFIG.supabaseUrl) return Promise.resolve(true);
+    return fetch(CONFIG.supabaseUrl + '/rest/v1/loja_status?select=site_recebendo&id=eq.true', { headers: { apikey: CONFIG.supabaseKey, Authorization: 'Bearer ' + CONFIG.supabaseKey }, cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : [])).then((rows) => { siteAberto = !(rows && rows[0] && rows[0].site_recebendo === false); aplicarPausa(); return siteAberto; })
+      .catch(() => siteAberto); // sem conexão: fica como estava
+  }
+  function aplicarPausa() {
+    const b = $('#btnEnvio1'); if (!b || BALCAO) return;
+    b.disabled = !siteAberto; b.classList.toggle('btn--pausado', !siteAberto);
+    b.querySelector('span').textContent = siteAberto ? 'Enviar pedido' : 'Pedidos pelo site pausados';
+    let aviso = document.getElementById('sitePausa');
+    if (!siteAberto && !aviso) {
+      aviso = document.createElement('div'); aviso.id = 'sitePausa'; aviso.className = 'site-pausa'; aviso.setAttribute('role', 'status');
+      aviso.innerHTML = '<b>No momento não estamos recebendo pedidos pelo site.</b><span>Você pode ver o cardápio à vontade. Volte mais tarde para fazer o seu pedido.</span>';
+      const topo = document.querySelector('header') || document.body.firstElementChild; topo.insertAdjacentElement('afterend', aviso);
+    }
+    if (aviso) aviso.hidden = siteAberto;
+  }
+  function avisarPausa() { aplicarPausa(); if (window.popAviso) window.popAviso('No momento não estamos recebendo pedidos pelo site. Volte mais tarde para fazer o seu pedido.'); }
+  if (!BALCAO) { statusSite(); setInterval(statusSite, 60000); }
 
   // Entrega: antes de abrir o WhatsApp, avisa que o valor da entrega será informado por lá
   const avEnt = $('#avisoEntrega');
