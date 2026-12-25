@@ -2168,8 +2168,8 @@
         </div>
         <div class="ed-acoes">
           <button type="button" class="ed-mover" data-mover="-1" aria-label="Subir" ${ii === 0 ? 'disabled' : ''}>↑</button><button type="button" class="ed-mover" data-mover="1" aria-label="Descer" ${ii === c.itens.length - 1 ? 'disabled' : ''}>↓</button>
-          <label class="ed-oculto ed-falta"><input type="checkbox" data-falta ${emFalta(i) ? 'checked' : ''}>Em falta hoje <small>(volta às ${horaVolta})</small></label>
-          <label class="ed-oculto"><input type="checkbox" data-oculto ${i.oculto ? 'checked' : ''}>Esconder do site</label>
+          <label class="ed-oculto ed-falta"><input type="checkbox" class="chave chave--p" data-falta ${emFalta(i) ? 'checked' : ''}>Em falta hoje <small>(volta às ${horaVolta})</small></label>
+          <label class="ed-oculto"><input type="checkbox" class="chave chave--p" data-oculto ${i.oculto ? 'checked' : ''}>Esconder do site</label>
           <button type="button" class="btn btn--perigo btn--peq ed-del" data-del>Remover</button>
         </div>
       </article>`;
@@ -2338,11 +2338,11 @@
           <div class="cfg-aviso__janela" id="avEditor"></div>
           <div class="cfg-aviso__opcoes">
             <span class="cfg-aviso__st" id="avStatus"></span>
-            <div><p class="cfg-aviso__perg">Aviso no site</p><div class="pilulas" role="group" aria-label="Aviso ligado ou desligado"><button type="button" class="pilula" data-avlig="1">Ligado</button><button type="button" class="pilula" data-avlig="0">Desligado</button></div></div>
+            <label class="cfg-aviso__lig"><input type="checkbox" class="chave" id="avLig" ${AV.ativo ? 'checked' : ''}><span>Aviso no site</span></label>
             <label class="campo">Mostrar a partir de <small>(opcional)</small><input type="date" id="avInicio" value="${esc(AV.inicio || '')}"></label>
             <label class="campo">Parar de mostrar em <small>(opcional, último dia que aparece; depois some sozinho)</small><input type="date" id="avFim" value="${esc(AV.fim || '')}"></label>
             <div><p class="cfg-aviso__perg">Quantas vezes o cliente vê</p><div class="pilulas" role="group" aria-label="Quantas vezes o cliente vê"><button type="button" class="pilula" data-avfreq="visita">Uma vez por visita</button><button type="button" class="pilula" data-avfreq="sempre">Toda vez que abrir o site</button></div></div>
-            <div class="cfg-aviso__acoes"><button type="button" class="btn" id="avVer">Ver em tela cheia</button><button class="btn btn--amarelo" id="avSalvar">Salvar e publicar no site</button></div>
+            <div class="cfg-aviso__acoes"><button class="btn btn--amarelo" id="avSalvar">Salvar e publicar no site</button></div>
           </div>
         </div>
       </form>
@@ -2378,12 +2378,12 @@
         <label class="campo">Nome<input id="uNome" maxlength="80" required placeholder="Ex.: Leandro"></label>
         <label class="campo">E-mail<input id="uEmail" type="email" maxlength="120" required placeholder="nome@email.com" autocomplete="off"></label>
         <label class="campo" id="uSenhaBox" for="uSenha">Senha (mínimo 8 caracteres)<span class="senha"><input type="password" id="uSenha" minlength="8" maxlength="72" autocomplete="new-password" placeholder="Senha de acesso"><button type="button" class="olho" data-olho aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.1 1.5 12c1.2 2.9 5 7 10.5 7s9.3-4.1 10.5-7C21.3 9.1 17.5 5 12 5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path class="olho__risco" d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></span></label>
-        <label class="check"><input type="checkbox" id="uAdmin">Administrador (pode gerenciar usuários)</label>
+        <label class="check"><input type="checkbox" class="chave" id="uAdmin">Administrador (pode gerenciar usuários)</label>
         <button class="btn btn--amarelo" id="uEnviar" style="min-height:46px">Criar usuário</button>
       </form>
       <div class="card"><h2>Equipe (${usuarios.length})</h2><div class="tabela-box"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Tipo</th><th>Situação</th><th>Dados sensíveis</th><th></th><th></th></tr></thead><tbody>
       ${usuarios.map((u) => `<tr><td><b>${esc(u.nome)}</b>${u.eu ? ' <span class="tag">você</span>' : ''}</td><td>${esc(u.email)}</td>
-        <td><label class="check" style="min-height:0"><input type="checkbox" data-uadmin="${u.user_id}" ${u.admin ? 'checked' : ''} ${u.eu ? 'disabled' : ''}>Admin</label></td>
+        <td><label class="check" style="min-height:0"><input type="checkbox" class="chave chave--p" data-uadmin="${u.user_id}" ${u.admin ? 'checked' : ''} ${u.eu ? 'disabled' : ''}>Admin</label></td>
         <td>${u.ativo ? 'Último acesso ' + dataHora(u.ultimo_acesso) : '<i>Ainda não entrou</i>'}</td>
         <td style="white-space:nowrap">${comSenha.has(u.user_id) ? `✓ Com senha <button type="button" class="link" data-usensrem="${u.user_id}">remover</button>` : u.admin ? 'Vê (administrador)' : '<i>Não vê</i>'}</td>
         <td style="white-space:nowrap"><button type="button" class="btn" data-ulink="${u.user_id}">${u.ativo ? 'Enviar link de nova senha' : 'Reenviar convite'}</button></td>
@@ -2415,7 +2415,7 @@
       $('#permAjuda').textContent = !alvo ? 'Vale para todos os usuários que não são administradores e que não têm permissões próprias. O administrador sempre vê e faz tudo.'
         : propria ? `${u ? u.nome : 'Este usuário'} tem permissões próprias (não segue o padrão).` : `${u ? u.nome : 'Este usuário'} está seguindo o padrão. Ao salvar aqui, ele passa a ter permissões próprias.`;
       $('#permVoltar').hidden = !propria;
-      $('#permOpcoes').innerHTML = [...new Set(PERMS.map((x) => x[0]))].map((g) => `<fieldset class="perms__grupo"><legend>${g}</legend>${PERMS.filter((x) => x[0] === g).map(([, k, nome, desc]) => `<label class="perms__item"><input type="checkbox" data-perm-op="${k}" ${valorPerm(conj, k) ? 'checked' : ''}><span class="perms__caixa" aria-hidden="true"></span><span><b>${nome}</b><small>${desc}</small></span></label>`).join('')}</fieldset>`).join('');
+      $('#permOpcoes').innerHTML = [...new Set(PERMS.map((x) => x[0]))].map((g) => `<fieldset class="perms__grupo"><legend>${g}</legend>${PERMS.filter((x) => x[0] === g).map(([, k, nome, desc]) => `<label class="perms__item"><input type="checkbox" class="chave" data-perm-op="${k}" ${valorPerm(conj, k) ? 'checked' : ''}><span><b>${nome}</b><small>${desc}</small></span></label>`).join('')}</fieldset>`).join('');
     };
     $('#permAlvo').addEventListener('change', desenharPerms);
     desenharPerms();
@@ -2460,7 +2460,7 @@
     requestAnimationFrame(() => edIds.forEach((id) => caber($('#' + id))));
     const diaBR = (d) => d.split('-').reverse().slice(0, 2).join('/');
     const avPintar = () => {
-      document.querySelectorAll('[data-avlig]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.avlig === '1') === !!AV.ativo)));
+      $('#avLig').checked = !!AV.ativo;
       document.querySelectorAll('[data-avfreq]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.avfreq === AV.frequencia)));
       const st = $('#avStatus'), salvo = avSalvo;
       const hj = new Date(), hoje = hj.getFullYear() + '-' + String(hj.getMonth() + 1).padStart(2, '0') + '-' + String(hj.getDate()).padStart(2, '0');
@@ -2472,13 +2472,8 @@
       st.className = 'cfg-aviso__st' + c; st.textContent = t;
     };
     avPintar();
-    document.querySelectorAll('[data-avlig]').forEach((b) => b.addEventListener('click', () => { AV.ativo = b.dataset.avlig === '1'; avPintar(); }));
+    $('#avLig').addEventListener('change', (e) => { AV.ativo = e.target.checked; avPintar(); });
     document.querySelectorAll('[data-avfreq]').forEach((b) => b.addEventListener('click', () => { AV.frequencia = b.dataset.avfreq; avPintar(); }));
-    $('#avVer').addEventListener('click', () => {
-      const d = avDados();
-      if (!temTexto(d)) return aviso('Escreva o aviso na janela para ver como fica.');
-      if (window.mostrarAvisoSite) window.mostrarAvisoSite(d);
-    });
     $('#formAviso').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const d = avDados();

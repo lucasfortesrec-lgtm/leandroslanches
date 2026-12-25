@@ -1036,3 +1036,21 @@ body.sem-zerar [data-perm="zerar"], body.sem-cancelar [data-perm="cancelar"] { d
 .cfg-aviso input.av-ed, .cfg-aviso textarea.av-ed { min-height: 0; box-shadow: none; }
 @media (max-width: 900px) { .cfg-aviso__lados { grid-template-columns: 1fr; } .cfg-aviso__janela { max-width: 440px; } }
 .cfg-aviso textarea.av-ed { resize: none; }
+/* Chave liga/desliga (padrão de todas as opções de ligar e desligar): verde ON, vermelho OFF */
+input.chave { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 76px; height: 34px; margin: 0; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(90deg, #F05454, #D42A2A); box-shadow: 0 0 0 3px #EDEDED, inset 0 -2px 0 rgba(0,0,0,.08); transition: background .15s; accent-color: auto; }
+input.chave::before { content: 'OFF'; position: absolute; top: 50%; left: 11px; transform: translateY(-50%); color: #fff; font: 900 13px/1 Montserrat, system-ui, sans-serif; letter-spacing: .5px; }
+input.chave::after { content: ''; position: absolute; top: 3px; right: 3px; width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #E4E4E4); box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: left .15s, right .15s; }
+input.chave:checked { background: linear-gradient(90deg, #7CC242, #2FAE4E); }
+input.chave:checked::before { content: 'ON'; left: auto; right: 13px; }
+input.chave:checked::after { right: auto; left: 3px; }
+input.chave:focus-visible { outline: 3px solid #141414; outline-offset: 3px; }
+input.chave:disabled { opacity: .5; cursor: not-allowed; }
+input.chave--p { width: 58px; height: 26px; box-shadow: 0 0 0 2px #EDEDED; }
+input.chave--p::before { font-size: 10px; left: 8px; }
+input.chave--p:checked::before { right: 9px; left: auto; }
+input.chave--p::after { width: 20px; height: 20px; }
+.perms__item input.chave { position: relative; opacity: 1; width: 76px; height: 34px; margin-top: 2px; }
+.perms__item:has(input.chave:checked) { border-color: #2FAE4E; background: #F0FAF2; }
+.cfg-aviso__lig { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 16px; cursor: pointer; width: max-content; }
+.ed-oculto input.chave { accent-color: auto; }
