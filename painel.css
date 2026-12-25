@@ -828,3 +828,30 @@ td.oculto { color: #8A867C; letter-spacing: .06em; }
 .grade.ped--site > .card, .card.ped--site { background: #E3F5E7; }
 .cmd--site.cmd--aberta .cmd__papel { background: #E3F5E7; box-shadow: inset 0 0 0 3px var(--amarelo); }
 tr.tr--site > td { background: #E3F5E7; }
+
+/* Configurações: engrenagem no menu gira ao passar o mouse */
+.menu__config { display: inline-flex; align-items: center; gap: 7px; }
+.menu__config[hidden] { display: none; }
+.engrenagem { flex: none; transition: transform .45s ease; }
+.menu__config:hover .engrenagem, .menu__config:focus-visible .engrenagem, .menu__config.ativo .engrenagem { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .engrenagem { transition: none; } }
+
+/* Permissões do usuário comum: o que ele não pode some do painel */
+body.sem-inicio [data-perm="inicio"], body.sem-pedidos [data-perm="pedidos"], body.sem-clientes [data-perm="clientes"], body.sem-exportar [data-perm="exportar"],
+body.sem-balcao [data-perm="balcao"], body.sem-acrescentar [data-perm="acrescentar"], body.sem-editar [data-perm="editar"], body.sem-fechar [data-perm="fechar"],
+body.sem-zerar [data-perm="zerar"], body.sem-cancelar [data-perm="cancelar"] { display: none !important; }
+.perms { display: flex; flex-direction: column; gap: 14px; }
+.perms h2 { margin: 0; }
+.perms__ajuda { margin: 0; color: #5C4A1F; font-size: 13px; }
+.perms__grupo { margin: 0; padding: 12px 14px 14px; border: 2px solid var(--borda); border-radius: 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.perms__grupo legend { padding: 0 6px; font-weight: 900; font-size: 14px; }
+.perms__item { position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--borda); background: #fff; cursor: pointer; }
+.perms__item input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.perms__caixa { flex: none; width: 24px; height: 24px; margin-top: 1px; border: 2px solid var(--preto); border-radius: 7px; background: #fff; display: grid; place-items: center; }
+.perms__item input:checked + .perms__caixa { background: var(--amarelo); }
+.perms__item input:checked + .perms__caixa::after { content: ''; width: 6px; height: 11px; margin-top: -3px; border: solid var(--preto); border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.perms__item input:focus-visible + .perms__caixa { outline: 3px solid var(--preto); outline-offset: 2px; }
+.perms__item:has(input:checked) { border-color: var(--preto); background: #FFF6DB; }
+.perms__item b { display: block; font-size: 15px; }
+.perms__item small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--texto2); font-weight: 600; line-height: 1.35; }
+.perms__rodape { display: flex; justify-content: flex-end; }

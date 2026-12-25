@@ -1076,11 +1076,11 @@
 .pop__ok:focus-visible{outline:3px solid #141414;outline-offset:2px}
 @keyframes popIn{from{opacity:0}to{opacity:1}}`;
   document.head.appendChild(css);
-  let fundo = null, lista = [], volta = null, oks = new Set();
+  let fundo = null, lista = [], volta = null, oks = new Set(), pagos = new Set();
   const ERRO = /não foi possível|nao foi possivel|erro|inválid|precisa|não cobre|já foi|sem conexão|recus|incomplet|passa|para enviar|deixe|não respondeu/i;
   function fechar() {
     if (!fundo) return;
-    fundo.remove(); fundo = null; lista = []; oks = new Set();
+    fundo.remove(); fundo = null; lista = []; oks = new Set(); pagos = new Set();
     document.removeEventListener('keydown', tecla, true);
     if (volta && document.contains(volta)) try { volta.focus(); } catch (_) {}
   }
@@ -1088,7 +1088,7 @@
   function desenhar() {
     const ok = lista.every((t) => oks.has(t)), erro = !ok && lista.some((t) => ERRO.test(t));
     fundo.innerHTML = `<div class="pop${erro ? ' pop--erro' : ok ? ' pop--ok' : ''}" role="alertdialog" aria-modal="true" aria-labelledby="popTit" aria-describedby="popMsg">
-      <p class="pop__tit" id="popTit"><span class="pop__ic" aria-hidden="true">${erro ? '!' : ok ? '✓' : 'i'}</span>${erro ? 'Atenção' : ok ? 'Pagamento confirmado' : 'Aviso'}</p>
+      <p class="pop__tit" id="popTit"><span class="pop__ic" aria-hidden="true">${erro ? '!' : ok ? '✓' : 'i'}</span>${erro ? 'Atenção' : ok ? (lista.some((t) => pagos.has(t)) ? 'Pagamento confirmado' : 'Pronto') : 'Aviso'}</p>
       <ul class="pop__msg" id="popMsg"></ul>
       <button type="button" class="pop__ok">Entendi</button></div>`;
     const ul = fundo.querySelector('.pop__msg');
@@ -1099,7 +1099,8 @@
   window.popAviso = (texto, tipo) => {
     const t = String(texto || '').trim();
     if (!t) return;
-    if (tipo === 'ok') oks.add(t); // 'ok': mensagem de sucesso (verde)
+    if (tipo === 'ok' || tipo === 'pago') oks.add(t); // sucesso (verde)
+    if (tipo === 'pago') pagos.add(t);
     if (!fundo) {
       volta = document.activeElement;
       fundo = document.createElement('div'); fundo.className = 'pop-fundo';
