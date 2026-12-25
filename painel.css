@@ -1105,3 +1105,10 @@ input.chave--p::after { width: 20px; height: 20px; }
   .menu__links a { padding: 10px 6px; font-size: 12.5px; }
   .menu__fazer svg { display: none; }
 }
+/* "Pedidos" abaixo do varal: mesmo tamanho do botão Imprimir da comanda */
+.mais-pedidos { width: 194px; max-width: 100%; min-height: 44px; gap: 8px; justify-content: center; margin: 4px auto 28px; padding: 0 14px; border-radius: 12px; box-shadow: none; font-size: 14px; }
+.mais-pedidos__n { min-width: 0; padding: 2px 8px; border-radius: 8px; font-size: 14px; }
+.mais-pedidos b { font-size: 14px; font-weight: 800; color: #fff; }
+.mais-pedidos small { display: none; }
+.mais-pedidos > span:nth-child(2) { flex: none; }
+.mais-pedidos svg { width: 18px; height: 18px; }
