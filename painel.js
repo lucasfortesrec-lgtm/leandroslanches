@@ -2173,23 +2173,12 @@
         }
         inp.value = valorTxt(v); mudou();
       }));
-      // Em falta: vale na hora (sem precisar publicar) e o item volta sozinho no fim da noite
-      raiz.querySelectorAll('[data-falta]').forEach((c) => c.addEventListener('change', async () => {
-        const it = doItem(c), novo = c.checked ? fimDaNoite() : null;
-        c.disabled = true;
-        const { data: atual, error: e1 } = await sb.from('cardapio_edicao').select('dados').eq('id', true).maybeSingle();
-        let erroF = e1;
-        if (!erroF) {
-          const dados = (atual && atual.dados) || {};
-          if (idsBase.has(it.id)) { dados.itens = dados.itens || {}; const m = dados.itens[it.id] = dados.itens[it.id] || {}; if (novo) m.faltaAte = novo; else delete m.faltaAte; if (!Object.keys(m).length) delete dados.itens[it.id]; }
-          else { const n = (dados.novos || []).find((x) => x.item && x.item.id === it.id); if (n) { if (novo) n.item.faltaAte = novo; else delete n.item.faltaAte; } else erroF = { message: 'publique o item novo antes de marcar em falta' }; }
-          if (!erroF) { const r = await sb.from('cardapio_edicao').update({ dados }).eq('id', true).select('dados'); erroF = r.error || (!r.data || !r.data.length ? { message: 'sem resposta' } : null); if (!erroF) Object.assign(ED, r.data[0].dados); }
-        }
-        c.disabled = false;
-        if (erroF) { c.checked = !c.checked; return aviso('Não foi possível marcar: ' + erroF.message); }
-        if (novo) it.faltaAte = novo; else delete it.faltaAte;
-        c.closest('.ed-item').classList.toggle('ed-item--falta', !!novo);
-        aviso(novo ? `${it.nome} saiu do cardápio por hoje. Volta sozinho às ${horaVolta}.` : `${it.nome} voltou para o cardápio.`, 'ok');
+      // Em falta hoje: como tudo no editor, só vale no site depois de Publicar; o item volta sozinho no fim da noite
+      raiz.querySelectorAll('[data-falta]').forEach((c) => c.addEventListener('change', () => {
+        const it = doItem(c);
+        if (c.checked) it.faltaAte = fimDaNoite(); else delete it.faltaAte;
+        c.closest('.ed-item').classList.toggle('ed-item--falta', c.checked);
+        mudou();
       }));
       raiz.querySelectorAll('[data-oculto]').forEach((c) => c.addEventListener('change', () => { const it = doItem(c); if (c.checked) it.oculto = true; else delete it.oculto; c.closest('.ed-item').classList.toggle('ed-item--oculto', c.checked); mudou(); }));
       raiz.querySelectorAll('[data-addvar]').forEach((b) => b.addEventListener('click', () => { const it = doItem(b); it.variantes = (it.variantes || []).concat([{ nome: 'Nova opção', preco: n0(it.preco) }]); mudou(); desenhar(); }));
