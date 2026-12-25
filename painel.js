@@ -1230,7 +1230,7 @@
           ${linhasRes ? `<ul>${linhasRes}</ul>` : '<p class="cons__vazio">Toque nos itens que este cliente vai pagar.</p>'}
           <div class="mesa__total"><span>A receber</span><b>${brl(total)}</b></div>
           <div class="mesa__formas" role="group" aria-label="Forma de pagamento">${FORMAS.map((f) => `<button type="button" class="pilula" data-cforma="${f}" aria-pressed="${S.forma === f}">${f}</button>`).join('')}</div>
-          ${S.forma === 'Dinheiro' ? `<div class="conta__din"><label class="campo">Cliente entrega<input inputmode="numeric" autocomplete="off" placeholder="Valor certo" data-dinheiro id="consRecebido" value="${esc(S.recebido)}"></label><p class="mesa__troco"><span>Troco</span><b>${troco == null || troco === 0 ? 'Sem troco' : troco > 0 ? brl(troco) : 'Faltam ' + brl(-troco)}</b></p></div>` : ''}
+          ${S.forma === 'Dinheiro' ? `<div class="conta__din"><label class="campo">Cliente entrega<input inputmode="numeric" autocomplete="off" placeholder="Valor certo" data-dinheiro id="consRecebido" value="${esc(S.recebido)}"></label><p class="mesa__troco" id="consTroco" aria-live="polite"><span>Troco</span><b>${troco == null || troco === 0 ? 'Sem troco' : troco > 0 ? brl(troco) : 'Faltam ' + brl(-troco)}</b></p></div>` : ''}
           <p class="mesa__erro" id="consErro" role="alert" hidden></p>
           <button type="button" class="btn btn--amarelo mesa__fechar" id="consPagar" ${total > 0 && S.forma ? '' : 'disabled'}>${IC.ok}${total > 0 ? `Confirmar pagamento · ${brl(total)}` : 'Confirmar pagamento'}</button>
           <button type="button" class="btn cons__imprimir" id="consImprimir" ${total > 0 ? '' : 'disabled'}>${IC.imp}Imprimir a conta deste cliente</button>
@@ -1252,7 +1252,11 @@
       box.querySelectorAll('[data-cotas]').forEach((b) => b.addEventListener('click', () => { S.cotas = Number(b.dataset.cotas); S.quitar = false; desenharConsumo(); }));
       const q = $('#consQuitar'); if (q) q.addEventListener('click', () => { S.quitar = !S.quitar; desenharConsumo(); });
       box.querySelectorAll('[data-cforma]').forEach((b) => b.addEventListener('click', () => { S.forma = b.dataset.cforma; if (S.forma !== 'Dinheiro') S.recebido = ''; desenharConsumo(); if (S.forma === 'Dinheiro') { const i = $('#consRecebido'); if (i) i.focus(); } }));
-      const rc = $('#consRecebido'); if (rc) rc.addEventListener('change', () => { S.recebido = rc.value; desenharConsumo(); });
+      // Troco em tempo real: muda a cada número digitado (sem redesenhar a tela, o cursor fica no campo)
+      const rc = $('#consRecebido'); if (rc) rc.addEventListener('input', () => {
+        S.recebido = rc.value; const rec = lerValor(rc.value), d = r2(rec - total), t = $('#consTroco');
+        if (t) t.innerHTML = `<span>Troco</span><b>${!rec || d === 0 ? 'Sem troco' : d > 0 ? brl(d) : 'Faltam ' + brl(-d)}</b>`;
+      });
       // Zerar: apaga os pagamentos por consumo desta comanda e tudo volta a ficar em aberto
       const zr = $('#consZerar');
       if (zr) zr.addEventListener('click', () => {
