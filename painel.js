@@ -147,6 +147,11 @@
   });
   // Impressora (computador) e "Mais" (celular): abrem no toque e fecham ao tocar fora ou trocar de tela
   const MENUS = [['#btnImp', '#caixaImp'], ['#btnMais', '#caixaMais']];
+  // Tocar na aba Pedidos (menu de cima ou do celular) sempre começa em "Hoje" e "Todos"
+  document.querySelectorAll('a[data-rota="pedidos"]').forEach((a) => a.addEventListener('click', () => {
+    filtro.pers = new Set(['hoje']); filtro.oris = new Set(); chavePeriodo();
+    if (location.hash === '#/pedidos') rotear(); // já estava em Pedidos: redesenha com o filtro novo
+  }));
   function fecharMenus(menos) {
     MENUS.forEach(([b, c]) => { if (c !== menos) { $(c).hidden = true; $(b).setAttribute('aria-expanded', 'false'); } });
   }
