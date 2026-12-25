@@ -246,8 +246,9 @@
     ['Pedidos', 'resumo', 'Resumo da noite', 'Imprimir o resumo (os valores continuam pedindo a senha de dados sensíveis)', true],
     ['Clientes', 'clientesEditar', 'Editar e juntar clientes', 'Editar dados, juntar repetidos e excluir clientes', false]
   ];
-  let perms = {};
-  const pode2 = (k) => { const d = PERMS.find((x) => x[1] === k); return k in perms ? !!perms[k] : d ? d[4] : true; };
+  let perms = {}, permsPadrao = {};
+  // valor de uma permissão num conjunto (o que não estiver marcado usa o de fábrica)
+  const valorPerm = (conj, k) => { const d = PERMS.find((x) => x[1] === k); return k in conj ? !!conj[k] : d ? d[4] : true; };
   const pode = (k) => { if (souAdmin) return true; const d = PERMS.find((x) => x[1] === k); return k in perms ? !!perms[k] : d ? d[4] : true; };
   // Esconde no painel o que o comum não pode: todo elemento com data-perm="chave" some (body.sem-chave)
   function aplicarPerms() {
@@ -256,7 +257,12 @@
   // Horário da virada, guardado no banco (o mesmo que inicio_do_dia() usa)
   async function lerVirada() {
     const { data, error } = await sb.from('config_painel').select('virada_hora, permissoes').maybeSingle();
-    if (!error && data) { perms = data.permissoes || {}; aplicarPerms(); }
+    if (!error && data) {
+      permsPadrao = data.permissoes || {}; perms = permsPadrao;
+      // usuário comum: o administrador pode ter escolhido permissões só para ele
+      if (!souAdmin) { const r = await sb.rpc('minhas_permissoes').catch(() => ({})); if (r && !r.error && r.data) perms = r.data; }
+      aplicarPerms();
+    }
     if (error || !data || data.virada_hora === virada) return false;
     virada = data.virada_hora;
     return true;
@@ -1981,14 +1987,18 @@
     const { usuarios } = await fnUsuarios({ acao: 'listar' });
     await lerVirada();
     const { data: idsSenha } = await sb.rpc('quem_tem_senha_sensivel');
+    const { data: pu } = await sb.rpc('permissoes_usuarios');
+    const permsUsu = new Map((pu || []).filter((x) => x.permissoes).map((x) => [x.user_id, x.permissoes]));
     const comSenha = new Set(idsSenha || []);
     const dataHora = (iso) => (iso ? dataBR(iso) + ' ' + horaBR(iso) : '');
     C().innerHTML = `<div class="topo"><div><h1>Configurações</h1><p>Usuários do painel, o que cada um pode fazer, senha dos dados sensíveis e horário da noite.</p></div></div>
       <form class="card perms" id="formPerms">
         <h2>O que o usuário comum pode ver e fazer</h2>
-        <p class="perms__ajuda">Vale para todos os usuários que não são administradores. O administrador sempre vê e faz tudo.</p>
-        ${[...new Set(PERMS.map((x) => x[0]))].map((g) => `<fieldset class="perms__grupo"><legend>${g}</legend>${PERMS.filter((x) => x[0] === g).map(([, k, nome, desc]) => `<label class="perms__item"><input type="checkbox" data-perm-op="${k}" ${pode2(k) ? 'checked' : ''}><span class="perms__caixa" aria-hidden="true"></span><span><b>${nome}</b><small>${desc}</small></span></label>`).join('')}</fieldset>`).join('')}
-        <div class="perms__rodape"><button class="btn btn--amarelo" id="salvarPerms">Salvar permissões</button></div>
+        <label class="campo perms__quem">Valem para
+          <select id="permAlvo"><option value="">Todos os usuários comuns (padrão)</option>${usuarios.filter((u) => !u.admin).map((u) => `<option value="${u.user_id}">${esc(u.nome)} — ${esc(u.email)}${permsUsu.get(u.user_id) ? ' · personalizado' : ''}</option>`).join('')}</select></label>
+        <p class="perms__ajuda" id="permAjuda"></p>
+        <div id="permOpcoes"></div>
+        <div class="perms__rodape"><button type="button" class="btn btn--peq perms__padrao" id="permVoltar" hidden>Voltar ao padrão</button><button class="btn btn--amarelo" id="salvarPerms">Salvar permissões</button></div>
       </form>
       <form class="card" id="formVirada" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:end">
         <h2 style="grid-column:1/-1;margin:0">Fim da noite</h2>
@@ -2043,15 +2053,40 @@
       if (error) { b.disabled = false; return aviso('Não foi possível apagar: ' + error.message); }
       cache = {}; achados.clear(); aviso('Dados de simulação apagados de todo o sistema.'); $('#cardSim').remove();
     });
+    // Permissões: padrão para todos os comuns, ou só para um usuário escolhido
+    const desenharPerms = () => {
+      const alvo = $('#permAlvo').value, propria = alvo ? permsUsu.get(alvo) : null;
+      const conj = alvo ? Object.assign({}, permsPadrao, propria || {}) : permsPadrao;
+      const u = usuarios.find((x) => x.user_id === alvo);
+      $('#permAjuda').textContent = !alvo ? 'Vale para todos os usuários que não são administradores e que não têm permissões próprias. O administrador sempre vê e faz tudo.'
+        : propria ? `${u ? u.nome : 'Este usuário'} tem permissões próprias (não segue o padrão).` : `${u ? u.nome : 'Este usuário'} está seguindo o padrão. Ao salvar aqui, ele passa a ter permissões próprias.`;
+      $('#permVoltar').hidden = !propria;
+      $('#permOpcoes').innerHTML = [...new Set(PERMS.map((x) => x[0]))].map((g) => `<fieldset class="perms__grupo"><legend>${g}</legend>${PERMS.filter((x) => x[0] === g).map(([, k, nome, desc]) => `<label class="perms__item"><input type="checkbox" data-perm-op="${k}" ${valorPerm(conj, k) ? 'checked' : ''}><span class="perms__caixa" aria-hidden="true"></span><span><b>${nome}</b><small>${desc}</small></span></label>`).join('')}</fieldset>`).join('');
+    };
+    $('#permAlvo').addEventListener('change', desenharPerms);
+    desenharPerms();
+    const rotuloAlvo = () => { const o = $('#permAlvo').selectedOptions[0]; const u = usuarios.find((x) => x.user_id === o.value); if (u) o.textContent = `${u.nome} — ${u.email}${permsUsu.get(u.user_id) ? ' · personalizado' : ''}`; };
+    $('#permVoltar').addEventListener('click', async () => {
+      const alvo = $('#permAlvo').value; if (!alvo) return;
+      const { error } = await sb.rpc('definir_permissoes_usuario', { alvo, novas: null });
+      if (error) return aviso('Não foi possível voltar ao padrão: ' + error.message);
+      permsUsu.delete(alvo); rotuloAlvo(); desenharPerms();
+      aviso('Pronto: este usuário voltou a seguir o padrão.', 'ok');
+    });
     $('#formPerms').addEventListener('submit', async (ev) => {
       ev.preventDefault();
+      const alvo = $('#permAlvo').value;
       const novo = {}; C().querySelectorAll('[data-perm-op]').forEach((c) => { novo[c.dataset.permOp] = c.checked; });
       const b = $('#salvarPerms'); b.disabled = true; b.textContent = 'Salvando…';
-      const { data, error } = await sb.from('config_painel').update({ permissoes: novo }).eq('id', true).select('permissoes');
+      let erroS = null;
+      if (alvo) { const { error } = await sb.rpc('definir_permissoes_usuario', { alvo, novas: novo }); erroS = error; }
+      else { const { data, error } = await sb.from('config_painel').update({ permissoes: novo }).eq('id', true).select('permissoes'); erroS = error || (!data || !data.length ? { message: 'sem resposta' } : null); }
       b.disabled = false; b.textContent = 'Salvar permissões';
-      if (error || !data || !data.length) return aviso('Não foi possível salvar as permissões. Tente de novo.');
-      perms = novo; aplicarPerms();
-      aviso('Permissões salvas. Os usuários comuns já veem assim ao abrir ou atualizar o painel.', 'ok');
+      if (erroS) return aviso('Não foi possível salvar as permissões. Tente de novo.');
+      if (alvo) { permsUsu.set(alvo, novo); rotuloAlvo(); } else { permsPadrao = novo; perms = novo; aplicarPerms(); }
+      desenharPerms();
+      const u = usuarios.find((x) => x.user_id === alvo);
+      aviso(alvo ? `Permissões de ${u ? u.nome : 'este usuário'} salvas. Ele já vê assim ao abrir ou atualizar o painel.` : 'Permissões padrão salvas. Os usuários comuns já veem assim ao abrir ou atualizar o painel.', 'ok');
     });
     $('#formVirada').addEventListener('submit', async (ev) => {
       ev.preventDefault();

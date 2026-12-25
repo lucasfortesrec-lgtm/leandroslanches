@@ -855,3 +855,7 @@ body.sem-zerar [data-perm="zerar"], body.sem-cancelar [data-perm="cancelar"] { d
 .perms__item b { display: block; font-size: 15px; }
 .perms__item small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--texto2); font-weight: 600; line-height: 1.35; }
 .perms__rodape { display: flex; justify-content: flex-end; }
+.perms__quem { max-width: 520px; }
+.perms__quem select { min-height: 46px; }
+.perms__rodape { gap: 10px; align-items: center; }
+.perms__padrao { margin-right: auto; }
