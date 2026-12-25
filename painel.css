@@ -811,3 +811,8 @@ td.oculto { color: #8A867C; letter-spacing: .06em; }
 .cons__hv { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: #1E7B3E; font-size: 16px; }
 @media (max-width: 520px) { .cons__saldo b { font-size: 16px; } .cons__grade { grid-template-columns: repeat(2, 1fr); } }
 .cons__info p { margin: 0; }
+/* Troco no resumo escuro do Pagar por consumo: fundo escuro e texto claro (legível) */
+.cons__resumo .mesa__troco { background: #2A2A2A; border: 2px solid #3A3A3A; color: #fff; }
+.cons__resumo .mesa__troco span { color: #D6D6D6; }
+.cons__resumo .mesa__troco b { color: var(--amarelo); }
+.cons__resumo .conta__din .campo input { color: var(--preto); }
