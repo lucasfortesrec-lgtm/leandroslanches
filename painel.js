@@ -2070,7 +2070,15 @@
     let AD = JSON.parse(JSON.stringify(Array.isArray(ED.adicionais) && ED.adicionais.length ? ED.adicionais : BA));
     let sujo = false;
     const valorTxt = (v) => brl(v).replace('R$ ', '');
-    const CAMPOS = ['nome', 'desc', 'preco', 'fotos', 'variantes', 'oculto', 'escolha'];
+    const CAMPOS = ['nome', 'desc', 'preco', 'fotos', 'variantes', 'oculto', 'escolha', 'faltaAte'];
+    // Fim da noite (horário configurado em Configurações): o item em falta volta sozinho nessa hora
+    const fimDaNoite = () => {
+      const agora = new Date(), sp = new Date(agora.getTime() - 3 * 3600e3); // horário de Brasília (UTC-3)
+      const dia = new Date(Date.UTC(sp.getUTCFullYear(), sp.getUTCMonth(), sp.getUTCDate() + (sp.getUTCHours() >= virada ? 1 : 0), virada + 3));
+      return dia.toISOString();
+    };
+    const emFalta = (i) => !!(i.faltaAte && new Date(i.faltaAte).getTime() > Date.now());
+    const horaVolta = '0' + virada + ':00';
     // O que mudou em relação ao arquivo (é isso que vai para o banco)
     function diferenca() {
       const d = { cats: {}, itens: {}, novos: [], removidos: [], ordem: {} };
@@ -2094,7 +2102,7 @@
     const ce = (campo, txt, extra) => `<span class="ed-txt" contenteditable="true" spellcheck="true" data-campo="${campo}" ${extra || ''}>${esc(txt || '')}</span>`;
     const item = (c, ci, i, ii) => {
       const vars = i.variantes || [];
-      return `<article class="ed-item${i.oculto ? ' ed-item--oculto' : ''}" data-ci="${ci}" data-ii="${ii}">
+      return `<article class="ed-item${i.oculto ? ' ed-item--oculto' : ''}${emFalta(i) ? ' ed-item--falta' : ''}" data-ci="${ci}" data-ii="${ii}">
         <div class="ed-linha"><h4 class="ed-nome">${ce('nome', i.nome, 'data-uma-linha')}</h4><span class="ed-pontos" aria-hidden="true"></span>
           <label class="ed-preco">${vars.length ? '<small>a partir de</small>' : ''}<span>R$</span><input inputmode="numeric" data-dinheiro data-campo="preco" value="${esc(valorTxt(i.preco))}" aria-label="Preço de ${esc(i.nome)}"></label></div>
         <p class="ed-desc">${ce('desc', i.desc, 'data-vazio="Toque para escrever a descrição"')}</p>
@@ -2107,6 +2115,7 @@
         </div>
         <div class="ed-acoes">
           <button type="button" class="ed-mover" data-mover="-1" aria-label="Subir" ${ii === 0 ? 'disabled' : ''}>↑</button><button type="button" class="ed-mover" data-mover="1" aria-label="Descer" ${ii === c.itens.length - 1 ? 'disabled' : ''}>↓</button>
+          <label class="ed-oculto ed-falta"><input type="checkbox" data-falta ${emFalta(i) ? 'checked' : ''}>Em falta hoje <small>(volta às ${horaVolta})</small></label>
           <label class="ed-oculto"><input type="checkbox" data-oculto ${i.oculto ? 'checked' : ''}>Esconder do site</label>
           <button type="button" class="btn btn--perigo btn--peq ed-del" data-del>Remover</button>
         </div>
@@ -2162,6 +2171,24 @@
           else it.preco = v;
         }
         inp.value = valorTxt(v); mudou();
+      }));
+      // Em falta: vale na hora (sem precisar publicar) e o item volta sozinho no fim da noite
+      raiz.querySelectorAll('[data-falta]').forEach((c) => c.addEventListener('change', async () => {
+        const it = doItem(c), novo = c.checked ? fimDaNoite() : null;
+        c.disabled = true;
+        const { data: atual, error: e1 } = await sb.from('cardapio_edicao').select('dados').eq('id', true).maybeSingle();
+        let erroF = e1;
+        if (!erroF) {
+          const dados = (atual && atual.dados) || {};
+          if (idsBase.has(it.id)) { dados.itens = dados.itens || {}; const m = dados.itens[it.id] = dados.itens[it.id] || {}; if (novo) m.faltaAte = novo; else delete m.faltaAte; if (!Object.keys(m).length) delete dados.itens[it.id]; }
+          else { const n = (dados.novos || []).find((x) => x.item && x.item.id === it.id); if (n) { if (novo) n.item.faltaAte = novo; else delete n.item.faltaAte; } else erroF = { message: 'publique o item novo antes de marcar em falta' }; }
+          if (!erroF) { const r = await sb.from('cardapio_edicao').update({ dados }).eq('id', true).select('dados'); erroF = r.error || (!r.data || !r.data.length ? { message: 'sem resposta' } : null); if (!erroF) Object.assign(ED, r.data[0].dados); }
+        }
+        c.disabled = false;
+        if (erroF) { c.checked = !c.checked; return aviso('Não foi possível marcar: ' + erroF.message); }
+        if (novo) it.faltaAte = novo; else delete it.faltaAte;
+        c.closest('.ed-item').classList.toggle('ed-item--falta', !!novo);
+        aviso(novo ? `${it.nome} saiu do cardápio por hoje. Volta sozinho às ${horaVolta}.` : `${it.nome} voltou para o cardápio.`, 'ok');
       }));
       raiz.querySelectorAll('[data-oculto]').forEach((c) => c.addEventListener('change', () => { const it = doItem(c); if (c.checked) it.oculto = true; else delete it.oculto; c.closest('.ed-item').classList.toggle('ed-item--oculto', c.checked); mudou(); }));
       raiz.querySelectorAll('[data-addvar]').forEach((b) => b.addEventListener('click', () => { const it = doItem(b); it.variantes = (it.variantes || []).concat([{ nome: 'Nova opção', preco: n0(it.preco) }]); mudou(); desenhar(); }));

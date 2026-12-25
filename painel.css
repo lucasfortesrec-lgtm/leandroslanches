@@ -955,3 +955,8 @@ body.sem-zerar [data-perm="zerar"], body.sem-cancelar [data-perm="cancelar"] { d
 .cons__resumo .mesa__troco.troco--falta b { color: #F87171; }
 .cons__resumo .mesa__troco.troco--mais b { color: var(--amarelo); }
 .cons__resumo .mesa__troco.troco--exato b { color: #4ADE80; }
+/* Editor do cardápio: item em falta hoje (some do site até o fim da noite) */
+.ed-item--falta { opacity: .6; }
+.ed-item--falta .ed-nome::after { content: 'Em falta hoje'; display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #F87171; color: #1A0B0B; font-size: 11px; vertical-align: middle; }
+.ed-falta small { font-weight: 600; opacity: .8; }
+.ed-falta input { accent-color: #F87171; }

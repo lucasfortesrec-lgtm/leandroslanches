@@ -14,7 +14,7 @@
       c.itens = c.itens.concat(novos)
         .filter(function (i) { return !rem.has(i.id); })
         .map(function (i) { return mud[i.id] ? Object.assign({}, i, mud[i.id]) : i; })
-        .filter(function (i) { return !i.oculto || window.CARDAPIO_COM_OCULTOS; });
+        .filter(function (i) { return (!i.oculto && !(i.faltaAte && new Date(i.faltaAte).getTime() > Date.now())) || window.CARDAPIO_COM_OCULTOS; }); // em falta: some até o fim da noite
       if (Array.isArray(d.ordem && d.ordem[c.id])) { // ordem dos itens na seção
         const pos = {}; d.ordem[c.id].forEach(function (id, k) { pos[id] = k; });
         c.itens.sort(function (a, b) { return (pos[a.id] != null ? pos[a.id] : 999) - (pos[b.id] != null ? pos[b.id] : 999); });
