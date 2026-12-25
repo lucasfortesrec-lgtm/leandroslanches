@@ -1376,7 +1376,7 @@
   const RESUMO_OP = [
     ['fat', 'Valor bruto, descontos e líquido'], ['qtd', 'Quantidade de pedidos'], ['ticket', 'Ticket médio'],
     ['formas', 'Quanto entrou em cada forma de pagamento'], ['dinheiro', 'Dinheiro: recebido e troco'], ['desc', 'Descontos dados'],
-    ['receb', 'Entrega, retirada e mesa'], ['origem', 'Site e balcão'], ['itens', 'Itens vendidos'], ['adic', 'Adicionais vendidos'],
+    ['receb', 'Como o cliente recebeu (entrega, retirada, mesa…)'], ['origem', 'Onde o pedido foi feito (site ou painel)'], ['itens', 'Itens vendidos'], ['adic', 'Adicionais vendidos'],
     ['horas', 'Primeiro e último pedido'], ['abertas', 'Pedidos ainda em aberto'], ['mensal', 'Mensalistas: em aberto e pago'], ['lista', 'Lista dos pedidos']
   ];
   const RES_KEY = 'll_resumo_op';
@@ -1437,13 +1437,13 @@
       h += T('DESCONTOS') + L('Pedidos', cd.length) + L('Total', brl(cd.reduce((s, p) => s + n0(p.desconto), 0)));
     }
     if (op.has('receb')) {
-      h += T('RECEBIMENTO');
+      h += T('COMO O CLIENTE RECEBEU');
       const rc = [...new Set(ps.map((p) => p.recebimento || 'Outro'))].sort((x, y) => ['Entrega', 'Retirada', 'Mesa'].indexOf(x) - ['Entrega', 'Retirada', 'Mesa'].indexOf(y));
       h += rc.map((k) => { const l = ps.filter((p) => (p.recebimento || 'Outro') === k); return L(k + ' (' + l.length + ')', brl(l.reduce((s, p) => s + n0(p.total), 0))); }).join('') || L('Sem vendas', '—');
     }
     if (op.has('origem')) {
-      h += T('ORIGEM');
-      h += [['site', 'Site'], ['balcao', 'Balcão']].map(([k, nome]) => { const l = ps.filter((p) => (p.origem === 'balcao') === (k === 'balcao')); return l.length ? L(nome + ' (' + l.length + ')', brl(l.reduce((s, p) => s + n0(p.total), 0))) : ''; }).join('') || L('Sem vendas', '—');
+      h += T('ONDE O PEDIDO FOI FEITO');
+      h += [['site', 'Site'], ['balcao', 'Painel (balcão)']].map(([k, nome]) => { const l = ps.filter((p) => (p.origem === 'balcao') === (k === 'balcao')); return l.length ? L(nome + ' (' + l.length + ')', brl(l.reduce((s, p) => s + n0(p.total), 0))) : ''; }).join('') || L('Sem vendas', '—');
     }
     if (op.has('itens')) {
       const it = contar(itensDe(ps), (x) => nomeItem(x), (x) => x.qtd);
