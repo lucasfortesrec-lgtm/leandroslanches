@@ -441,7 +441,7 @@
     return `${`<div class="pilulas" role="group" aria-label="Período">${(souAdmin ? ['hoje', 'ontem', '7', '30', 'mes', 'periodo', 'tudo'] : pode('ontem') ? ['hoje', 'ontem'] : ['hoje']).map((k) => `<button type="button" class="pilula" data-per="${k}" aria-pressed="${filtro.pers.has(k)}">${PERIODOS[k]}</button>`).join('')}</div>
       ${filtro.pers.has('periodo') ? `<div class="filtro-datas"><label>De<input type="date" data-pdata="de" value="${filtro.de}" max="${hoje}"></label><label>Até<input type="date" data-pdata="ate" value="${filtro.ate}" max="${hoje}"></label></div>` : ''}`}
       <div class="pilulas" role="group" aria-label="Origem (toque para marcar ou desmarcar)">${[['todos', 'Todos'], ['mesa', 'Mesas'], ['mensal', 'Mensalistas'], ['site', 'Só site'], ['balcao', 'Só balcão']].map(([k, v]) => `<button type="button" class="pilula" data-ori="${k}" aria-pressed="${k === 'todos' ? !filtro.oris.size : filtro.oris.has(k)}">${v}</button>`).join('')}</div>
-      ${comResumo && podeVer() && pode('resumo') ? `<button type="button" class="btn btn--preto btn--resumo" data-resumo>${IC.imp}Resumo da noite</button>` : ''}${comSelecao && pode('excluirVarios') ? `<button type="button" class="btn btn--perigo btn--selecionar" data-selecionar aria-pressed="${selPed.on}">${svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}${selPed.on ? 'Sair da seleção' : 'Excluir pedidos'}</button>` : ''}`;
+      ${comResumo && podeVer() && pode('resumo') ? `<button type="button" class="btn btn--preto btn--resumo" data-resumo>${IC.imp}Resumo da noite</button>` : ''}${comSelecao && pode('exportar') ? `<a class="btn btn--preto btn--resumo btn--planilha" href="#/exportar">${svg('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>')}Planilha</a>` : ''}${comSelecao && pode('excluirVarios') ? `<button type="button" class="btn btn--perigo btn--selecionar" data-selecionar aria-pressed="${selPed.on}">${svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}${selPed.on ? 'Sair da seleção' : 'Excluir pedidos'}</button>` : ''}`;
   }
   function ligarFiltros(el) {
     // Período: uma opção por vez (as origens, abaixo, podem ser várias)
@@ -1938,7 +1938,7 @@
     const catalogo = X.modo === 'cliente' ? COLS_CLI : COLS, sel = X.modo === 'cliente' ? X.selCli : X.sel;
     const grupos = [...new Set(catalogo.map((c) => c[0]))];
     const { cols, linhas } = await linhasExport();
-    C().innerHTML = `<div class="topo"><div><h1>Exportar planilha</h1><p>${souAdmin ? 'Escolha o período e as colunas.' : 'Pedidos de hoje ou de ontem. Escolha as colunas.'} O arquivo abre no Excel.</p></div></div>
+    C().innerHTML = `<div class="topo"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a><h1>Exportar planilha</h1><p>${souAdmin ? 'Escolha o período e as colunas.' : 'Pedidos de hoje ou de ontem. Escolha as colunas.'} O arquivo abre no Excel.</p></div></div>
       <div class="card" style="display:flex;flex-direction:column;gap:12px">${filtrosHTML(true)}
         <div class="pilulas" role="group" aria-label="Cada linha é">${[['pedido', 'Uma linha por pedido'], ['cliente', 'Uma linha por cliente'], ['produto', 'Uma linha por produto']].map(([k, v]) => `<button type="button" class="pilula" data-modo="${k}" aria-pressed="${X.modo === k}">${v}</button>`).join('')}</div></div>
       <div class="card"><div class="topo" style="margin-bottom:12px"><h2 style="margin:0">O que vai na planilha</h2><div class="pilulas">${Object.keys(MODELOS).map((m) => `<button type="button" class="pilula" data-modelo="${m}">${m}</button>`).join('')}<button type="button" class="pilula" data-nenhuma>Limpar</button></div></div>
@@ -2170,7 +2170,7 @@
     if (!sessao) return;
     const h = location.hash.replace(/^#/, '') || '/';
     if (h !== '/pedidos') { selPed.on = false; selPed.ids.clear(); } // saiu de Pedidos: sai da seleção
-    const nome = h.startsWith('/cliente/') ? 'clientes' : (h.startsWith('/editar/') || h.startsWith('/adicionar/') || h.startsWith('/pedido/')) ? 'pedidos' : h === '/usuarios' ? 'configuracoes' : (h.slice(1) || 'inicio');
+    const nome = h.startsWith('/cliente/') ? 'clientes' : (h.startsWith('/editar/') || h.startsWith('/adicionar/') || h.startsWith('/pedido/') || h === '/exportar') ? 'pedidos' : h === '/usuarios' ? 'configuracoes' : (h.slice(1) || 'inicio');
     document.querySelectorAll('[data-rota]').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));
     document.body.classList.toggle('tela-balcao', nome === 'balcao' || h.startsWith('/editar/') || h.startsWith('/adicionar/'));
     mesaTela = null; fecharMenus();
