@@ -5,7 +5,8 @@
     '@font-face{font-family:Pacifico;src:url(pacifico.woff2) format("woff2");font-display:swap}' +
     '.av{container-type:inline-size;width:min(420px,100%);margin:auto;background:#FFAA01;color:#141414;border-radius:24px;overflow:hidden;text-align:center;font-family:Montserrat,system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.45)}' +
     '.av__topo{background:#141414;padding:16px 20px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom-right-radius:60px}' +
-    '.av__topo img{width:120px;max-width:45%;height:auto}' +
+    '.av__topo{position:relative;overflow:hidden}.av__topo>*{position:relative;z-index:1}' +
+    '.av__topo--img{display:block;padding:0;background:#FFAA01;border-radius:0}.av__topo--img img{display:block;width:100%;height:auto}' +
     '.av__desde{color:#FFAA01;text-align:center;line-height:1}' +
     '.av__desde b{display:block;font-family:Pacifico,cursive;font-weight:400;font-size:20px}' +
     '.av__desde strong{display:block;font-size:34px;font-weight:900;letter-spacing:-1px}' +
@@ -49,12 +50,16 @@
 
   // Monta a janela. Partes: selo; título (linha pequena + linha grande); destaque (quadro preto: número grande + linha pequena);
   // mensagem (texto normal + frase final grande). Parte vazia não aparece.
-  var TOPO = '<div class="av__topo"><img src="logo-leandros.png" alt="Leandro\'s Lanches"><div class="av__desde"><b>Desde</b><strong>1993</strong><small>A fome bate,<br>o Leandro\'s resolve</small></div></div>';
+  function topo(tema) {
+    // Cabeçalho pronto em imagem, igual às artes do Leandro's: padrão, Natal (gorro + árvore com presente) ou Ano Novo (fogos)
+    tema = tema === 'natal' || tema === 'anonovo' ? tema : 'padrao';
+    return '<div class="av__topo av__topo--img"><img src="topo-' + tema + '.webp?v=4" alt="Leandro\'s Lanches" width="840" height="' + (tema === 'natal' ? 202 : 264) + '"></div>';
+  }
   var RODAPE = '<div class="av__rodape"><span>@leandros_lanches</span><span>leandroslanches.com.br</span></div>';
   function txt(t) { return String(t || '').trim(); }
   function html(d) {
     var selo = txt(d.selo), t1 = linhas(d.titulo), t2 = txt(d.titulo_grande), d1 = txt(d.destaque), d2 = linhas(d.destaque_pequeno), m1 = linhas(d.mensagem), m2 = txt(d.mensagem_grande);
-    var h = '<div class="av" role="dialog" aria-modal="true" aria-label="' + esc(selo || 'Aviso') + '">' + TOPO + '<div class="av__corpo">';
+    var h = '<div class="av" role="dialog" aria-modal="true" aria-label="' + esc(selo || 'Aviso') + '">' + topo(d.tema) + '<div class="av__corpo">';
     if (selo) h += '<span class="av__selo">' + esc(selo) + '</span>';
     if (t1.length || t2) h += '<p class="av__tit">' + t1.map(function (l) { return '<span>' + esc(l) + '</span>'; }).join('') + (t2 ? '<em' + (t2.length > 11 ? ' class="av--longo"' : '') + '>' + esc(t2) + '</em>' : '') + '</p>';
     if (d1 || d2.length) h += '<div class="av__dest">' + (d1 ? '<b' + (d1.length > 9 ? ' class="av--longo"' : '') + '>' + esc(d1).replace(/ (a|e|até) /g, ' <i>$1</i> ') + '</b>' : '') + d2.map(function (l) { return '<small>' + esc(l) + '</small>'; }).join('') + '</div>';
@@ -65,7 +70,7 @@
   // Editor do painel: a mesma janela, com cada parte virando um campo para escrever no lugar
   function editor(d) {
     var c = function (id, cls, ph, max, v) { return '<input id="' + id + '" class="av-ed ' + cls + '" data-livre autocomplete="off" maxlength="' + max + '" placeholder="' + ph + '" value="' + esc(v) + '" aria-label="' + ph + '">'; };
-    return '<div class="av av--editor">' + TOPO + '<div class="av__corpo">' +
+    return '<div class="av av--editor">' + topo(d.tema) + '<div class="av__corpo">' +
       '<span class="av__selo av-ed-selo">' + c('avSelo', '', 'Selo', 60, d.selo || '') + '</span>' +
       '<div class="av__tit">' + c('avT1', 'av-ed--t1', 'Linha de cima', 60, d.titulo || '') + c('avT2', 'av-ed--t2', 'Título', 60, d.titulo_grande || '') + '</div>' +
       '<div class="av__dest">' + c('avD1', 'av-ed--d1', 'Destaque', 40, d.destaque || '') + c('avD2', 'av-ed--d2', 'Linha de baixo', 60, d.destaque_pequeno || '') + '</div>' +

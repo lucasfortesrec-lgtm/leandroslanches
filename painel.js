@@ -2325,7 +2325,7 @@
     const { data: pu } = await sb.rpc('permissoes_usuarios');
     const { data: avRow } = await sb.from('aviso_site').select('*').eq('id', true).maybeSingle();
     let avSalvo = avRow || {};
-    const AV = Object.assign({ ativo: false, selo: 'Aviso', titulo: '', titulo_grande: '', destaque: '', destaque_pequeno: '', mensagem: '', mensagem_grande: '', inicio: null, fim: null, frequencia: 'visita' }, avRow || {});
+    const AV = Object.assign({ ativo: false, selo: 'Aviso', titulo: '', titulo_grande: '', destaque: '', destaque_pequeno: '', mensagem: '', mensagem_grande: '', inicio: null, fim: null, frequencia: 'visita', tema: 'padrao' }, avRow || {});
     const permsUsu = new Map((pu || []).filter((x) => x.permissoes).map((x) => [x.user_id, x.permissoes]));
     const comSenha = new Set(idsSenha || []);
     const dataHora = (iso) => (iso ? dataBR(iso) + ' ' + horaBR(iso) : '');
@@ -2338,6 +2338,7 @@
           <div class="cfg-aviso__janela" id="avEditor"></div>
           <div class="cfg-aviso__opcoes">
             <span class="cfg-aviso__st" id="avStatus"></span>
+            <div><p class="cfg-aviso__perg">Cabeçalho</p><div class="cfg-aviso__temas" role="group" aria-label="Cabeçalho do aviso">${[['padrao', 'Padrão'], ['natal', 'Natal'], ['anonovo', 'Ano Novo']].map(([t, n]) => `<button type="button" class="cfg-aviso__tema" data-avtema="${t}" aria-pressed="${AV.tema === t}"><img src="topo-${t}.webp?v=4" alt=""><span>${n}</span></button>`).join('')}</div></div>
             <label class="cfg-aviso__lig"><input type="checkbox" class="chave" id="avLig" ${AV.ativo ? 'checked' : ''}><span>Aviso no site</span></label>
             <div class="cfg-aviso__datas"><label class="campo">Mostrar a partir de <small>(opcional)</small><input type="date" id="avInicio" value="${esc(AV.inicio || '')}"></label>
             <label class="campo">Parar de mostrar em <small>(opcional, último dia)</small><input type="date" id="avFim" value="${esc(AV.fim || '')}"></label></div>
@@ -2443,9 +2444,8 @@
       aviso(alvo ? `Permissões de ${u ? u.nome : 'este usuário'} salvas. Ele já vê assim ao abrir ou atualizar o painel.` : 'Permissões padrão salvas. Os usuários comuns já veem assim ao abrir ou atualizar o painel.', 'ok');
     });
     // Aviso no site: o texto é escrito direto na janela (igual o cliente vê); ao lado só datas, ligar e quantas vezes
-    $('#avEditor').innerHTML = window.avisoSiteEditor ? window.avisoSiteEditor(AV) : '<p>Recarregue a página para editar o aviso.</p>';
     const vv = (id) => ($('#' + id) ? $('#' + id).value.trim() : '');
-    const avDados = () => ({ ativo: AV.ativo, frequencia: AV.frequencia, selo: vv('avSelo'), titulo: vv('avT1'), titulo_grande: vv('avT2'), destaque: vv('avD1'), destaque_pequeno: vv('avD2'), mensagem: vv('avM1'), mensagem_grande: vv('avM2'), inicio: $('#avInicio').value || null, fim: $('#avFim').value || null });
+    const avDados = () => ({ ativo: AV.ativo, frequencia: AV.frequencia, tema: AV.tema, selo: vv('avSelo'), titulo: vv('avT1'), titulo_grande: vv('avT2'), destaque: vv('avD1'), destaque_pequeno: vv('avD2'), mensagem: vv('avM1'), mensagem_grande: vv('avM2'), inicio: $('#avInicio').value || null, fim: $('#avFim').value || null });
     const temTexto = (d) => [d.titulo, d.titulo_grande, d.destaque, d.destaque_pequeno, d.mensagem, d.mensagem_grande].some(Boolean);
     // As linhas grandes diminuem a letra para caber na largura da janela; a mensagem cresce para baixo
     const caber = (el) => {
@@ -2456,8 +2456,18 @@
       while (el.scrollWidth > el.clientWidth + 1 && t > 14) { t -= 1; el.style.fontSize = t + 'px'; }
     };
     const edIds = ['avSelo', 'avT1', 'avT2', 'avD1', 'avD2', 'avM1', 'avM2'];
-    edIds.forEach((id) => { const el = $('#' + id); if (!el) return; el.addEventListener('input', () => caber(el)); });
-    requestAnimationFrame(() => edIds.forEach((id) => caber($('#' + id))));
+    // Monta a janela editável (de novo ao trocar o cabeçalho, mantendo o que já foi escrito)
+    const montarEditor = (dados) => {
+      $('#avEditor').innerHTML = window.avisoSiteEditor ? window.avisoSiteEditor(dados) : '<p>Recarregue a página para editar o aviso.</p>';
+      edIds.forEach((id) => { const el = $('#' + id); if (!el) return; el.addEventListener('input', () => caber(el)); });
+      requestAnimationFrame(() => edIds.forEach((id) => caber($('#' + id))));
+    };
+    montarEditor(AV);
+    document.querySelectorAll('[data-avtema]').forEach((b) => b.addEventListener('click', () => {
+      const d = avDados(); AV.tema = b.dataset.avtema; d.tema = AV.tema;
+      document.querySelectorAll('[data-avtema]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      montarEditor(d);
+    }));
     const diaBR = (d) => d.split('-').reverse().slice(0, 2).join('/');
     const avPintar = () => {
       $('#avLig').checked = !!AV.ativo;
