@@ -283,7 +283,7 @@
         // Comanda alterada ou fechada em outro aparelho: atualiza o varal e a mesa que estiver na tela
         if (msg.eventType === 'UPDATE') {
           if (noVaral) rotear();
-          else if (mesaTela && location.hash === '#/pedido/' + p.id && mesaTela.id === p.id && (!p.aberto || n0(p.total) !== mesaTela.total)) rotear();
+          else if (mesaTela && location.hash === '#/pedido/' + p.id && mesaTela.id === p.id && (!p.aberto || n0(p.total) !== mesaTela.total || n0(p.pago_parcial) !== mesaTela.pago)) rotear();
           return;
         }
         aviso(p.aberto && ehConta(p) ? nomeMesa(p) + ' aberta — ' + brl(p.total) : 'Novo pedido ' + (p.numero ? '#' + p.numero : '') + (p.origem === 'balcao' ? ' (balcão)' : ' pelo site') + ' — ' + brl(p.total));
@@ -941,7 +941,7 @@
         <div class="cmd__topo"><strong class="cmd__num">${esc(ehMensal(p) ? p.cliente_nome || 'Mensalista' : nomeMesa(p))}</strong>${/^SIM-/.test(p.numero) ? '<span class="tag tag--sim">Simulação</span>' : (ehMensal(p) ? '<span class="tag tag--aberta">Mensalista</span>' : '<span class="tag tag--aberta">Aberta</span>')}</div>
         <div class="cmd__quem"><span>${ehMensal(p) ? (p.cliente_tel ? esc(telFmt(p.cliente_tel)) : 'Mensalista') : nome}</span><span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></div>
         <ul>${itens}</ul>${extra}
-        <div class="cmd__total"><span>Até agora</span><b>${brl(p.total)}</b></div>
+        <div class="cmd__total"><span>Até agora</span><b>${brl(p.total)}</b></div>${n0(p.pago_parcial) > 0 ? `<p class="cmd__pagoparc">Já pago ${brl(p.pago_parcial)} · falta ${brl(r2(n0(p.total) - n0(p.pago_parcial)))}</p>` : ''}
         <div class="cmd__acoes"><a class="btn" href="#/adicionar/${p.id}" aria-label="Acrescentar itens: ${esc(nomeMesa(p))}">${IC.mais}Itens</a><a class="btn btn--preto" href="#/pedido/${p.id}">Fechar conta</a></div></div></article>`;
     return `<article class="cmd${p.aberto ? ' cmd--pendente' : ''}" data-abrir="${p.id}" tabindex="0" aria-label="Abrir o pedido #${esc(p.numero)}${p.aberto ? ', em aberto' : ''}"><div class="cmd__papel">
         <div class="cmd__topo cmd__topo--num"><strong class="cmd__num">#${esc(p.numero)}</strong>${/^SIM-/.test(p.numero) ? '<span class="tag tag--sim">Simulação</span>' : `<span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span>`}${p.aberto ? '<span class="tag tag--aberta">Em aberto</span>' : ''}</div>
@@ -960,7 +960,8 @@
   const r2 = (v) => Math.round(n0(v) * 100) / 100;
   const lerValor = (t) => { const n = parseFloat(String(t || '').replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return isFinite(n) ? r2(n) : 0; };
   function telaMesa(p) {
-    mesaTela = { id: p.id, total: n0(p.total) };
+    mesaTela = { id: p.id, total: n0(p.total), pago: n0(p.pago_parcial) };
+    const jaPago = n0(p.pago_parcial); // já recebido por consumo (pagamentos individuais)
     const grupos = new Map();
     (p.itens || []).forEach((it) => { const k = it.em || ''; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(it); });
     const mensal = ehMensal(p), avulso = !ehConta(p), quandoG = (iso) => (mensal ? dataBR(iso).slice(0, 5) + ' ' : '') + horaBR(iso);
@@ -969,16 +970,19 @@
     const F = { linhas: [], recebido: '', desconto: '', entrega: '' };
     const taxa = () => lerValor(F.entrega); // taxa de entrega somada à conta (sai na comanda)
     const desc = () => Math.min(lerValor(F.desconto), n0(p.total));
-    const aPagar = () => r2(n0(p.total) - desc() + taxa());
+    const contaCheia = () => r2(n0(p.total) - desc() + taxa());
+    const aPagar = () => r2(contaCheia() - jaPago);
     C().innerHTML = `<section class="faixa"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a><h1>${esc(mensal ? p.cliente_nome || 'Mensalista' : nomeMesa(p))}</h1><p>${mensal ? 'Conta de mensalista' : esc(p.cliente_nome || 'NÃO INFORMADO')}${avulso ? ' · ' + esc(recebTxt(p)) + (p.recebimento === 'Entrega' && p.bairro ? ' · ' + esc(p.bairro) : '') + ' · ' + (p.origem === 'balcao' ? 'feito no balcão' : 'feito pelo site') : ''} · ${avulso ? 'chegou' : 'aberta'} ${mensal ? 'em ' + dataBR(p.criado_em).slice(0, 5) + ' às' : 'às'} ${horaBR(p.criado_em)}, <span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></p></div>
         <div class="pilulas"><a class="btn btn--preto" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" id="mesaApagar">${mensal ? 'Cancelar conta' : avulso ? 'Cancelar pedido' : 'Cancelar mesa'}</button></div></section>
       <div class="mesa"><div class="mesa__comanda"><div class="cmd cmd--aberta cmd--grande${mensal ? ' cmd--mensal' : ''}"><div class="cmd__papel">
           ${[...grupos].map(([k, l]) => `<div class="mesa__grupo"><p><span>${k ? 'Acrescentado' : 'Primeiro pedido'}</span><span>${quandoG(k || p.criado_em)}</span></p>${linhas(l)}</div>`).join('')}
           ${p.molhos && p.molhos.length ? `<p class="cmd__obs">Molhos: ${esc(molhosTxt(p))}</p>` : ''}
-          <div class="cmd__total"><span>Até agora</span><b>${brl(p.total)}</b></div>
+          <div class="cmd__total"><span>Até agora</span><b>${brl(p.total)}</b></div>${n0(p.pago_parcial) > 0 ? `<p class="cmd__pagoparc">Já pago ${brl(p.pago_parcial)} · falta ${brl(r2(n0(p.total) - n0(p.pago_parcial)))}</p>` : ''}
           <a class="btn" href="#/adicionar/${p.id}">${IC.mais}Adicionar itens</a><p class="mesa__nota">Na cozinha sai só o que for acrescentado.</p></div></div></div>
+        <div class="mesa__lado">${mensal ? '' : `<div class="pilulas mesa__modo" role="group" aria-label="Como fechar"><button type="button" class="pilula" data-modo="tudo" aria-pressed="true">Pagar tudo</button><button type="button" class="pilula" data-modo="consumo" aria-pressed="false">Pagar por consumo</button></div>`}
         <form class="card mesa__conta" id="formConta"><h2>${avulso ? 'Fechar pedido' : 'Fechar conta'}</h2>${avulso && p.pagamento ? '<p class="conta__cliente">O cliente escolheu: <b>' + esc(p.pagamento) + '</b>. Confira e troque se ele pagou de outro jeito.</p>' : ''}
-          <div class="mesa__total"><span>Total</span><b id="contaTotal">${brl(p.total)}</b></div>
+          ${jaPago ? `<p class="conta__cliente">Já recebido por consumo: <b>${brl(jaPago)}</b>. Aqui fecha o que falta.</p>` : ''}
+          <div class="mesa__total"><span>${jaPago ? 'Falta pagar' : 'Total'}</span><b id="contaTotal">${brl(r2(n0(p.total) - jaPago))}</b></div>
           <div class="mesa__desc"><label class="campo">Desconto <small>(opcional, em R$)</small><input inputmode="numeric" autocomplete="off" placeholder="0,00" data-dinheiro id="contaDesconto"></label><label class="campo">Taxa de entrega <small>(opcional, em R$)</small><input inputmode="numeric" autocomplete="off" placeholder="0,00" data-dinheiro id="contaEntrega"></label><p class="mesa__soma" id="contaDescInfo" aria-live="polite" hidden></p></div>
           <p class="conta__pergunta">Como o cliente vai pagar?<small>Toque numa forma. Se ele for pagar parte em outra, toque em outra forma também.</small></p>
           <div class="mesa__formas" id="contaFormas" role="group" aria-label="Formas de pagamento"></div>
@@ -986,7 +990,8 @@
           <p class="conta__status" id="contaStatus" aria-live="polite"></p>
           <p class="mesa__erro" id="contaErro" role="alert" hidden></p>
           <button class="btn btn--amarelo mesa__fechar" id="contaFechar">${IC.ok}Receber e fechar${p.mesa ? ' a mesa ' + esc(p.mesa) : ''}</button>
-          <button type="button" class="btn" id="contaImprimir">${IC.imp}Imprimir a conta para conferir</button></form></div>`;
+          <button type="button" class="btn" id="contaImprimir">${IC.imp}Imprimir a conta para conferir</button></form>
+        <section class="card mesa__conta cons" id="consumo" hidden aria-label="Pagar por consumo"></section></div></div>`;
     const erro = (t) => { $('#contaErro').textContent = t || ''; $('#contaErro').hidden = !t; };
     const valorTxt = (v) => brl(v).replace('R$ ', '');
     const nomeF = (f) => (f === 'Pix' || f === 'Dinheiro' ? f : f.toLowerCase());
@@ -1044,14 +1049,15 @@
     // A conta impressa mostra o desconto e as formas de pagamento escolhidas na tela (com troco, se tiver dinheiro)
     $('#contaImprimir').addEventListener('click', () => {
       const ps = partes().filter((x) => x.valor > 0), din = ps.some((x) => x.forma === 'Dinheiro'), rec = lerValor(F.recebido) || emDinheiro();
-      const conta = Object.assign({}, p, { total: aPagar(), desconto: r2(n0(p.desconto) + desc()), taxa_entrega: r2(n0(p.taxa_entrega) + taxa()) });
-      if (ps.length) Object.assign(conta, { aberto: false, pagamento: ps.map((x) => x.forma).join(' + '), pagamentos: ps, valor_pago: din ? rec : null, troco: din ? Math.max(0, r2(rec - emDinheiro())) : null });
+      const conta = Object.assign({}, p, { total: contaCheia(), desconto: r2(n0(p.desconto) + desc()), taxa_entrega: r2(n0(p.taxa_entrega) + taxa()) });
+      if (ps.length || PP.length) Object.assign(conta, { aberto: false }, comParciais(ps, din ? rec : null, din ? Math.max(0, r2(rec - emDinheiro())) : null));
       imprimir(conta, ['completa'], true);
     });
     $('#formConta').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const ps = partes(), din = ps.some((x) => x.forma === 'Dinheiro'), rec = lerValor(F.recebido);
       if (!ps.length) return erro('Toque na forma de pagamento.');
+      if (jaPago && !PP.length) return erro('Carregando os pagamentos já feitos. Tente de novo em instantes.');
       const zerada = ps.find((x) => x.valor <= 0);
       if (zerada) return erro('Digite o valor no ' + nomeF(zerada.forma) + ' ou toque no ✕ para tirar.');
       if (lerValor(F.desconto) >= n0(p.total)) return erro('O desconto precisa ser menor que o total da mesa.');
@@ -1063,14 +1069,14 @@
       let data, error;
       // Só fecha se a comanda ainda estiver aberta e com o mesmo total que está na tela
       try {
-        ({ data, error } = await sb.from('pedidos').update({ ...(mensal ? { criado_em: new Date().toISOString(), itens: (p.itens || []).map((it) => (it.em ? it : Object.assign({}, it, { em: p.criado_em }))) } : {}), aberto: false, total: aPagar(), desconto: r2(n0(p.desconto) + desc()), taxa_entrega: r2(n0(p.taxa_entrega) + taxa()), pagamento: ps.map((x) => x.forma).join(' + '), pagamentos: ps.map((x) => ({ forma: x.forma, valor: x.valor })), valor_pago: pago, troco: din ? r2(pago - emDinheiro()) : null })
-          .eq('id', p.id).eq('aberto', true).eq('total', p.total).select('*'));
+        ({ data, error } = await sb.from('pedidos').update({ ...(mensal ? { criado_em: new Date().toISOString(), itens: (p.itens || []).map((it) => (it.em ? it : Object.assign({}, it, { em: p.criado_em }))) } : {}), aberto: false, total: contaCheia(), desconto: r2(n0(p.desconto) + desc()), taxa_entrega: r2(n0(p.taxa_entrega) + taxa()), ...comParciais(ps, pago, din ? r2(pago - emDinheiro()) : null) })
+          .eq('id', p.id).eq('aberto', true).eq('total', p.total).eq('pago_parcial', jaPago).select('*'));
       } catch (e) { error = { message: 'sem conexão. Confira em Pedidos antes de tentar de novo.' }; }
       if (error) { b.disabled = false; return erro('Não foi possível fechar: ' + error.message); }
       cache = {};
       if (!data || !data.length) { aviso('Esta comanda mudou em outro aparelho. Confira de novo.'); return rotear(); }
       mesaTela = null;
-      aviso(nomeMesa(p) + ' fechada — ' + brl(aPagar()));
+      aviso(nomeMesa(p) + ' fechada — ' + brl(contaCheia()));
       location.hash = '#/pedidos';
     });
     const ap = $('#mesaApagar');
@@ -1080,6 +1086,156 @@
       if (error) return aviso('Não foi possível apagar: ' + error.message);
       cache = {}; mesaTela = null; aviso('Comanda apagada.'); location.hash = '#/pedidos';
     });
+    // ---------- Pagar por consumo: cada cliente paga o que consumiu (fica registrado; a comanda fecha quando zera) ----------
+    let PP = []; // pagamentos já feitos nesta comanda
+    const BEB = new Set([].concat(...CARDAPIO.map((c) => c.itens.map((i) => (c.id === 'bebidas' || i.bebida ? i.id : null)))).filter(Boolean));
+    const ehBeb = (it) => BEB.has(it.id);
+    const valorUni = (it, u) => { const q = Number(it.qtd) || 1, s = n0(it.subtotal), b = r2(s / q); return u === q - 1 ? r2(s - b * (q - 1)) : b; };
+    const UN = [].concat(...(p.itens || []).map((it, l) => Array.from({ length: Number(it.qtd) || 0 }, (_, u) => ({ k: l + ':' + u, l, u, it, v: valorUni(it, u), beb: ehBeb(it) }))));
+    const S = { sel: new Set(), modo: 'individual', n: '', cotas: 1, quitar: false, forma: '', recebido: '' };
+    // Formas somadas (pagamentos por consumo + o que está sendo fechado agora no Pagar tudo)
+    function comParciais(ps, valorPago, troco) {
+      const soma = new Map();
+      PP.forEach((x) => soma.set(x.forma, r2((soma.get(x.forma) || 0) + n0(x.valor))));
+      ps.forEach((x) => soma.set(x.forma, r2((soma.get(x.forma) || 0) + x.valor)));
+      const din = PP.filter((x) => x.forma === 'Dinheiro');
+      return { pagamento: [...soma.keys()].join(' + '), pagamentos: [...soma].map(([forma, valor]) => ({ forma, valor })),
+        valor_pago: valorPago != null || din.length ? r2((valorPago || 0) + din.reduce((a, x) => a + n0(x.recebido || x.valor), 0)) : null,
+        troco: troco != null || din.length ? r2((troco || 0) + din.reduce((a, x) => a + n0(x.troco), 0)) : null };
+    }
+    const estado = () => {
+      const pagoPor = new Map(), rat = PP.find((x) => x.rateio_n);
+      PP.forEach((x) => (x.unidades || []).forEach(([l, u]) => pagoPor.set(l + ':' + u, x.seq)));
+      const naDivisao = new Set(rat ? (rat.rateio_unidades || []).map(([l, u]) => l + ':' + u) : []);
+      const pagas = PP.reduce((a, x) => a + (x.rateio_cotas || 0), 0), pagoRat = r2(PP.reduce((a, x) => a + n0(x.rateio_valor), 0));
+      const livres = UN.filter((x) => !pagoPor.has(x.k) && !naDivisao.has(x.k));
+      return { pagoPor, rat, naDivisao, pagas, pagoRat, livres, bebLivres: livres.filter((x) => x.beb) };
+    };
+    // Parte das bebidas neste pagamento: { valor, k (cotas), unidades extras, modo, texto }
+    function parteBebidas(E) {
+      const cota = (tot, n, j, k) => (k <= 0 ? 0 : j + k === n ? r2(tot - (E.rat ? E.pagoRat : 0)) : r2(r2(tot / n) * k));
+      const selBeb = [...S.sel].filter((k) => UN.find((x) => x.k === k).beb).length;
+      if (E.rat) {
+        const n = E.rat.rateio_n, tot = n0(E.rat.rateio_total), rest = n - E.pagas;
+        if (S.quitar && rest > 0) return { valor: r2(tot - E.pagoRat), k: rest, modo: 'unico', texto: `Bebidas divididas: as ${rest} ${rest === 1 ? 'cota que falta' : 'cotas que faltam'}` };
+        const k = Math.min(S.cotas, rest);
+        if (k > 0) return { valor: cota(tot, n, E.pagas, k), k, modo: 'dividir', texto: `Bebidas divididas: ${k} ${k === 1 ? 'cota' : 'cotas'} de ${n}` };
+        return { valor: 0, k: 0, modo: selBeb ? 'individual' : null, texto: '' };
+      }
+      const tot = r2(E.bebLivres.reduce((a, x) => a + x.v, 0));
+      if (S.modo === 'dividir' && E.bebLivres.length) {
+        const n = Math.round(lerNum(S.n));
+        if (n < 2) return { valor: 0, k: 0, modo: null, texto: '', falta: 'Diga entre quantas pessoas dividir as bebidas.' };
+        const k = Math.min(S.cotas, n);
+        return { valor: cota(tot, n, 0, k), k, n, modo: 'dividir', comeca: E.bebLivres.map((x) => [x.l, x.u]), texto: k ? `Bebidas divididas: ${k} ${k === 1 ? 'cota' : 'cotas'} de ${n}` : `Bebidas divididas entre ${n} (sem cota agora)` };
+      }
+      if (S.modo === 'unico' && E.bebLivres.length) return { valor: tot, k: 0, modo: 'unico', extras: E.bebLivres.map((x) => [x.l, x.u]), texto: `Todas as bebidas (${E.bebLivres.length})` };
+      return { valor: 0, k: 0, modo: selBeb ? 'individual' : null, texto: '' };
+    }
+    const lerNum = (t) => Number(String(t || '').replace(/\D/g, '')) || 0;
+    const tile = (x, E) => {
+      const seq = E.pagoPor.get(x.k), div = E.naDivisao.has(x.k), sel = S.sel.has(x.k), trava = seq || div || (x.beb && !E.rat && S.modo !== 'individual');
+      const det = [x.it.adicionais && x.it.adicionais.length ? '+ ' + x.it.adicionais.join(', ') : '', personalizacao(x.it)].filter(Boolean).join(' · ');
+      return `<button type="button" class="cons__un${sel ? ' cons__un--sel' : ''}${seq ? ' cons__un--pago' : ''}${div || (x.beb && !E.rat && !seq && S.modo !== 'individual') ? ' cons__un--div' : ''}" data-un="${x.k}" aria-pressed="${sel}" ${trava ? 'disabled' : ''}>
+        <span class="cons__nome">${esc(nomeItem(x.it))}${det ? `<small>${esc(det)}</small>` : ''}</span>
+        <span class="cons__v">${seq ? `Pago · cliente ${seq}` : div ? 'Na divisão' : brl(x.v)}</span>${sel ? `<i class="cons__ok" aria-hidden="true">${IC.ok}</i>` : ''}</button>`;
+    };
+    function desenharConsumo() {
+      const box = $('#consumo'); if (!box) return;
+      const E = estado(), B = parteBebidas(E);
+      const comida = UN.filter((x) => !x.beb), bebidas = UN.filter((x) => x.beb);
+      const selUn = [...S.sel].map((k) => UN.find((x) => x.k === k));
+      const total = r2(selUn.reduce((a, x) => a + x.v, 0) + B.valor + (B.extras ? 0 : 0));
+      const cheia = r2(n0(p.total) - n0(p.desconto) + n0(p.taxa_entrega)), falta = r2(cheia - jaPago);
+      const rest = E.rat ? E.rat.rateio_n - E.pagas : 0;
+      const nDiv = Math.round(lerNum(S.n)), maxCotas = E.rat ? rest : nDiv >= 2 ? nDiv : 0;
+      const cotasChips = maxCotas ? `<div class="pilulas cons__cotas" role="group" aria-label="Cotas das bebidas neste pagamento">${[0, ...Array.from({ length: Math.min(maxCotas, 6) }, (_, i) => i + 1)].map((k) => `<button type="button" class="pilula" data-cotas="${k}" aria-pressed="${!S.quitar && Math.min(S.cotas, maxCotas) === k}">${k === 0 ? 'Sem bebidas' : k + (k === 1 ? ' cota' : ' cotas')}</button>`).join('')}</div>` : '';
+      let bebHtml = '';
+      if (bebidas.length) {
+        if (E.rat) {
+          const tot = n0(E.rat.rateio_total), n = E.rat.rateio_n;
+          bebHtml = `<div class="cons__info"><p>Bebidas de ${brl(tot)} divididas entre <b>${n} pessoas</b>: ${brl(r2(tot / n))} cada · <b>${E.pagas} de ${n}</b> cotas pagas${rest ? ` · falta ${brl(r2(tot - E.pagoRat))}` : ' · tudo pago'}</p></div>
+            ${rest ? `<p class="cons__perg">Quantas cotas este cliente paga?</p>${cotasChips}<button type="button" class="btn cons__quitar" id="consQuitar" aria-pressed="${S.quitar}">Este cliente paga o resto das bebidas (${brl(r2(tot - E.pagoRat))})</button>` : ''}
+            ${E.bebLivres.length ? '<p class="cons__perg">Bebidas pedidas depois da divisão: toque nas que este cliente vai pagar.</p>' : ''}`;
+        } else if (E.bebLivres.length) {
+          const tot = r2(E.bebLivres.reduce((a, x) => a + x.v, 0));
+          bebHtml = `<div class="pilulas cons__modos" role="group" aria-label="Como pagar as bebidas">${[['individual', 'Cada um a sua'], ['dividir', 'Dividir igualmente'], ['unico', 'Uma pessoa paga todas']].map(([m, t]) => `<button type="button" class="pilula" data-bmodo="${m}" aria-pressed="${S.modo === m}">${t}</button>`).join('')}</div>
+            ${S.modo === 'dividir' ? `<div class="cons__info"><label class="cons__n">Dividir ${brl(tot)} entre <input inputmode="numeric" maxlength="2" id="consN" value="${esc(S.n)}" placeholder="0" aria-label="Número de pessoas"> pessoas</label>${nDiv >= 2 ? `<span>${brl(r2(tot / nDiv))} cada</span>` : ''}</div>${nDiv >= 2 ? `<p class="cons__perg">Quantas cotas este cliente paga agora?</p>${cotasChips}` : ''}`
+              : S.modo === 'unico' ? `<div class="cons__info"><p>Este cliente paga todas as bebidas que faltam: <b>${brl(tot)}</b></p></div>` : '<p class="cons__perg">Toque nas bebidas que este cliente tomou.</p>'}`;
+        }
+        bebHtml += `<div class="cons__grade">${bebidas.map((x) => tile(x, E)).join('')}</div>`;
+      }
+      const linhasRes = selUn.map((x) => `<li><span>${esc(nomeItem(x.it))}</span><b>${brl(x.v)}</b></li>`).join('') + (B.valor && B.texto ? `<li class="cons__lbeb"><span>${esc(B.texto)}</span><b>${brl(B.valor)}</b></li>` : '');
+      const troco = S.forma === 'Dinheiro' && lerValor(S.recebido) ? r2(lerValor(S.recebido) - total) : null;
+      const proximo = PP.length + 1;
+      box.innerHTML = `<h2>Pagar por consumo</h2>
+        <div class="cons__saldo"><div><small>Total da conta</small><b>${brl(cheia)}</b></div><div class="ok"><small>Recebido</small><b>${brl(jaPago)}</b></div><div class="${falta > 0 ? 'falta' : 'ok'}"><small>Falta</small><b>${brl(falta)}</b></div></div>
+        ${comida.length ? `<h3 class="cons__tit">Lanches e porções <small>toque no que o cliente ${proximo} comeu</small></h3><div class="cons__grade">${comida.map((x) => tile(x, E)).join('')}</div>` : ''}
+        ${bebHtml ? `<h3 class="cons__tit">Bebidas</h3>${bebHtml}` : ''}
+        <div class="cons__resumo">
+          <p class="cons__quem">Cliente ${proximo}</p>
+          ${linhasRes ? `<ul>${linhasRes}</ul>` : '<p class="cons__vazio">Toque nos itens que este cliente vai pagar.</p>'}
+          <div class="mesa__total"><span>A receber</span><b>${brl(total)}</b></div>
+          <div class="mesa__formas" role="group" aria-label="Forma de pagamento">${FORMAS.map((f) => `<button type="button" class="pilula" data-cforma="${f}" aria-pressed="${S.forma === f}">${f}</button>`).join('')}</div>
+          ${S.forma === 'Dinheiro' ? `<div class="conta__din"><label class="campo">Cliente entrega<input inputmode="numeric" autocomplete="off" placeholder="Valor certo" data-dinheiro id="consRecebido" value="${esc(S.recebido)}"></label><p class="mesa__troco"><span>Troco</span><b>${troco == null || troco === 0 ? 'Sem troco' : troco > 0 ? brl(troco) : 'Faltam ' + brl(-troco)}</b></p></div>` : ''}
+          <p class="mesa__erro" id="consErro" role="alert" hidden></p>
+          <button type="button" class="btn btn--amarelo mesa__fechar" id="consPagar" ${total > 0 && S.forma ? '' : 'disabled'}>${IC.ok}${total > 0 ? `Confirmar pagamento · ${brl(total)}` : 'Confirmar pagamento'}</button>
+          ${S.sel.size || B.valor ? '<button type="button" class="cons__limpar" id="consLimpar">Limpar seleção</button>' : ''}
+        </div>
+        ${PP.length ? `<div class="cons__hist"><h3 class="cons__tit">Pagamentos desta comanda</h3><ol>${PP.map((x) => {
+          const its = (x.unidades || []).map(([l, u]) => UN.find((y) => y.l === l && y.u === u)).filter(Boolean).map((y) => nomeItem(y.it));
+          const beb = x.rateio_cotas ? `${x.rateio_cotas} ${x.rateio_cotas === 1 ? 'cota' : 'cotas'} das bebidas divididas` : x.bebidas_modo === 'unico' ? 'pagou as bebidas' : '';
+          return `<li><div><b>Cliente ${x.seq}</b><span>${horaBR(x.criado_em)} · ${esc(x.forma)}${x.operador ? ' · ' + esc(String(x.operador).split('@')[0]) : ''}</span></div><p>${esc([its.join(', '), beb].filter(Boolean).join(' · ') || '—')}</p><b class="cons__hv">${brl(x.valor)}</b></li>`;
+        }).join('')}</ol></div>` : ''}`;
+      // eventos
+      box.querySelectorAll('[data-un]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.un; S.sel.has(k) ? S.sel.delete(k) : S.sel.add(k); desenharConsumo(); }));
+      box.querySelectorAll('[data-bmodo]').forEach((b) => b.addEventListener('click', () => {
+        S.modo = b.dataset.bmodo; S.quitar = false; S.cotas = 1;
+        if (S.modo !== 'individual') [...S.sel].forEach((k) => { if (UN.find((x) => x.k === k).beb) S.sel.delete(k); }); // as bebidas vão todas para a divisão / para um só
+        desenharConsumo(); if (S.modo === 'dividir') { const i = $('#consN'); if (i) i.focus(); }
+      }));
+      const nIn = $('#consN'); if (nIn) nIn.addEventListener('input', () => { S.n = nIn.value.replace(/\D/g, '').slice(0, 2); const pos = S.n.length; desenharConsumo(); const i = $('#consN'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } });
+      box.querySelectorAll('[data-cotas]').forEach((b) => b.addEventListener('click', () => { S.cotas = Number(b.dataset.cotas); S.quitar = false; desenharConsumo(); }));
+      const q = $('#consQuitar'); if (q) q.addEventListener('click', () => { S.quitar = !S.quitar; desenharConsumo(); });
+      box.querySelectorAll('[data-cforma]').forEach((b) => b.addEventListener('click', () => { S.forma = b.dataset.cforma; if (S.forma !== 'Dinheiro') S.recebido = ''; desenharConsumo(); if (S.forma === 'Dinheiro') { const i = $('#consRecebido'); if (i) i.focus(); } }));
+      const rc = $('#consRecebido'); if (rc) rc.addEventListener('change', () => { S.recebido = rc.value; desenharConsumo(); });
+      const lp = $('#consLimpar'); if (lp) lp.addEventListener('click', () => { S.sel.clear(); S.quitar = false; S.cotas = E.rat ? 1 : S.cotas; S.forma = ''; S.recebido = ''; desenharConsumo(); });
+      $('#consPagar').addEventListener('click', async (ev) => {
+        const er = (t) => { $('#consErro').textContent = t; $('#consErro').hidden = false; };
+        if (B.falta) return er(B.falta);
+        const rec = S.forma === 'Dinheiro' ? lerValor(rc ? rc.value : S.recebido) : 0;
+        if (rec && rec < total) return er('O dinheiro entregue não cobre ' + brl(total) + '.');
+        ev.target.disabled = true; ev.target.textContent = 'Registrando…';
+        const unidades = [...S.sel].map((k) => k.split(':').map(Number)).concat(B.extras || []);
+        let res;
+        try {
+          res = await sb.rpc('registrar_pagamento_parcial', { p_pedido: p.id, p_unidades: unidades, p_bebidas: B.modo || null, p_rateio_unidades: B.comeca || null, p_rateio_n: B.n || null, p_cotas: B.k || 0, p_forma: S.forma, p_recebido: rec || null, p_esperado: total });
+        } catch (e) { res = { error: { message: 'sem conexão. Confira antes de tentar de novo.' } }; }
+        if (res.error) { er('Não foi possível registrar: ' + res.error.message); if (/mudaram|já foi|atualizar/.test(res.error.message)) { cache = {}; setTimeout(rotear, 1500); } else { ev.target.disabled = false; ev.target.innerHTML = IC.ok + 'Confirmar pagamento · ' + brl(total); } return; }
+        const d = res.data || {};
+        cache = {};
+        if (d.fechou) { mesaTela = null; aviso(nomeMesa(p) + ' paga por completo e fechada.'); location.hash = '#/pedidos'; return; }
+        mesaTela.pago = r2(jaPago + total);
+        aviso(`Cliente ${proximo} pagou ${brl(total)}. Falta ${brl(n0(d.falta))}.`);
+        localStorage.setItem('modoConta:' + p.id, 'consumo');
+        rotear();
+      });
+    }
+    const modoBtns = document.querySelectorAll('[data-modo]');
+    const trocarModo = (m) => {
+      modoBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === m)));
+      $('#formConta').hidden = m === 'consumo'; $('#consumo').hidden = m !== 'consumo';
+      try { localStorage.setItem('modoConta:' + p.id, m); } catch (_) {}
+      if (m === 'consumo') desenharConsumo();
+    };
+    modoBtns.forEach((b) => b.addEventListener('click', () => trocarModo(b.dataset.modo)));
+    if (!mensal) {
+      sb.from('pagamentos_parciais').select('*').eq('pedido_id', p.id).order('seq').then(({ data }) => {
+        PP = data || [];
+        let m = null; try { m = localStorage.getItem('modoConta:' + p.id); } catch (_) {}
+        if (m === 'consumo' || (!m && PP.length)) trocarModo('consumo'); else if (!$('#consumo').hidden) desenharConsumo();
+      });
+    }
     // Pedido avulso (site, entrega, retirada, balcão): a forma que o cliente escolheu já vem marcada; dá para trocar
     if (avulso && !F.linhas.length) {
       const ps0 = Array.isArray(p.pagamentos) && p.pagamentos.length ? p.pagamentos : (p.pagamento ? p.pagamento.split(' + ').map((f) => ({ forma: f, valor: p.pagamento.includes('+') ? 0 : p.total })) : []);

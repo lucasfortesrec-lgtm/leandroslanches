@@ -753,3 +753,61 @@ td.oculto { color: #8A867C; letter-spacing: .06em; }
 #jtConfirma { display: grid; gap: 12px; }
 #jtConfirma[hidden] { display: none; }
 @media (max-width: 520px) { .jt__par { grid-template-columns: 1fr; } .jt__par i { transform: rotate(90deg); justify-self: center; } }
+
+/* ---------- Pagar por consumo ---------- */
+.mesa__lado { flex: 1.5 1 420px; min-width: 0; margin-top: 44px; display: flex; flex-direction: column; gap: 14px; }
+.mesa__lado > .mesa__conta { margin-top: 0; flex: none; }
+.mesa__lado > [hidden] { display: none !important; }
+.mesa__modo .pilula { flex: 1 1 0; justify-content: center; min-height: 48px; font-size: 15px; }
+.cmd__pagoparc { margin: 4px 0 0; font-size: 12.5px; font-weight: 800; color: #1E7B3E; }
+.cons__saldo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cons__saldo div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: #F4EFE3; border: 2px solid var(--borda); }
+.cons__saldo small { font-size: 11.5px; font-weight: 800; text-transform: uppercase; color: var(--texto2); }
+.cons__saldo b { font-size: 19px; }
+.cons__saldo .ok b { color: #1E7B3E; }
+.cons__saldo .falta { border-color: var(--vermelho); } .cons__saldo .falta b { color: var(--vermelho); }
+.cons__tit { margin: 6px 0 0; font-size: 17px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.cons__tit small { font-size: 13px; font-weight: 600; color: var(--texto2); }
+.cons__grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.cons__un { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; min-height: 76px; padding: 10px 12px; border-radius: 14px; border: 2px solid var(--borda); background: #fff; color: var(--preto); text-align: left; font: inherit; cursor: pointer; touch-action: manipulation; transition: transform .08s; }
+.cons__un:active:not(:disabled) { transform: scale(.97); }
+.cons__nome { font-weight: 800; font-size: 14.5px; line-height: 1.2; padding-right: 22px; }
+.cons__nome small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 600; color: var(--texto2); }
+.cons__v { font-weight: 900; font-size: 15px; }
+.cons__un--sel { background: var(--amarelo); border-color: var(--preto); box-shadow: 0 0 0 2px var(--preto) inset; }
+.cons__un--sel .cons__nome small { color: #3D2E00; }
+.cons__ok { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; background: var(--preto); color: var(--amarelo); display: grid; place-items: center; }
+.cons__ok svg { width: 14px; height: 14px; }
+.cons__un--pago { background: #E3F4E8; border-color: #6CC08A; color: #1E5A33; cursor: default; }
+.cons__un--pago .cons__v { color: #1E7B3E; font-size: 13px; }
+.cons__un--div { background: #E5F0FC; border-color: #8DB8E8; color: #1D4F84; cursor: default; }
+.cons__un--div .cons__v { color: #1D5FA8; font-size: 13px; }
+.cons__un:disabled { opacity: 1; }
+.cons__info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-radius: 12px; background: #E5F0FC; color: #1D4F84; font-size: 14.5px; }
+.cons__n { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.cons__n input { width: 64px; min-height: 44px; text-align: center; font: 900 18px inherit; font-family: inherit; border: 2px solid #1D4F84; border-radius: 10px; color: var(--preto); }
+.cons__info span { font-weight: 900; }
+.cons__perg { margin: 0; font-size: 13.5px; font-weight: 700; color: var(--texto2); }
+.cons__modos .pilula, .cons__cotas .pilula { min-height: 44px; }
+.cons__quitar[aria-pressed="true"] { background: var(--amarelo); border-color: var(--preto); }
+.cons__resumo { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px; background: #141414; color: #fff; }
+.cons__resumo .mesa__total { color: #fff; }
+.cons__resumo .mesa__total b { color: var(--amarelo); }
+.cons__quem { margin: 0; font-weight: 900; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--amarelo); }
+.cons__resumo ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cons__resumo li { display: flex; justify-content: space-between; gap: 10px; font-size: 14.5px; }
+.cons__resumo .cons__lbeb span { color: #9CC6F2; }
+.cons__vazio { margin: 0; color: #A3A3A3; font-size: 14px; }
+.cons__resumo .mesa__formas .pilula { background: #2A2A2A; color: #fff; border-color: #3A3A3A; }
+.cons__resumo .mesa__formas .pilula[aria-pressed="true"] { background: var(--amarelo); color: var(--preto); border-color: var(--amarelo); }
+.cons__resumo .campo { color: #fff; }
+.cons__resumo .mesa__troco { color: #fff; }
+.cons__limpar { align-self: center; background: none; border: 0; padding: 6px 10px; color: #A3A3A3; font: 700 13px inherit; font-family: inherit; text-decoration: underline; cursor: pointer; }
+.cons__hist ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.cons__hist li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 12px; border-radius: 12px; background: #E3F4E8; border: 2px solid #A9DCB9; }
+.cons__hist li div { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.cons__hist li span { font-size: 12.5px; color: #3E6B4C; font-weight: 600; }
+.cons__hist li p { grid-column: 1; margin: 0; font-size: 13px; color: #1E5A33; }
+.cons__hv { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: #1E7B3E; font-size: 16px; }
+@media (max-width: 520px) { .cons__saldo b { font-size: 16px; } .cons__grade { grid-template-columns: repeat(2, 1fr); } }
+.cons__info p { margin: 0; }
