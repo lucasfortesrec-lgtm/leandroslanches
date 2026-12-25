@@ -968,3 +968,11 @@ body.sem-zerar [data-perm="zerar"], body.sem-cancelar [data-perm="cancelar"] { d
 .cmd--mensal .cmd__quem, .cmd--mensal small, .cmd--mensal .cmd__obs { color: #3A2A05; }
 .cmd--mensal .tag--aberta { background: var(--preto); }
 .cmd--site.cmd--pendente .cmd__papel, .cmd--site.cmd--aberta .cmd__papel { background: #BDEBC9; box-shadow: none; }
+/* Mensalista volta ao vermelho claro */
+.cmd--mensal .cmd__papel { background: #FFC9C2; }
+.cmd--mensal .cmd__quem, .cmd--mensal .cmd__total { border-color: #C2554A; }
+.cmd--mensal .cmd__quem, .cmd--mensal small, .cmd--mensal .cmd__obs { color: #4A1A14; }
+.cmd--mensal .tag--aberta { background: #B42318; }
+/* Pedido pago: faixa "PAGO" no alto da comanda */
+.cmd__pago { display: flex; align-items: center; justify-content: center; gap: 6px; margin: -4px -4px 10px; padding: 6px 10px; border-radius: 10px; background: #1E7B3E; color: #fff; font-size: 14px; font-weight: 900; letter-spacing: .12em; }
+.cmd__pago svg { width: 16px; height: 16px; }

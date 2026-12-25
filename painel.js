@@ -1001,6 +1001,7 @@
         <div class="cmd__total"><span>Até agora</span><b>${brl(p.total)}</b></div>${n0(p.pago_parcial) > 0 ? `<p class="cmd__pagoparc">Já pago ${brl(p.pago_parcial)} · falta ${brl(r2(n0(p.total) - n0(p.pago_parcial)))}</p>` : ''}
         <div class="cmd__acoes"><a class="btn" data-perm="acrescentar" href="#/adicionar/${p.id}" aria-label="Acrescentar itens: ${esc(nomeMesa(p))}">${IC.mais}Itens</a><a class="btn btn--preto" data-perm="fechar" href="#/pedido/${p.id}">Fechar conta</a></div></div></article>`;
     return `<article class="cmd${p.aberto ? ' cmd--pendente' : ''}${p.aberto && p.origem === 'site' && !/^SIM-/.test(p.numero) ? ' cmd--site' : ''}" data-abrir="${p.id}" tabindex="0" aria-label="Abrir o pedido #${esc(p.numero)}${p.aberto ? ', em aberto' : ''}"><div class="cmd__papel">
+        ${p.aberto ? '' : `<p class="cmd__pago">${IC.ok}PAGO</p>`}
         <div class="cmd__topo cmd__topo--num"><strong class="cmd__num">#${esc(p.numero)}</strong>${/^SIM-/.test(p.numero) ? '<span class="tag tag--sim">Simulação</span>' : `<span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span>`}${p.aberto ? '<span class="tag tag--aberta">Em aberto</span>' : ''}</div>
         <div class="cmd__quem"><span>${tel && p.cliente_nome && !achados.has(p.id) ? `<a href="#/cliente/${tel}">${nome}</a>` : nome}</span><span>${quando(p.criado_em)}</span></div>
         <ul>${itens}</ul>${extra}
