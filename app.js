@@ -1065,6 +1065,7 @@
 .pop__tit{display:flex;align-items:center;gap:10px;margin:0;font-size:20px;font-weight:900;line-height:1.2}
 .pop__ic{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:900;background:#FFAA01;color:#141414}
 .pop--erro .pop__ic{background:#D93A2B;color:#fff}
+.pop--ok{border-color:#1E7B3E}.pop--ok .pop__ic{background:#1E7B3E;color:#fff}.pop--ok .pop__tit{color:#1E7B3E}.pop--ok .pop__ok{background:#1E7B3E;color:#fff}.pop--ok .pop__msg li{color:#14532D}
 .pop__msg{margin:0;padding:0;list-style:none;display:grid;gap:10px}
 .pop__msg li{font-size:16px;font-weight:600;line-height:1.4;white-space:pre-line}
 .pop__msg li+li{padding-top:10px;border-top:1px dashed #D9D2C3}
@@ -1072,19 +1073,19 @@
 .pop__ok:focus-visible{outline:3px solid #141414;outline-offset:2px}
 @keyframes popIn{from{opacity:0}to{opacity:1}}`;
   document.head.appendChild(css);
-  let fundo = null, lista = [], volta = null;
+  let fundo = null, lista = [], volta = null, oks = new Set();
   const ERRO = /não foi possível|nao foi possivel|erro|inválid|precisa|não cobre|já foi|sem conexão|recus|incomplet|passa|para enviar|deixe|não respondeu/i;
   function fechar() {
     if (!fundo) return;
-    fundo.remove(); fundo = null; lista = [];
+    fundo.remove(); fundo = null; lista = []; oks = new Set();
     document.removeEventListener('keydown', tecla, true);
     if (volta && document.contains(volta)) try { volta.focus(); } catch (_) {}
   }
   function tecla(e) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); fechar(); } }
   function desenhar() {
-    const erro = lista.some((t) => ERRO.test(t));
-    fundo.innerHTML = `<div class="pop${erro ? ' pop--erro' : ''}" role="alertdialog" aria-modal="true" aria-labelledby="popTit" aria-describedby="popMsg">
-      <p class="pop__tit" id="popTit"><span class="pop__ic" aria-hidden="true">${erro ? '!' : 'i'}</span>${erro ? 'Atenção' : 'Aviso'}</p>
+    const ok = lista.every((t) => oks.has(t)), erro = !ok && lista.some((t) => ERRO.test(t));
+    fundo.innerHTML = `<div class="pop${erro ? ' pop--erro' : ok ? ' pop--ok' : ''}" role="alertdialog" aria-modal="true" aria-labelledby="popTit" aria-describedby="popMsg">
+      <p class="pop__tit" id="popTit"><span class="pop__ic" aria-hidden="true">${erro ? '!' : ok ? '✓' : 'i'}</span>${erro ? 'Atenção' : ok ? 'Pagamento confirmado' : 'Aviso'}</p>
       <ul class="pop__msg" id="popMsg"></ul>
       <button type="button" class="pop__ok">Entendi</button></div>`;
     const ul = fundo.querySelector('.pop__msg');
@@ -1092,9 +1093,10 @@
     fundo.querySelector('.pop__ok').addEventListener('click', fechar);
     fundo.querySelector('.pop__ok').focus();
   }
-  window.popAviso = (texto) => {
+  window.popAviso = (texto, tipo) => {
     const t = String(texto || '').trim();
     if (!t) return;
+    if (tipo === 'ok') oks.add(t); // 'ok': mensagem de sucesso (verde)
     if (!fundo) {
       volta = document.activeElement;
       fundo = document.createElement('div'); fundo.className = 'pop-fundo';
