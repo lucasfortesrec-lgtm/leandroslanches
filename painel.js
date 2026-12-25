@@ -321,12 +321,12 @@
     });
     raiz.querySelectorAll('[data-bloquear]').forEach((b) => b.addEventListener('click', () => {
       libUser = null;
-      aviso('Dados sensíveis ocultos.'); rotear();
+      rotear();
     }));
   }
   // Sem opções, libera os valores do painel; com "aprovada", só executa a ação (a planilha pede a senha a cada download)
   async function pedirSenhaSensivel({ titulo = 'Dados protegidos', botao = 'Liberar', aprovada } = {}) {
-    const aprovar = aprovada || (() => { libUser = sessao.user.id; aviso('Dados liberados.'); rotear(); });
+    const aprovar = aprovada || (() => { libUser = sessao.user.id; rotear(); });
     if ($('#senhaSens')) return;
     if (!(await conferirAcesso())) return aviso('Não foi possível conferir agora. Tente de novo.');
     if (!podeVer()) return aprovada ? aviso('Você não tem senha de dados sensíveis. Peça ao administrador.') : rotear();
