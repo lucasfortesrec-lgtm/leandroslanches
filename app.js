@@ -322,7 +322,7 @@
   function linhaHTML(l, i) {
     return `<div class="linha">
       <div class="linha__info">
-        <div class="linha__nome">${l.q}× ${esc(nomeLinha(l))}</div>
+        <div class="linha__nome">${l.q} · ${esc(nomeLinha(l))}</div>
         ${l.c ? '<div class="linha__extra"><b>COMPLETO</b></div>' : ''}
         ${l.ing && l.ing.length ? `<div class="linha__extra"><b>PERSONALIZADO</b> — ${l.sem && l.sem.length ? 'sem: <s>' + esc(semTexto(l)) + '</s>' : 'só com: ' + esc(ingTexto(l))}</div>` : ''}
         ${adTexto(l) ? `<div class="linha__extra">+ ${esc(adTexto(l))}</div>` : ''}
@@ -737,11 +737,11 @@
   function mensagemPedido() {
     const f = E.form, entrega = E.modo === 'Entrega';
     const itens = E.carrinho.map((l) =>
-      `• *${l.q}x ${nomeLinha(l)}${l.c ? ' — COMPLETO' : (l.ing && l.ing.length ? ' — PERSONALIZADO' : '')}* — ${dinheiro(precoUnit(l) * l.q)}` +
+      `• *${l.q} · ${nomeLinha(l)}${l.c ? ' — COMPLETO' : (l.ing && l.ing.length ? ' — PERSONALIZADO' : '')}* — ${dinheiro(precoUnit(l) * l.q)}` +
       (l.ing && l.ing.length ? (l.sem && l.sem.length ? `\n     SEM: ${semTexto(l)}` : `\n     Só com: ${ingTexto(l)}`) : '') +
       (l.ad.length ? `\n     + ${adTexto(l)}` : '') +
       (l.obs ? `\n     _Obs.: ${l.obs}_` : '')
-    ).join('\n') + (maioExtraQtd() ? `\n• *${maioExtraQtd()}x Maionese caseira extra* — ${dinheiro(maioExtraValor())}` : '');
+    ).join('\n') + (maioExtraQtd() ? `\n• *${maioExtraQtd()} · Maionese caseira extra* — ${dinheiro(maioExtraValor())}` : '');
     return `*NOVO PEDIDO #${E.numero}*\n${CONFIG.nomeLoja}\n\n` +
       `*Cliente:* ${f.nome.trim()}\n*Telefone:* ${f.tel}\n\n` +
       `*ITENS*\n${itens}\n\n` +

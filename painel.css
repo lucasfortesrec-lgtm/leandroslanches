@@ -998,3 +998,4 @@ body.sem-zerar [data-perm="zerar"], body.sem-cancelar [data-perm="cancelar"] { d
   .varal, .varal--inicio { padding-left: 28px; padding-right: 28px; scroll-padding: 0 28px; scroll-snap-type: x mandatory; }
   .varal .cmd, .varal--inicio .cmd { flex: 0 0 calc(100vw - 56px); scroll-snap-align: center; }
 }
+.mesa__item span:first-child { white-space: nowrap; margin-right: -5px; }

@@ -712,9 +712,9 @@
         <div class="card"><div class="kpi__nome">Último pedido</div><div class="kpi__valor">${desde <= 0 ? 'hoje' : desde === 1 ? 'ontem' : 'há ' + desde + ' dias'}</div></div>
       </div>
       <div class="grade" style="--min:300px">
-        <div class="card"><h2>O que mais pede</h2>${barras(c.itens.slice(0, 8), '×')}</div>
+        <div class="card"><h2>O que mais pede</h2>${barras(c.itens.slice(0, 8))}</div>
         <div class="card"><h2>Preferências</h2><div class="tabela-box larga"><table><tbody>${prefs.map(([k, v]) => `<tr><td style="color:#5C4A1F">${k}</td><td class="num"><b>${esc(v)}</b></td></tr>`).join('')}</tbody></table></div></div>
-        <div class="card"><h2>Personalizações</h2>${barras(pers, '×')}</div>
+        <div class="card"><h2>Personalizações</h2>${barras(pers)}</div>
       </div>
       <div class="card"><h2>Histórico de pedidos</h2>${tabelaPedidos(ps)}</div>`;
     const ed = $('#cliEditar');
@@ -879,7 +879,7 @@
 
   function tabelaPedidos(ps) {
     return `<div class="tabela-box"><table><thead><tr><th>Pedido</th><th>Data</th><th>Itens</th><th>Recebimento</th><th>Pagamento</th><th class="num">Total</th></tr></thead><tbody>` +
-      ps.map((p) => `<tr${p.aberto && (p.origem === 'site' && !/^SIM-/.test(p.numero || '')) ? ' class="tr--site"' : ''}><td><b>#${esc(p.numero)}</b></td><td style="white-space:nowrap">${dataBR(p.criado_em)} ${horaBR(p.criado_em)}</td><td>${(p.itens || []).map((it) => esc(it.qtd + '× ' + nomeItem(it) + (personalizacao(it) ? ' (' + personalizacao(it) + ')' : ''))).join('<br>')}</td><td>${esc(recebTxt(p))}</td><td>${esc(pagTxt(p))}</td><td class="num"><b>${brl(p.total)}</b></td></tr>`).join('') +
+      ps.map((p) => `<tr${p.aberto && (p.origem === 'site' && !/^SIM-/.test(p.numero || '')) ? ' class="tr--site"' : ''}><td><b>#${esc(p.numero)}</b></td><td style="white-space:nowrap">${dataBR(p.criado_em)} ${horaBR(p.criado_em)}</td><td>${(p.itens || []).map((it) => esc(it.qtd + ' · ' + nomeItem(it) + (personalizacao(it) ? ' (' + personalizacao(it) + ')' : ''))).join('<br>')}</td><td>${esc(recebTxt(p))}</td><td>${esc(pagTxt(p))}</td><td class="num"><b>${brl(p.total)}</b></td></tr>`).join('') +
       '</tbody></table></div>';
   }
 
@@ -992,7 +992,7 @@
   const quando = (iso) => (dataBR(iso) === dataBR(Date.now()) ? '' : dataBR(iso).slice(0, 5) + ' · ') + horaBR(iso);
   function cardPedido(p) {
     const tel = chaveTel(p.cliente_tel), nome = esc(p.cliente_nome || 'NÃO INFORMADO');
-    const itens = (p.itens || []).map((it) => `<li>${esc(it.qtd + '× ' + nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</li>`).join('');
+    const itens = (p.itens || []).map((it) => `<li>${esc(it.qtd + ' · ' + nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</li>`).join('');
     const extra = (p.molhos && p.molhos.length ? `<p class="cmd__obs">Molhos: ${esc(molhosTxt(p))}</p>` : '') + (p.observacao ? `<p class="cmd__obs">Obs.: ${esc(p.observacao)}</p>` : '');
     if (p.aberto && ehConta(p)) return `<article class="cmd cmd--aberta${ehMensal(p) ? ' cmd--mensal' : ''}" data-abrir="${p.id}" tabindex="0" aria-label="${esc(nomeMesa(p))}, comanda aberta"><div class="cmd__papel">
         <div class="cmd__topo"><strong class="cmd__num">${esc(ehMensal(p) ? p.cliente_nome || 'Mensalista' : nomeMesa(p))}</strong>${/^SIM-/.test(p.numero) ? '<span class="tag tag--sim">Simulação</span>' : (ehMensal(p) ? '<span class="tag tag--aberta">Mensalista</span>' : '<span class="tag tag--aberta">Aberta</span>')}</div>
@@ -1023,7 +1023,7 @@
     const grupos = new Map();
     (p.itens || []).forEach((it) => { const k = it.em || ''; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(it); });
     const mensal = ehMensal(p), avulso = !ehConta(p), quandoG = (iso) => (mensal ? dataBR(iso).slice(0, 5) + ' ' : '') + horaBR(iso);
-    const linhas = (l) => l.map((it) => `<div class="mesa__item"><span>${esc(it.qtd)}×</span><span>${esc(nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</span><b>${brl(it.subtotal)}</b></div>`).join('');
+    const linhas = (l) => l.map((it) => `<div class="mesa__item"><span>${esc(it.qtd)} ·</span><span>${esc(nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</span><b>${brl(it.subtotal)}</b></div>`).join('');
     // Pagamento como no caixa: cada forma tocada vira uma linha com o valor (já vem com o que falta pagar)
     const F = { linhas: [], recebido: '', desconto: '', entrega: '' };
     const taxa = () => lerValor(F.entrega); // taxa de entrega somada à conta (sai na comanda)
@@ -1335,7 +1335,7 @@
           const nomes = (x.unidades || []).map(([l, u]) => UN.find((y) => y.l === l && y.u === u)).filter(Boolean).map((y) => nomeItem(y.it));
           const cont = {}; nomes.forEach((n) => { cont[n] = (cont[n] || 0) + 1; });
           const beb = x.rateio_cotas ? `${x.rateio_cotas} ${x.rateio_cotas === 1 ? 'cota' : 'cotas'} das bebidas` : '';
-          return { seq: x.seq, forma: formasTxt(x), valor: n0(x.valor), recebido: n0(x.recebido), troco: n0(x.troco), itens: [Object.entries(cont).map(([n, q]) => q + 'x ' + n).join(', '), beb].filter(Boolean).join(' + ') };
+          return { seq: x.seq, forma: formasTxt(x), valor: n0(x.valor), recebido: n0(x.recebido), troco: n0(x.troco), itens: [Object.entries(cont).map(([n, q]) => q + ' · ' + n).join(', '), beb].filter(Boolean).join(' + ') };
         });
         imprimir(Object.assign({}, p, { porCliente }), ['completa'], true);
       });
@@ -1427,7 +1427,7 @@
     const tel = chaveTel(p.cliente_tel), ps = Array.isArray(p.pagamentos) ? p.pagamentos : [];
     const linha = (rot, val) => (val ? `<div class="ped__linha"><span>${rot}</span><b>${val}</b></div>` : '');
     const itens = (p.itens || []).map((it) => `<tr>
-        <td class="num"><b>${esc(it.qtd)}×</b></td>
+        <td class="num" style="white-space:nowrap"><b>${esc(it.qtd)} ·</b></td>
         <td><b>${esc(nomeItem(it))}</b>${it.adicionais && it.adicionais.length ? `<div class="ped__sub">+ ${esc(it.adicionais.join(', '))}</div>` : ''}${it.completo ? '<div class="ped__sub">Completo</div>' : ''}${it.sem && it.sem.length && !it.completo ? `<div class="ped__sub ped__sem">SEM: ${esc(it.sem.join(', '))}</div>` : ''}${it.ingredientes && !it.completo && !(it.sem && it.sem.length) ? `<div class="ped__sub">Só com: ${esc(it.ingredientes.join(', '))}</div>` : ''}${it.obs ? `<div class="ped__sub"><i>Preparo: ${esc(it.obs)}</i></div>` : ''}</td>
         <td class="num">${brl(it.subtotal)}</td></tr>`).join('');
     const formas = ps.length > 1 ? ps.map((x) => linha(esc(x.forma), brl(x.valor))).join('') : linha('Forma', esc(p.pagamento));
@@ -1551,11 +1551,11 @@
     }
     if (op.has('itens')) {
       const it = contar(itensDe(ps), (x) => nomeItem(x), (x) => x.qtd);
-      h += T('ITENS VENDIDOS') + (it.map(([k, q]) => `<p class="c-conf">${esc(q)} un. · ${esc(k)}</p>`).join('') || '<p>Nenhum</p>');
+      h += T('ITENS VENDIDOS') + (it.map(([k, q]) => `<p class="c-conf">${esc(q)} · ${esc(k)}</p>`).join('') || '<p>Nenhum</p>');
     }
     if (op.has('adic')) {
       const ad = contar([].concat(...itensDe(ps).map((x) => (x.adicionais || []).map((nome) => ({ nome, q: x.qtd })))), (x) => x.nome, (x) => x.q);
-      h += T('ADICIONAIS') + (ad.map(([k, q]) => `<p class="c-conf">${esc(q)} un. · ${esc(k)}</p>`).join('') || '<p>Nenhum</p>');
+      h += T('ADICIONAIS') + (ad.map(([k, q]) => `<p class="c-conf">${esc(q)} · ${esc(k)}</p>`).join('') || '<p>Nenhum</p>');
     }
     if (op.has('horas') && ps.length) h += T('HORÁRIOS') + L('Primeiro pedido', (umaNoite ? '' : dataBR(ps[0].criado_em).slice(0, 5) + ' ') + horaBR(ps[0].criado_em)) + L('Último pedido', (umaNoite ? '' : dataBR(ps[ps.length - 1].criado_em).slice(0, 5) + ' ') + horaBR(ps[ps.length - 1].criado_em));
     if (op.has('mensal')) { // em aberto: todas as contas de mensalista abertas agora; pago: as que foram pagas no período
@@ -1667,7 +1667,7 @@
       else if (it.ingredientes) sub.push(`<p class="c-sub">SÓ COM: ${esc(it.ingredientes.join(', '))}</p>`);
       if (it.adicionais && it.adicionais.length) it.adicionais.forEach((a) => sub.push(`<p class="c-sub">+ ${esc(a)}</p>`));
       if (it.obs) sub.push(`<p class="c-sub c-obs">Preparo: ${esc(it.obs)}</p>`);
-      return `<div class="c-item"><p class="c-nome"><span class="c-qtd">${esc(it.qtd)} un.</span> · ${esc(nomeItem(it).toUpperCase())}</p>${sub.join('')}${valores ? `<p class="c-preco">${brl(it.subtotal)}</p>` : ''}</div>`;
+      return `<div class="c-item"><p class="c-nome"><span class="c-qtd">${esc(it.qtd)}</span> · ${esc(nomeItem(it).toUpperCase())}</p>${sub.join('')}${valores ? `<p class="c-preco">${brl(it.subtotal)}</p>` : ''}</div>`;
     }).join('');
     const entrega = p.recebimento === 'Entrega';
     return `<p class="c-dest">${NOME_VIA[via].toUpperCase()}</p><p class="c-loja">LEANDRO'S LANCHES</p>
@@ -1697,7 +1697,7 @@
       <p class="c-num">PEDIDO #${esc(p.numero)}</p>${p.alterado ? '<p class="c-alt">PEDIDO ALTERADO</p>' : ''}
       <p class="c-data">${dataBR(p.criado_em)} às ${horaBR(p.criado_em)}</p>
       <hr><p class="c-tit">ENTREGAR PARA</p>${nomeCurto(p)}
-      <hr><p class="c-tit">CONFERIR ITENS</p>${(p.itens || []).map((it) => `<p class="c-conf">${esc(it.qtd)} un. · ${esc(nomeItem(it))}</p>`).join('')}
+      <hr><p class="c-tit">CONFERIR ITENS</p>${(p.itens || []).map((it) => `<p class="c-conf">${esc(it.qtd)} · ${esc(nomeItem(it))}</p>`).join('')}
       ${p.molhos && p.molhos.length ? `<p class="c-conf">Molhos: ${esc(molhosTxt(p))}</p>` : ''}
       <hr>${linhasDesconto(p)}<p class="c-total"><span>TOTAL</span><span>${brl(p.total)}</span></p>
       ${blocoPagamento(p, true)}
@@ -2011,7 +2011,7 @@
     ['Endereço', 'bairro', 'Bairro', (p) => p.bairro || ''],
     ['Endereço', 'ref', 'Ponto de referência', (p) => p.referencia || ''],
     ['Endereço', 'mapa', 'Localização (link do mapa)', (p) => mapa(p)],
-    ['Produtos', 'itens', 'Itens', (p, it) => (it ? nomeItem(it) : (p.itens || []).map((x) => x.qtd + 'x ' + nomeItem(x)).join(' · '))],
+    ['Produtos', 'itens', 'Itens', (p, it) => (it ? nomeItem(it) : (p.itens || []).map((x) => x.qtd + ' · ' + nomeItem(x)).join(' · '))],
     ['Produtos', 'qtd', 'Quantidade', (p, it) => (it ? it.qtd : (p.itens || []).reduce((a, x) => a + x.qtd, 0))],
     ['Produtos', 'adic', 'Adicionais', (p, it) => (it ? (it.adicionais || []).join(', ') : [].concat(...(p.itens || []).map((x) => x.adicionais || [])).join(', '))],
     ['Produtos', 'molhos', 'Molhos', (p) => molhosTxt(p)],
