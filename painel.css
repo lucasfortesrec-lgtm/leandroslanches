@@ -1112,3 +1112,5 @@ input.chave--p::after { width: 20px; height: 20px; }
 .mais-pedidos small { display: none; }
 .mais-pedidos > span:nth-child(2) { flex: none; }
 .mais-pedidos svg { width: 18px; height: 18px; }
+/* Sem o texto ON/OFF nas chaves das permissões, da equipe e do editor do cardápio (fica só a cor) */
+.perms__item input.chave::before, .ed-oculto input.chave::before, input.chave[data-uadmin]::before, input.chave#uAdmin::before { content: none; }
