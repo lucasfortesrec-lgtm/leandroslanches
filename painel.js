@@ -1376,7 +1376,7 @@
   const RESUMO_OP = [
     ['fat', 'Valor bruto, descontos e líquido'], ['qtd', 'Quantidade de pedidos'], ['ticket', 'Ticket médio'],
     ['formas', 'Quanto entrou em cada forma de pagamento'], ['dinheiro', 'Dinheiro: recebido e troco'], ['desc', 'Descontos dados'],
-    ['receb', 'Como o cliente recebeu (entrega, retirada, mesa…)'], ['origem', 'Onde o pedido foi feito (site ou painel)'], ['itens', 'Itens vendidos'], ['adic', 'Adicionais vendidos'],
+    ['receb', 'Como o cliente recebeu (entrega, retirada, mesa…)'], ['origem', 'Onde o pedido foi feito (site ou painel)'], ['entregas', 'Entregas: quantidade e taxas de entrega'], ['itens', 'Itens vendidos'], ['adic', 'Adicionais vendidos'],
     ['horas', 'Primeiro e último pedido'], ['abertas', 'Pedidos ainda em aberto'], ['mensal', 'Mensalistas: em aberto e pago'], ['lista', 'Lista dos pedidos']
   ];
   const RES_KEY = 'll_resumo_op';
@@ -1440,6 +1440,13 @@
       h += T('COMO O CLIENTE RECEBEU');
       const rc = [...new Set(ps.map((p) => p.recebimento || 'Outro'))].sort((x, y) => ['Entrega', 'Retirada', 'Mesa'].indexOf(x) - ['Entrega', 'Retirada', 'Mesa'].indexOf(y));
       h += rc.map((k) => { const l = ps.filter((p) => (p.recebimento || 'Outro') === k); return L(k + ' (' + l.length + ')', brl(l.reduce((s, p) => s + n0(p.total), 0))); }).join('') || L('Sem vendas', '—');
+    }
+    if (op.has('entregas')) {
+      const en = ps.filter((p) => p.recebimento === 'Entrega'), tx = en.reduce((s, p) => s + n0(p.taxa_entrega), 0), comTx = en.filter((p) => n0(p.taxa_entrega) > 0);
+      h += T('ENTREGAS') + L('Entregas feitas', en.length) + L('Total das taxas', brl(tx))
+        + (comTx.length ? L('Média por entrega', brl(tx / comTx.length)) : '')
+        + (en.length - comTx.length ? L('Sem taxa informada', en.length - comTx.length) : '')
+        + L('Valor dos pedidos (com a taxa)', brl(en.reduce((s, p) => s + n0(p.total), 0)));
     }
     if (op.has('origem')) {
       h += T('ONDE O PEDIDO FOI FEITO');
