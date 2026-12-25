@@ -1017,3 +1017,22 @@ body.sem-zerar [data-perm="zerar"], body.sem-cancelar [data-perm="cancelar"] { d
 .cfg-aviso textarea { min-height: 64px; resize: vertical; }
 .cfg-aviso__perg { margin: 0 0 6px; font-weight: 800; }
 .cfg-aviso__acoes { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+/* Aviso no site: campos à esquerda, simulação ao lado (no celular, embaixo) */
+.cfg-aviso__lados { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 22px; align-items: start; }
+.cfg-aviso__campos { display: grid; gap: 14px; }
+.cfg-aviso__campos .cfg-aviso__g2 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.cfg-aviso__prev { position: sticky; top: 12px; background: #2A2A2A; border-radius: 18px; padding: 14px; }
+.cfg-aviso__prevtit { margin: 0 0 10px; color: #FFAA01; font-weight: 900; font-size: 14px; }
+.cfg-aviso__prevtit small { display: block; color: #CFCFCF; font-weight: 600; font-size: 12px; margin-top: 2px; }
+.cfg-aviso__prev .av { width: 100%; box-shadow: none; }
+.cfg-aviso__prev [data-avcampo]:hover { outline: 2px dashed #1F6FEB; outline-offset: 3px; }
+@media (max-width: 900px) { .cfg-aviso__lados { grid-template-columns: 1fr; } .cfg-aviso__prev { position: static; max-width: 420px; } }
+/* Aviso no site (editar direto na janela) */
+.cfg-aviso__lados { grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); }
+.cfg-aviso__janela { background: #2A2A2A; border-radius: 18px; padding: 14px; }
+.cfg-aviso__janela .av { width: 100%; box-shadow: none; }
+.cfg-aviso__opcoes { display: grid; gap: 16px; align-content: start; }
+.cfg-aviso__opcoes .cfg-aviso__acoes { justify-content: flex-start; }
+.cfg-aviso input.av-ed, .cfg-aviso textarea.av-ed { min-height: 0; box-shadow: none; }
+@media (max-width: 900px) { .cfg-aviso__lados { grid-template-columns: 1fr; } .cfg-aviso__janela { max-width: 440px; } }
+.cfg-aviso textarea.av-ed { resize: none; }

@@ -2325,7 +2325,7 @@
     const { data: pu } = await sb.rpc('permissoes_usuarios');
     const { data: avRow } = await sb.from('aviso_site').select('*').eq('id', true).maybeSingle();
     let avSalvo = avRow || {};
-    const AV = Object.assign({ ativo: false, selo: 'Aviso', titulo: '', destaque: '', mensagem: '', inicio: null, fim: null, frequencia: 'visita' }, avRow || {});
+    const AV = Object.assign({ ativo: false, selo: 'Aviso', titulo: '', titulo_grande: '', destaque: '', destaque_pequeno: '', mensagem: '', mensagem_grande: '', inicio: null, fim: null, frequencia: 'visita' }, avRow || {});
     const permsUsu = new Map((pu || []).filter((x) => x.permissoes).map((x) => [x.user_id, x.permissoes]));
     const comSenha = new Set(idsSenha || []);
     const dataHora = (iso) => (iso ? dataBR(iso) + ' ' + horaBR(iso) : '');
@@ -2333,19 +2333,18 @@
       <div class="card cfg-cardapio"><div><h2>Cardápio</h2><p>Mude nomes, descrições, preços, opções e fotos dos itens, esconda o que acabou ou crie itens novos. As mudanças aparecem no site ao publicar.</p></div>
         <a class="btn btn--amarelo" href="#/cardapio">${svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>')}Editar cardápio</a></div>
       <form class="card cfg-aviso" id="formAviso">
-        <div><h2>Aviso no site</h2><p class="cfg-aviso__d">Uma janela que abre para o cliente quando ele entra no site: férias, fim de ano, horário diferente, promoções…</p></div>
-        <span class="cfg-aviso__st" id="avStatus"></span>
-        <div class="pilulas" role="group" aria-label="Aviso ligado ou desligado"><button type="button" class="pilula" data-avlig="1">Ligado</button><button type="button" class="pilula" data-avlig="0">Desligado</button></div>
-        <div class="cfg-aviso__g2">
-          <label class="campo">Selo <small>(a faixa preta de cima)</small><input id="avSelo" maxlength="60" autocomplete="off" data-livre value="${esc(AV.selo)}"></label>
-          <label class="campo">Título <small>(a última linha sai grande)</small><textarea data-livre id="avTitulo" maxlength="120" rows="2">${esc(AV.titulo)}</textarea></label>
-          <label class="campo">Destaque <small>(o quadro preto, opcional; a 1ª linha sai grande)</small><textarea data-livre id="avDestaque" maxlength="120" rows="2">${esc(AV.destaque)}</textarea></label>
-          <label class="campo">Mensagem final <small>(a última linha sai grande)</small><textarea data-livre id="avMensagem" maxlength="600" rows="2">${esc(AV.mensagem)}</textarea></label>
-          <label class="campo">Mostrar a partir de <small>(opcional)</small><input type="date" id="avInicio" value="${esc(AV.inicio || '')}"></label>
-          <label class="campo">Parar de mostrar em <small>(opcional, último dia que aparece; depois some sozinho)</small><input type="date" id="avFim" value="${esc(AV.fim || '')}"></label>
+        <div><h2>Aviso no site</h2><p class="cfg-aviso__d">Uma janela que abre para o cliente quando ele entra no site: férias, fim de ano, horário diferente, promoções… Escreva direto na janela: toque em cada parte para mudar o texto. O que ficar vazio não aparece para o cliente.</p></div>
+        <div class="cfg-aviso__lados">
+          <div class="cfg-aviso__janela" id="avEditor"></div>
+          <div class="cfg-aviso__opcoes">
+            <span class="cfg-aviso__st" id="avStatus"></span>
+            <div><p class="cfg-aviso__perg">Aviso no site</p><div class="pilulas" role="group" aria-label="Aviso ligado ou desligado"><button type="button" class="pilula" data-avlig="1">Ligado</button><button type="button" class="pilula" data-avlig="0">Desligado</button></div></div>
+            <label class="campo">Mostrar a partir de <small>(opcional)</small><input type="date" id="avInicio" value="${esc(AV.inicio || '')}"></label>
+            <label class="campo">Parar de mostrar em <small>(opcional, último dia que aparece; depois some sozinho)</small><input type="date" id="avFim" value="${esc(AV.fim || '')}"></label>
+            <div><p class="cfg-aviso__perg">Quantas vezes o cliente vê</p><div class="pilulas" role="group" aria-label="Quantas vezes o cliente vê"><button type="button" class="pilula" data-avfreq="visita">Uma vez por visita</button><button type="button" class="pilula" data-avfreq="sempre">Toda vez que abrir o site</button></div></div>
+            <div class="cfg-aviso__acoes"><button type="button" class="btn" id="avVer">Ver em tela cheia</button><button class="btn btn--amarelo" id="avSalvar">Salvar e publicar no site</button></div>
+          </div>
         </div>
-        <div><p class="cfg-aviso__perg">Quantas vezes o cliente vê</p><div class="pilulas" role="group" aria-label="Quantas vezes o cliente vê"><button type="button" class="pilula" data-avfreq="visita">Uma vez por visita</button><button type="button" class="pilula" data-avfreq="sempre">Toda vez que abrir o site</button></div></div>
-        <div class="cfg-aviso__acoes"><button type="button" class="btn" id="avVer">Ver como fica</button><button class="btn btn--amarelo" id="avSalvar">Salvar e publicar no site</button></div>
       </form>
       <form class="card perms" id="formPerms">
         <h2>O que o usuário comum pode ver e fazer</h2>
@@ -2443,8 +2442,22 @@
       const u = usuarios.find((x) => x.user_id === alvo);
       aviso(alvo ? `Permissões de ${u ? u.nome : 'este usuário'} salvas. Ele já vê assim ao abrir ou atualizar o painel.` : 'Permissões padrão salvas. Os usuários comuns já veem assim ao abrir ou atualizar o painel.', 'ok');
     });
-    // Aviso no site: o que está na tela (ainda não salvo) e o selo de situação
-    const avDados = () => ({ ativo: AV.ativo, frequencia: AV.frequencia, selo: $('#avSelo').value.trim(), titulo: $('#avTitulo').value.trim(), destaque: $('#avDestaque').value.trim(), mensagem: $('#avMensagem').value.trim(), inicio: $('#avInicio').value || null, fim: $('#avFim').value || null });
+    // Aviso no site: o texto é escrito direto na janela (igual o cliente vê); ao lado só datas, ligar e quantas vezes
+    $('#avEditor').innerHTML = window.avisoSiteEditor ? window.avisoSiteEditor(AV) : '<p>Recarregue a página para editar o aviso.</p>';
+    const vv = (id) => ($('#' + id) ? $('#' + id).value.trim() : '');
+    const avDados = () => ({ ativo: AV.ativo, frequencia: AV.frequencia, selo: vv('avSelo'), titulo: vv('avT1'), titulo_grande: vv('avT2'), destaque: vv('avD1'), destaque_pequeno: vv('avD2'), mensagem: vv('avM1'), mensagem_grande: vv('avM2'), inicio: $('#avInicio').value || null, fim: $('#avFim').value || null });
+    const temTexto = (d) => [d.titulo, d.titulo_grande, d.destaque, d.destaque_pequeno, d.mensagem, d.mensagem_grande].some(Boolean);
+    // As linhas grandes diminuem a letra para caber na largura da janela; a mensagem cresce para baixo
+    const caber = (el) => {
+      if (!el) return;
+      if (el.tagName === 'TEXTAREA') { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; return; }
+      el.style.fontSize = '';
+      let t = parseFloat(getComputedStyle(el).fontSize);
+      while (el.scrollWidth > el.clientWidth + 1 && t > 14) { t -= 1; el.style.fontSize = t + 'px'; }
+    };
+    const edIds = ['avSelo', 'avT1', 'avT2', 'avD1', 'avD2', 'avM1', 'avM2'];
+    edIds.forEach((id) => { const el = $('#' + id); if (!el) return; el.addEventListener('input', () => caber(el)); });
+    requestAnimationFrame(() => edIds.forEach((id) => caber($('#' + id))));
     const diaBR = (d) => d.split('-').reverse().slice(0, 2).join('/');
     const avPintar = () => {
       document.querySelectorAll('[data-avlig]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.avlig === '1') === !!AV.ativo)));
@@ -2463,20 +2476,19 @@
     document.querySelectorAll('[data-avfreq]').forEach((b) => b.addEventListener('click', () => { AV.frequencia = b.dataset.avfreq; avPintar(); }));
     $('#avVer').addEventListener('click', () => {
       const d = avDados();
-      if (!d.titulo && !d.destaque && !d.mensagem) return aviso('Escreva o título, o destaque ou a mensagem para ver como fica.');
+      if (!temTexto(d)) return aviso('Escreva o aviso na janela para ver como fica.');
       if (window.mostrarAvisoSite) window.mostrarAvisoSite(d);
     });
     $('#formAviso').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const d = avDados();
-      if (d.ativo && !d.titulo && !d.destaque && !d.mensagem) return aviso('Escreva o título, o destaque ou a mensagem do aviso antes de ligar.');
+      if (d.ativo && !temTexto(d)) return aviso('Escreva o aviso na janela antes de ligar.');
       if (d.inicio && d.fim && d.fim < d.inicio) return aviso('A data de parar de mostrar é antes da data de começar.');
       const bt = $('#avSalvar'); bt.disabled = true; bt.textContent = 'Salvando…';
       const { data: salvo, error } = await sb.from('aviso_site').update(Object.assign({}, d, { atualizado_em: new Date().toISOString() })).eq('id', true).select().maybeSingle();
       bt.disabled = false; bt.textContent = 'Salvar e publicar no site';
       if (error || !salvo) return aviso('Não foi possível salvar o aviso: ' + (error ? error.message : 'sem permissão'));
-      avSalvo = salvo;
-      AV.ativo = salvo.ativo; avPintar();
+      avSalvo = salvo; AV.ativo = salvo.ativo; avPintar();
       aviso(!salvo.ativo ? 'Aviso salvo e desligado. Ele não aparece no site.' : window.avisoValendo(salvo) ? 'Aviso publicado. Quem abrir o site agora já vê.' : 'Aviso salvo. Ele aparece no site nas datas escolhidas.', 'ok');
     });
     $('#formVirada').addEventListener('submit', async (ev) => {
