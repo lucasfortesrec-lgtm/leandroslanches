@@ -366,6 +366,7 @@
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }
   // Chave do cliente: o telefone; sem telefone, o nome (NÃO INFORMADO sem telefone fica tudo junto)
+  const tituloTxt = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim().split(' ').map((w, i) => (i && /^(de|da|do|das|dos|e|di|du|del)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
   const nomeChave = (n) => semAcento(n).replace(/\s+/g, ' ').trim();
   const temNome = (n) => { const k = nomeChave(n); return !!k && k !== 'nao informado'; };
   const chaveNome = (n) => 'n-' + nomeChave(n).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -534,7 +535,10 @@
     const horasCont = contar(lista, (p) => horaNum(p.criado_em));
     const horas = [19, 20, 21, 22, 23, 0].map((h) => [h + 'h', (horasCont.find((x) => x[0] === h) || [0, 0])[1]]);
     const pags = contar([].concat(...lista.map(formasDe)), (f) => f).map(([k, v]) => [k, Math.round(v / (lista.length || 1) * 100)]);
-    const bairros = contar(lista.filter((p) => p.bairro), (p) => p.bairro.trim()).slice(0, 8);
+    // Bairro escrito de jeitos diferentes (maiúscula, acento) conta como um só, com a grafia mais usada
+    const grafia = new Map();
+    lista.forEach((p) => { if (!p.bairro) return; const k = nomeChave(p.bairro), g = grafia.get(k) || new Map(), t = tituloTxt(p.bairro); g.set(t, (g.get(t) || 0) + 1); grafia.set(k, g); });
+    const bairros = contar(lista.filter((p) => p.bairro), (p) => { const g = [...grafia.get(nomeChave(p.bairro))].sort((a, b) => b[1] - a[1]); return g[0][0]; }).slice(0, 8);
     const receb = contar(lista, (p) => p.recebimento).map(([k, v]) => [k, Math.round(v / (lista.length || 1) * 100)]);
     const origens = contar(lista, (p) => (p.origem === 'balcao' ? 'Feito no balcão' : 'Feito pelo site')).map(([k, v]) => [k, Math.round(v / (lista.length || 1) * 100)]);
     const molhos = contar([].concat(...lista.filter((p) => p.origem === 'site').map((p) => p.molhos || [])), (m) => m)
@@ -744,7 +748,7 @@
         <button type="button" class="trava__x" aria-label="Fechar">✕</button>
         <h2 id="cliTit">Editar cliente</h2>
         <div class="cli-modal__grade">
-          ${campo('cliNome', 'Nome', c.nome === 'NÃO INFORMADO' ? '' : c.nome, 'maxlength="120" placeholder="NÃO INFORMADO"')}
+          ${campo('cliNome', 'Nome', c.nome === 'NÃO INFORMADO' ? '' : c.nome, 'maxlength="120" placeholder="NÃO INFORMADO" data-titulo')}
           ${campo('cliTel', 'Telefone / WhatsApp', mascaraTelP(c.tel), 'inputmode="numeric" placeholder="(48) 99999-9999"')}
         </div>
         <p class="cli-modal__sub">Endereço <small>(fica como o endereço atual do cliente)</small></p>
@@ -754,7 +758,7 @@
           ${campo('cliRua', 'Rua', e.rua, 'maxlength="200"')}
           ${campo('cliNum', 'Número', e.numero_end, 'maxlength="20"')}
           ${campo('cliComp', 'Complemento', e.complemento, 'maxlength="120"')}
-          ${campo('cliBairro', 'Bairro', e.bairro, 'maxlength="120"')}
+          ${campo('cliBairro', 'Bairro', e.bairro, 'maxlength="120" data-titulo')}
           ${campo('cliRef', 'Ponto de referência', e.referencia, 'maxlength="200"')}
         </div>
         <p class="trava__erro" id="cliErro" role="alert" hidden></p>
@@ -2149,7 +2153,7 @@
 (() => {
   const FORA = /^(email|password|number|date|datetime-local|time|month|week|url|hidden|checkbox|radio|range|color|file)$/;
   const caixaAlta = (el) => (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !FORA.test(el.type)))
-    && !el.readOnly && el.inputMode !== 'numeric' && el.inputMode !== 'decimal' && !el.hasAttribute('data-dinheiro') && !el.hasAttribute('data-livre');
+    && !el.readOnly && el.inputMode !== 'numeric' && el.inputMode !== 'decimal' && !el.hasAttribute('data-dinheiro') && !el.hasAttribute('data-livre') && !el.hasAttribute('data-titulo');
   document.addEventListener('input', (e) => {
     const el = e.target;
     if (e.isComposing || !el || !caixaAlta(el)) return;
@@ -2158,6 +2162,14 @@
     let a = null, b = null; try { a = el.selectionStart; b = el.selectionEnd; } catch (_) {}
     el.value = up;
     if (a != null) try { el.setSelectionRange(a, b); } catch (_) {}
+  }, true);
+  // Nome e bairro: só a inicial de cada palavra maiúscula ("joão DA silva" -> "João da Silva"), ao sair do campo
+  const titulo = (t) => t.toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ').trim().split(' ').map((w, i) => (i && /^(de|da|do|das|dos|e|di|du|del)$/.test(w) ? w : w.charAt(0).toLocaleUpperCase('pt-BR') + w.slice(1))).join(' ');
+  document.addEventListener('focusout', (e) => {
+    const el = e.target;
+    if (!el || !el.hasAttribute || !el.hasAttribute('data-titulo') || !el.value.trim()) return;
+    const v = titulo(el.value);
+    if (v !== el.value) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
   }, true);
 })();
 

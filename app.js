@@ -1035,7 +1035,7 @@
 (() => {
   const FORA = /^(email|password|number|date|datetime-local|time|month|week|url|hidden|checkbox|radio|range|color|file)$/;
   const caixaAlta = (el) => (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !FORA.test(el.type)))
-    && !el.readOnly && el.inputMode !== 'numeric' && el.inputMode !== 'decimal' && !el.hasAttribute('data-dinheiro') && !el.hasAttribute('data-livre');
+    && !el.readOnly && el.inputMode !== 'numeric' && el.inputMode !== 'decimal' && !el.hasAttribute('data-dinheiro') && !el.hasAttribute('data-livre') && !el.hasAttribute('data-titulo');
   document.addEventListener('input', (e) => {
     const el = e.target;
     if (e.isComposing || !el || !caixaAlta(el)) return;
@@ -1044,6 +1044,14 @@
     let a = null, b = null; try { a = el.selectionStart; b = el.selectionEnd; } catch (_) {}
     el.value = up;
     if (a != null) try { el.setSelectionRange(a, b); } catch (_) {}
+  }, true);
+  // Nome e bairro: só a inicial de cada palavra maiúscula ("joão DA silva" -> "João da Silva"), ao sair do campo
+  const titulo = (t) => t.toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ').trim().split(' ').map((w, i) => (i && /^(de|da|do|das|dos|e|di|du|del)$/.test(w) ? w : w.charAt(0).toLocaleUpperCase('pt-BR') + w.slice(1))).join(' ');
+  document.addEventListener('focusout', (e) => {
+    const el = e.target;
+    if (!el || !el.hasAttribute || !el.hasAttribute('data-titulo') || !el.value.trim()) return;
+    const v = titulo(el.value);
+    if (v !== el.value) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
   }, true);
 })();
 
