@@ -368,12 +368,29 @@
     lista.forEach((x) => { const k = chave(x); if (k == null || k === '') return; m.set(k, (m.get(k) || 0) + (peso ? peso(x) : 1)); });
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }
+  // Chave do cliente: o telefone; sem telefone, o nome (NÃO INFORMADO sem telefone fica tudo junto)
+  const nomeChave = (n) => semAcento(n).replace(/\s+/g, ' ').trim();
+  const temNome = (n) => { const k = nomeChave(n); return !!k && k !== 'nao informado'; };
+  const chaveNome = (n) => 'n-' + nomeChave(n).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const semTel = (k) => !/^\d+$/.test(k);
+  function chavesClientes(lista) {
+    // Pedido sem telefone cujo nome completo bate com UM único cliente com telefone: é a mesma pessoa
+    const tels = new Map();
+    lista.forEach((p) => { const t = chaveTel(p.cliente_tel), k = nomeChave(p.cliente_nome); if (t && temNome(p.cliente_nome)) { if (!tels.has(k)) tels.set(k, new Set()); tels.get(k).add(t); } });
+    return (p) => {
+      const t = chaveTel(p.cliente_tel);
+      if (t) return t;
+      if (!temNome(p.cliente_nome)) return 'sem-telefone';
+      const k = nomeChave(p.cliente_nome), achou = tels.get(k);
+      return k.includes(' ') && achou && achou.size === 1 ? [...achou][0] : chaveNome(p.cliente_nome);
+    };
+  }
   function clientesDe(lista) {
-    const m = new Map();
+    const m = new Map(), chave = chavesClientes(lista);
     lista.slice().sort((a, b) => a.criado_em.localeCompare(b.criado_em)).forEach((p) => {
-      const k = chaveTel(p.cliente_tel) || 'sem-telefone'; // sem telefone: todos juntos como NÃO INFORMADO
+      const k = chave(p);
       const c = m.get(k) || { tel: k, nome: '', pedidos: [], gasto: 0 };
-      c.nome = k === 'sem-telefone' ? 'NÃO INFORMADO' : (p.cliente_nome || c.nome); c.pedidos.push(p); c.gasto += n0(p.total);
+      c.nome = k === 'sem-telefone' ? 'NÃO INFORMADO' : (temNome(p.cliente_nome) ? p.cliente_nome : c.nome || 'NÃO INFORMADO'); c.pedidos.push(p); c.gasto += n0(p.total);
       if (p.bairro) c.bairro = p.bairro;
       if (p.rua) c.ultimoEnd = p;
       m.set(k, c);
@@ -576,7 +593,7 @@
   function tabelaClientes(cs) {
     if (!cs.length) return '<p class="vazio">Nenhum cliente no período.</p>';
     return `<div class="tabela-box"><table><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Bairro</th><th class="num">Pedidos</th>${podeVer() ? '<th class="num">Total gasto</th>' : ''}<th>Mais pede</th><th>Último pedido</th><th class="num">Dias sem pedir</th></tr></thead><tbody>` +
-      cs.map((c) => `<tr><td><a href="#/cliente/${c.tel}"><b>${esc(c.nome || 'NÃO INFORMADO')}</b></a></td><td style="white-space:nowrap">${c.tel === 'sem-telefone' ? '—' : esc(telFmt(c.tel))}</td><td>${esc(c.bairro || '—')}</td><td class="num"><b>${c.qtd}</b></td>${podeVer() ? `<td class="num">${liberado() ? brl(c.gasto) : 'R$ ••••'}</td>` : ''}<td>${esc(c.fav)}</td><td>${dataBR(c.ultimo)}</td><td class="num">${semPedir(c.ultimo)}</td></tr>`).join('') +
+      cs.map((c) => `<tr><td><a href="#/cliente/${c.tel}"><b>${esc(c.nome || 'NÃO INFORMADO')}</b></a></td><td style="white-space:nowrap">${semTel(c.tel) ? '—' : esc(telFmt(c.tel))}</td><td>${esc(c.bairro || '—')}</td><td class="num"><b>${c.qtd}</b></td>${podeVer() ? `<td class="num">${liberado() ? brl(c.gasto) : 'R$ ••••'}</td>` : ''}<td>${esc(c.fav)}</td><td>${dataBR(c.ultimo)}</td><td class="num">${semPedir(c.ultimo)}</td></tr>`).join('') +
       '</tbody></table></div>';
   }
 
@@ -604,7 +621,8 @@
 
   async function telaCliente(tel) {
     carregando();
-    const c = clientesDe(await comMensalistas(await carregar('tudo'))).find((x) => x.tel === tel);
+    const todosCli = clientesDe(await comMensalistas(await carregar('tudo')));
+    const c = todosCli.find((x) => x.tel === tel) || (tel.startsWith('n-') ? todosCli.find((x) => chaveNome(x.nome) === tel) : null);
     if (!c) { C().innerHTML = `<div class="card"><h2>${souAdmin ? 'Cliente não encontrado' : 'Nenhum pedido deste cliente hoje'}</h2><a href="#/clientes">← Voltar</a></div>`; return; }
     const ps = c.pedidos.slice().reverse();
     const intervalo = c.qtd > 1 ? Math.round((new Date(c.ultimo) - new Date(c.primeiro)) / 864e5 / (c.qtd - 1)) : null;
@@ -625,9 +643,9 @@
       <a href="#/clientes" style="font-weight:800">← Clientes</a>
       <div class="card card--preto" style="background:#141414;color:#FFF;display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px;align-items:center">
         <div><h1 style="margin:0;font-size:26px">${esc(c.nome || 'Sem nome')}</h1>
-          <p style="margin:4px 0 0;color:#D6D6D6">${c.tel === 'sem-telefone' ? 'Pedidos sem nome e sem telefone' : esc(telFmt(c.tel))}${e ? ' · ' + esc(endereco(e)) : ''}</p>
+          <p style="margin:4px 0 0;color:#D6D6D6">${c.tel === 'sem-telefone' ? 'Pedidos sem nome e sem telefone' : semTel(c.tel) ? 'Sem telefone' : esc(telFmt(c.tel))}${e ? ' · ' + esc(endereco(e)) : ''}</p>
           <p style="margin:4px 0 0;color:#FFAA01;font-size:13px">${souAdmin ? 'Cliente desde ' + dataBR(c.primeiro) : 'Pedidos de hoje'}</p></div>
-        <div class="pilulas">${souAdmin && c.tel !== 'sem-telefone' ? '<button type="button" class="btn" id="cliEditar">Editar</button>' : ''}${e ? `<a class="btn" href="${esc(mapa(e))}" target="_blank" rel="noopener">Ver no mapa</a>` : ''}${c.tel === 'sem-telefone' ? '' : `<a class="btn btn--amarelo" href="https://wa.me/55${c.tel}" target="_blank" rel="noopener">Chamar no WhatsApp</a>`}</div>
+        <div class="pilulas">${souAdmin && c.tel !== 'sem-telefone' ? '<button type="button" class="btn" id="cliEditar">Editar</button><button type="button" class="btn" id="cliJuntar">Juntar com outro cliente</button>' : ''}${e ? `<a class="btn" href="${esc(mapa(e))}" target="_blank" rel="noopener">Ver no mapa</a>` : ''}${semTel(c.tel) ? '' : `<a class="btn btn--amarelo" href="https://wa.me/55${c.tel}" target="_blank" rel="noopener">Chamar no WhatsApp</a>`}</div>
       </div>
       <div class="grade grade--kpi" style="--min:170px">
         <div class="card"><div class="kpi__nome">Pedidos</div><div class="kpi__valor">${c.qtd}</div></div>
@@ -644,9 +662,69 @@
       <div class="card"><h2>Histórico de pedidos</h2>${tabelaPedidos(ps)}</div>`;
     const ed = $('#cliEditar');
     if (ed) ed.addEventListener('click', async () => {
-      const abertos = (await carregarAbertos()).filter((p) => chaveTel(p.cliente_tel) === c.tel);
+      const ids = new Set(c.pedidos.map((p) => p.id));
+      const abertos = (await carregarAbertos()).filter((p) => !ids.has(p.id) && chaveTel(p.cliente_tel) === c.tel);
       editarCliente(c, abertos);
     });
+    const jt = $('#cliJuntar');
+    if (jt) jt.addEventListener('click', () => juntarCliente(c, todosCli.filter((x) => x.tel !== c.tel && x.tel !== 'sem-telefone')));
+  }
+
+  // ---------- Juntar clientes repetidos (só administrador): os pedidos de um passam para o outro ----------
+  function juntarCliente(c, outros) {
+    if ($('#cliModal')) return;
+    const ult8 = (t) => (semTel(t) ? '' : t.slice(-8));
+    const parecido = (x) => {
+      const a = nomeChave(c.nome).split(' '), b = nomeChave(x.nome).split(' ');
+      let n = 0;
+      if (a[0] && a[0] === b[0]) n += 2;
+      n += a.slice(1).filter((w) => w.length > 2 && b.includes(w)).length;
+      if (ult8(c.tel) && ult8(x.tel)) { const d = [...ult8(c.tel)].filter((ch, i) => ch !== ult8(x.tel)[i]).length; if (d <= 2) n += 3; }
+      if (c.bairro && x.bairro && nomeChave(c.bairro) === nomeChave(x.bairro)) n += 1;
+      return n;
+    };
+    const lista = outros.map((x) => ({ x, n: parecido(x) })).sort((a, b) => b.n - a.n || b.x.qtd - a.x.qtd);
+    const fundo = document.createElement('div');
+    fundo.className = 'trava'; fundo.id = 'cliModal';
+    fundo.innerHTML = `<div class="trava__card cli-modal" role="dialog" aria-modal="true" aria-labelledby="jtTit">
+        <button type="button" class="trava__x" aria-label="Fechar">✕</button>
+        <h2 id="jtTit">Juntar ${esc(c.nome)}</h2>
+        <p class="jt__ajuda">Use quando a mesma pessoa aparece duas vezes (telefone diferente, nome incompleto ou escrito de outro jeito). Escolha com qual cliente juntar: os ${c.qtd} ${c.qtd === 1 ? 'pedido passa' : 'pedidos passam'} para o nome e o telefone dele.</p>
+        <label class="busca jt__busca"><span class="sr">Pesquisar cliente</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" id="jtBusca" placeholder="Nome, telefone ou bairro" autocomplete="off"></label>
+        <div class="jt__lista" id="jtLista"></div>
+        <div id="jtConfirma" hidden></div>
+        <p class="trava__erro" id="jtErro" role="alert" hidden></p>
+      </div>`;
+    document.body.appendChild(fundo);
+    const tecla = (ev) => { if (ev.key === 'Escape') fechar(); };
+    const fechar = () => { fundo.remove(); document.removeEventListener('keydown', tecla); window.removeEventListener('hashchange', fechar); };
+    document.addEventListener('keydown', tecla); window.addEventListener('hashchange', fechar);
+    fundo.addEventListener('click', (ev) => { if (ev.target === fundo || ev.target.closest('.trava__x')) fechar(); });
+    const linha = (x, sug) => `<button type="button" class="jt__item" data-jt="${esc(x.tel)}"><span><b>${esc(x.nome)}</b>${sug ? '<em>parecido</em>' : ''}<small>${semTel(x.tel) ? 'sem telefone' : esc(telFmt(x.tel))}${x.bairro ? ' · ' + esc(x.bairro) : ''}</small></span><span class="jt__qtd">${x.qtd} ${x.qtd === 1 ? 'pedido' : 'pedidos'}<small>último ${dataBR(x.ultimo)}</small></span></button>`;
+    const desenhar = () => {
+      const q = semAcento($('#jtBusca').value).trim(), qd = q.replace(/\D/g, '');
+      const vis = lista.filter(({ x }) => !q || semAcento(x.nome).includes(q) || semAcento(x.bairro).includes(q) || (qd.length >= 3 && x.tel.includes(qd)));
+      $('#jtLista').innerHTML = vis.slice(0, 40).map(({ x, n }) => linha(x, n >= 2)).join('') || '<p class="vazio">Nenhum cliente encontrado.</p>';
+    };
+    $('#jtBusca').addEventListener('input', desenhar);
+    $('#jtLista').addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-jt]'); if (!b) return;
+      const alvo = outros.find((x) => x.tel === b.dataset.jt); if (!alvo) return;
+      $('#jtLista').hidden = true; fundo.querySelector('.jt__busca').hidden = true; fundo.querySelector('.jt__ajuda').hidden = true;
+      const box = $('#jtConfirma'); box.hidden = false;
+      box.innerHTML = `<div class="jt__par"><div><small>Este</small><b>${esc(c.nome)}</b><span>${semTel(c.tel) ? 'sem telefone' : esc(telFmt(c.tel))} · ${c.qtd} ${c.qtd === 1 ? 'pedido' : 'pedidos'}</span></div><i aria-hidden="true">→</i><div><small>Fica como</small><b>${esc(alvo.nome)}</b><span>${semTel(alvo.tel) ? 'sem telefone' : esc(telFmt(alvo.tel))} · ${alvo.qtd} ${alvo.qtd === 1 ? 'pedido' : 'pedidos'}</span></div></div>
+        <p class="jt__ajuda">Depois de juntar, fica um cliente só com ${c.qtd + alvo.qtd} pedidos, no nome e telefone de <b>${esc(alvo.nome)}</b>. Os pedidos e valores não mudam.</p>
+        <div class="pilulas acoes-lados"><button type="button" class="btn" id="jtVoltar">Voltar</button><button type="button" class="btn btn--amarelo" id="jtSim">Juntar os clientes</button></div>`;
+      $('#jtVoltar').addEventListener('click', () => { box.hidden = true; $('#jtLista').hidden = false; fundo.querySelector('.jt__busca').hidden = false; fundo.querySelector('.jt__ajuda').hidden = false; });
+      $('#jtSim').addEventListener('click', async (e2) => {
+        e2.target.disabled = true; e2.target.textContent = 'Juntando…';
+        const { error } = await sb.from('pedidos').update({ cliente_nome: alvo.nome, cliente_tel: semTel(alvo.tel) ? null : alvo.tel }).in('id', c.pedidos.map((p) => p.id));
+        if (error) { e2.target.disabled = false; e2.target.textContent = 'Juntar os clientes'; $('#jtErro').textContent = 'Não foi possível juntar: ' + error.message; $('#jtErro').hidden = false; return; }
+        cache = {}; fechar(); aviso('Clientes juntados: ' + alvo.nome + '.');
+        location.hash = '#/cliente/' + alvo.tel;
+      });
+    });
+    desenhar(); $('#jtBusca').focus();
   }
 
   // ---------- Editar ou excluir um cliente (só administrador). O cliente existe a partir dos pedidos dele. ----------
@@ -726,7 +804,7 @@
         if (r.error) throw r.error;
       } catch (e2) { b.disabled = false; b.textContent = 'Salvar alterações'; return erro('Não foi possível salvar: ' + (e2.message || e2)); }
       cache = {}; fechar(); aviso('Cliente atualizado.');
-      location.hash = tel ? '#/cliente/' + chaveTel(tel) : '#/clientes'; // sem telefone: entra no grupo NÃO INFORMADO
+      location.hash = tel ? '#/cliente/' + chaveTel(tel) : temNome($('#cliNome').value) ? '#/cliente/' + chaveNome($('#cliNome').value) : '#/clientes'; // sem nome e sem telefone: grupo NÃO INFORMADO
       rotear();
     });
     $('#cliExcluir').addEventListener('click', () => {

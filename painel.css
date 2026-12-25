@@ -732,3 +732,24 @@ td.oculto { color: #8A867C; letter-spacing: .06em; }
 .cmd__topo--num { flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 6px; }
 .cmd__topo--num .cmd__num { flex: 1 0 100%; white-space: nowrap; }
 .cmd__topo--num .tag, .cmd--pendente .cmd__topo--num .tag--aberta { margin-left: 0; }
+
+/* Juntar clientes repetidos */
+.jt__ajuda { margin: 0; font-size: 14px; color: var(--texto2); text-align: left; }
+.jt__busca { margin: 4px 0 0; }
+.jt__lista { display: grid; gap: 8px; max-height: min(52vh, 440px); overflow: auto; padding: 2px; }
+.jt__item { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 2px solid var(--borda); border-radius: 12px; background: #fff; text-align: left; font: inherit; color: var(--preto); cursor: pointer; }
+.jt__item:hover, .jt__item:focus-visible { border-color: var(--preto); background: #FFF6DB; }
+.jt__item span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.jt__item b { font-size: 15px; }
+.jt__item em { align-self: flex-start; font-style: normal; font-size: 11px; font-weight: 900; padding: 2px 8px; border-radius: 999px; background: var(--amarelo); color: var(--preto); }
+.jt__item small { font-size: 12.5px; color: var(--texto2); font-weight: 600; }
+.jt__qtd { text-align: right; font-weight: 900; font-size: 14px; white-space: nowrap; align-items: flex-end; }
+.jt__par { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin-bottom: 12px; }
+.jt__par div { display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 12px; border: 2px solid var(--borda); text-align: left; }
+.jt__par div:last-child { border-color: var(--preto); background: #FFF6DB; }
+.jt__par small { font-size: 11px; font-weight: 900; text-transform: uppercase; color: var(--texto2); }
+.jt__par span { font-size: 13px; color: var(--texto2); }
+.jt__par i { font-style: normal; font-size: 22px; font-weight: 900; }
+#jtConfirma { display: grid; gap: 12px; }
+#jtConfirma[hidden] { display: none; }
+@media (max-width: 520px) { .jt__par { grid-template-columns: 1fr; } .jt__par i { transform: rotate(90deg); justify-self: center; } }
