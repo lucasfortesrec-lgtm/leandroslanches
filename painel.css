@@ -984,3 +984,5 @@ body.sem-zerar [data-perm="zerar"], body.sem-cancelar [data-perm="cancelar"] { d
 .cons__linhas .conta__forma { color: #fff; }
 .cons__linhas .conta__valor input { background: #fff; color: var(--preto); }
 .cons__resumo .conta__status { margin: 0; }
+/* Só o próprio valor é tocável (nada de área invisível ao lado) */
+.faixa__valor[data-ocultar], .faixa__valor[data-desbloquear] { display: inline-block; cursor: pointer; }
