@@ -993,3 +993,8 @@ body.sem-zerar [data-perm="zerar"], body.sem-cancelar [data-perm="cancelar"] { d
   .varal .cmd { flex: 0 0 270px; scroll-snap-align: start; }
   .varal > .vazio { flex: 1 0 100%; }
 }
+/* Celular: uma comanda por vez quase na tela toda; as do lado aparecem só um pouco nas bordas */
+@media (max-width: 760px) {
+  .varal, .varal--inicio { padding-left: 28px; padding-right: 28px; scroll-padding: 0 28px; scroll-snap-type: x mandatory; }
+  .varal .cmd, .varal--inicio .cmd { flex: 0 0 calc(100vw - 56px); scroll-snap-align: center; }
+}
