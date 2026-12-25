@@ -53,7 +53,7 @@
   function topo(tema) {
     // Cabeçalho pronto em imagem, igual às artes do Leandro's: padrão, Natal (gorro + árvore com presente) ou Ano Novo (fogos)
     tema = tema === 'natal' || tema === 'anonovo' ? tema : 'padrao';
-    return '<div class="av__topo av__topo--img"><img src="topo-' + tema + '.webp?v=4" alt="Leandro\'s Lanches" width="840" height="' + (tema === 'natal' ? 202 : 264) + '"></div>';
+    return '<div class="av__topo av__topo--img"><img src="topo-' + tema + '.webp?v=5" alt="Leandro\'s Lanches" width="840" height="264"></div>';
   }
   var RODAPE = '<div class="av__rodape"><span>@leandros_lanches</span><span>leandroslanches.com.br</span></div>';
   function txt(t) { return String(t || '').trim(); }
