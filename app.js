@@ -146,7 +146,7 @@
     const voltarAoInicio = () => { window.scrollTo(0, 0); $('#cats').scrollLeft = 0; };
     if (location.hash) {
       history.replaceState(null, '', location.pathname + location.search);
-      window.addEventListener('load', () => requestAnimationFrame(voltarAoInicio), { once: true });
+      if (document.readyState === 'complete') requestAnimationFrame(voltarAoInicio); else window.addEventListener('load', () => requestAnimationFrame(voltarAoInicio), { once: true });
     }
     window.scrollTo(0, 0);
 

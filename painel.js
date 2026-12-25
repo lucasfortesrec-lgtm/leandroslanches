@@ -1976,6 +1976,194 @@
     } catch (e) { aviso('Não foi possível baixar a planilha. Tente de novo.'); }
   }
 
+  // ---------- Editor do cardápio (Configurações > Cardápio, só administradores) ----------
+  // As alterações ficam no banco e o site aplica por cima do cardapio.js. Aqui se trabalha numa cópia e só vale ao publicar.
+  async function telaCardapio() {
+    carregando();
+    const { data: lin } = await sb.from('cardapio_edicao').select('dados, atualizado_em, atualizado_por').eq('id', true).maybeSingle();
+    const ED = (lin && lin.dados) || {};
+    const B = JSON.parse(JSON.stringify(window.CARDAPIO_BASE || CARDAPIO)), BA = JSON.parse(JSON.stringify(window.ADICIONAIS_BASE || ADICIONAIS));
+    const idsBase = new Set([].concat(...B.map((c) => c.itens.map((i) => i.id))));
+    // Monta a cópia de trabalho: arquivo + alterações (itens escondidos continuam aqui, marcados)
+    const W = B.map((c) => {
+      const rem = new Set(ED.removidos || []), mud = ED.itens || {};
+      const cat = Object.assign({}, c, (ED.cats || {})[c.id] || {});
+      const novos = (ED.novos || []).filter((n) => n && n.cat === c.id && n.item).map((n) => n.item);
+      cat.itens = c.itens.concat(novos).filter((i) => !rem.has(i.id)).map((i) => JSON.parse(JSON.stringify(mud[i.id] ? Object.assign({}, i, mud[i.id]) : i)));
+      const ordem = ED.ordem && ED.ordem[c.id];
+      if (Array.isArray(ordem)) { const pos = {}; ordem.forEach((id, k) => { pos[id] = k; }); cat.itens.sort((a, b) => (pos[a.id] ?? 999) - (pos[b.id] ?? 999)); }
+      return cat;
+    });
+    let AD = JSON.parse(JSON.stringify(Array.isArray(ED.adicionais) && ED.adicionais.length ? ED.adicionais : BA));
+    let sujo = false;
+    const valorTxt = (v) => brl(v).replace('R$ ', '');
+    const CAMPOS = ['nome', 'desc', 'preco', 'fotos', 'variantes', 'oculto', 'escolha'];
+    // O que mudou em relação ao arquivo (é isso que vai para o banco)
+    function diferenca() {
+      const d = { cats: {}, itens: {}, novos: [], removidos: [], ordem: {} };
+      const presentes = new Set();
+      W.forEach((c, ci) => {
+        const bc = B[ci];
+        ['titulo', 'info'].forEach((k) => { if ((c[k] || '') !== (bc[k] || '')) (d.cats[c.id] = d.cats[c.id] || {})[k] = c[k] || ''; });
+        d.ordem[c.id] = c.itens.map((i) => i.id);
+        c.itens.forEach((i) => {
+          presentes.add(i.id);
+          if (!idsBase.has(i.id)) { d.novos.push({ cat: c.id, item: i }); return; }
+          const bi = bc.itens.find((x) => x.id === i.id) || [].concat(...B.map((x) => x.itens)).find((x) => x.id === i.id);
+          CAMPOS.forEach((k) => { if (JSON.stringify(i[k] ?? null) !== JSON.stringify(bi[k] ?? null)) (d.itens[i.id] = d.itens[i.id] || {})[k] = i[k] ?? null; });
+        });
+      });
+      idsBase.forEach((id) => { if (!presentes.has(id)) d.removidos.push(id); });
+      if (JSON.stringify(AD) !== JSON.stringify(BA)) d.adicionais = AD;
+      return d;
+    }
+    const mudou = () => { sujo = true; const b = $('#edBarra'); if (b) b.classList.add('ed-barra--sujo'); const t = $('#edEstado'); if (t) t.textContent = 'Alterações ainda não publicadas'; };
+    const ce = (campo, txt, extra) => `<span class="ed-txt" contenteditable="true" spellcheck="true" data-campo="${campo}" ${extra || ''}>${esc(txt || '')}</span>`;
+    const item = (c, ci, i, ii) => {
+      const vars = i.variantes || [];
+      return `<article class="ed-item${i.oculto ? ' ed-item--oculto' : ''}" data-ci="${ci}" data-ii="${ii}">
+        <div class="ed-linha"><h4 class="ed-nome">${ce('nome', i.nome, 'data-uma-linha')}</h4><span class="ed-pontos" aria-hidden="true"></span>
+          <label class="ed-preco">${vars.length ? '<small>a partir de</small>' : ''}<span>R$</span><input inputmode="numeric" data-dinheiro data-campo="preco" value="${esc(valorTxt(i.preco))}" aria-label="Preço de ${esc(i.nome)}"></label></div>
+        <p class="ed-desc">${ce('desc', i.desc, 'data-vazio="Toque para escrever a descrição"')}</p>
+        <div class="ed-extra">
+          <div class="ed-fotos">${(i.fotos || []).map((f, fi) => `<button type="button" class="ed-foto" data-foto="${fi}" title="Trocar ou tirar esta foto"><img src="${esc(f.src)}" alt="${esc(f.alt || i.nome)}"></button>`).join('')}
+            <button type="button" class="ed-foto ed-foto--mais" data-foto="novo" title="Adicionar foto">${IC.mais}<small>Foto</small></button></div>
+          ${vars.length ? `<div class="ed-vars"><p class="ed-vars__tit">${ce('escolha', i.escolha || '', 'data-uma-linha data-vazio="Escolha uma opção"')}</p>
+            ${vars.map((v, vi) => `<div class="ed-var"><span class="ed-txt" contenteditable="true" data-var="${vi}" data-uma-linha>${esc(v.nome)}</span><label class="ed-var__preco"><span>R$</span><input inputmode="numeric" data-dinheiro data-varpreco="${vi}" value="${esc(valorTxt(v.preco))}" aria-label="Preço de ${esc(v.nome)}"></label><button type="button" class="ed-x" data-delvar="${vi}" aria-label="Tirar a opção ${esc(v.nome)}">✕</button></div>`).join('')}
+            <button type="button" class="ed-link" data-addvar>+ opção</button></div>` : '<button type="button" class="ed-link" data-addvar>+ opções (sabores, tipos…)</button>'}
+        </div>
+        <div class="ed-acoes">
+          <button type="button" class="ed-mover" data-mover="-1" aria-label="Subir" ${ii === 0 ? 'disabled' : ''}>↑</button><button type="button" class="ed-mover" data-mover="1" aria-label="Descer" ${ii === c.itens.length - 1 ? 'disabled' : ''}>↓</button>
+          <label class="ed-oculto"><input type="checkbox" data-oculto ${i.oculto ? 'checked' : ''}>Esconder do site</label>
+          <button type="button" class="btn btn--perigo btn--peq ed-del" data-del>Remover</button>
+        </div>
+      </article>`;
+    };
+    function desenhar() {
+      C().innerHTML = `<div class="ed">
+        <div class="ed-barra${sujo ? ' ed-barra--sujo' : ''}" id="edBarra">
+          <div><a class="ped__voltar" href="#/configuracoes">← Configurações</a><h1>Editar cardápio</h1>
+            <p id="edEstado">${sujo ? 'Alterações ainda não publicadas' : lin && lin.atualizado_em && Object.keys(ED).length ? 'Publicado em ' + dataBR(lin.atualizado_em) + ' às ' + horaBR(lin.atualizado_em) + (lin.atualizado_por ? ' por ' + esc(String(lin.atualizado_por).split('@')[0]) : '') : 'Igual ao cardápio original'}</p></div>
+          <div class="ed-barra__acoes"><button type="button" class="btn ed-desfazer" id="edDescartar">Descartar</button><button type="button" class="btn btn--amarelo" id="edPublicar">Publicar no site</button></div>
+        </div>
+        <p class="ed-dica">✏️ <b>Modo edição.</b> Toque em qualquer nome, descrição, preço ou foto para mudar. Nada aparece no site até você tocar em <b>Publicar no site</b>.</p>
+        ${W.map((c, ci) => `<section class="ed-cat" data-ci="${ci}">
+          <h2 class="ed-cat__tit">${ce('titulo', c.titulo, 'data-cat data-uma-linha')}</h2>
+          <p class="ed-cat__info">${ce('info', c.info || '', 'data-cat data-uma-linha data-vazio="Toque para escrever um aviso da seção (opcional)"')}</p>
+          <div class="ed-lista">${c.itens.map((i, ii) => item(c, ci, i, ii)).join('')}
+            <button type="button" class="ed-novo" data-novo="${ci}">${IC.mais}<span>Novo item em ${esc(c.titulo)}</span></button></div>
+        </section>`).join('')}
+        <section class="ed-cat"><h2 class="ed-cat__tit">Adicionais</h2><p class="ed-cat__info">Valem para os lanches, cachorros e torradas.</p>
+          <div class="ed-ads">${AD.map((a, k) => `<div class="ed-var ed-ad"><span class="ed-txt" contenteditable="true" data-ad="${k}" data-uma-linha>${esc(a.nome)}</span><label class="ed-var__preco"><span>R$</span><input inputmode="numeric" data-dinheiro data-adpreco="${k}" value="${esc(valorTxt(a.preco))}" aria-label="Preço de ${esc(a.nome)}"></label><button type="button" class="ed-x" data-delad="${k}" aria-label="Tirar ${esc(a.nome)}">✕</button></div>`).join('')}
+            <button type="button" class="ed-link" id="edAddAd">+ adicional</button></div></section>
+        <input type="file" id="edArquivo" accept="image/*" hidden>
+      </div>`;
+      ligar();
+    }
+    const doItem = (el) => { const a = el.closest('.ed-item'); return a ? W[a.dataset.ci].itens[a.dataset.ii] : null; };
+    let fotoAlvo = null;
+    function ligar() {
+      const raiz = C();
+      // Textos: muda ao sair do campo; Enter sai do campo nos de uma linha
+      raiz.querySelectorAll('[contenteditable]').forEach((el) => {
+        el.addEventListener('paste', (e) => { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text').replace(/\s+/g, ' ')); });
+        el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && el.hasAttribute('data-uma-linha')) { e.preventDefault(); el.blur(); } });
+        el.addEventListener('blur', () => {
+          const t = el.textContent.replace(/\s+/g, ' ').trim();
+          if (el.hasAttribute('data-cat')) { const c = W[el.closest('.ed-cat').dataset.ci]; if (el.dataset.campo === 'titulo' && !t) { el.textContent = c.titulo; return; } if ((c[el.dataset.campo] || '') !== t) { c[el.dataset.campo] = t; mudou(); } return; }
+          if (el.dataset.ad != null) { const a = AD[el.dataset.ad]; if (t && a.nome !== t) { a.nome = t; mudou(); } else if (!t) el.textContent = a.nome; return; }
+          const it = doItem(el); if (!it) return;
+          if (el.dataset.var != null) { const v = it.variantes[el.dataset.var]; if (t && v.nome !== t) { v.nome = t; mudou(); } else if (!t) el.textContent = v.nome; return; }
+          const k = el.dataset.campo;
+          if (k === 'nome' && !t) { el.textContent = it.nome; return; }
+          if ((it[k] || '') !== t) { if (t) it[k] = t; else delete it[k]; mudou(); }
+        });
+      });
+      // Preços
+      raiz.querySelectorAll('input[data-dinheiro]').forEach((inp) => inp.addEventListener('change', () => {
+        const v = lerValor(inp.value);
+        if (inp.dataset.adpreco != null) AD[inp.dataset.adpreco].preco = v;
+        else {
+          const it = doItem(inp); if (!it) return;
+          if (inp.dataset.varpreco != null) { it.variantes[inp.dataset.varpreco].preco = v; if (Number(inp.dataset.varpreco) === 0) it.preco = v; } // o preço do item segue a 1ª opção
+          else it.preco = v;
+        }
+        inp.value = valorTxt(v); mudou();
+      }));
+      raiz.querySelectorAll('[data-oculto]').forEach((c) => c.addEventListener('change', () => { const it = doItem(c); if (c.checked) it.oculto = true; else delete it.oculto; c.closest('.ed-item').classList.toggle('ed-item--oculto', c.checked); mudou(); }));
+      raiz.querySelectorAll('[data-addvar]').forEach((b) => b.addEventListener('click', () => { const it = doItem(b); it.variantes = (it.variantes || []).concat([{ nome: 'Nova opção', preco: n0(it.preco) }]); mudou(); desenhar(); }));
+      raiz.querySelectorAll('[data-delvar]').forEach((b) => b.addEventListener('click', () => { const it = doItem(b); it.variantes.splice(Number(b.dataset.delvar), 1); if (!it.variantes.length) { delete it.variantes; delete it.escolha; } mudou(); desenhar(); }));
+      raiz.querySelectorAll('[data-mover]').forEach((b) => b.addEventListener('click', () => {
+        const a = b.closest('.ed-item'), lista = W[a.dataset.ci].itens, i = Number(a.dataset.ii), j = i + Number(b.dataset.mover);
+        if (j < 0 || j >= lista.length) return; [lista[i], lista[j]] = [lista[j], lista[i]]; mudou(); desenhar();
+      }));
+      raiz.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
+        const a = b.closest('.ed-item'), it = doItem(b);
+        if (!b.classList.contains('conf')) { b.classList.add('conf'); b.textContent = 'Confirmar remoção'; setTimeout(() => { if (document.contains(b)) { b.classList.remove('conf'); b.textContent = 'Remover'; } }, 4000); return; }
+        W[a.dataset.ci].itens.splice(Number(a.dataset.ii), 1); mudou(); desenhar(); aviso(it.nome + ' saiu do cardápio. Publique para valer no site.');
+      }));
+      raiz.querySelectorAll('[data-novo]').forEach((b) => b.addEventListener('click', () => {
+        const c = W[b.dataset.novo], ehBeb = c.id === 'bebidas', ehDoce = c.id === 'doces';
+        c.itens.push(Object.assign({ id: 'n' + Date.now().toString(36), nome: 'Novo item', preco: 0, desc: '' }, ehBeb ? { bebida: true } : ehDoce ? { doce: true } : { adicionais: true }));
+        mudou(); desenhar();
+        const ult = C().querySelectorAll(`.ed-cat[data-ci="${b.dataset.novo}"] .ed-item`); const n = ult[ult.length - 1];
+        if (n) { n.scrollIntoView({ block: 'center' }); const t = n.querySelector('[data-campo="nome"]'); t.focus(); document.execCommand('selectAll', false, null); }
+      }));
+      raiz.querySelectorAll('[data-delad]').forEach((b) => b.addEventListener('click', () => { AD.splice(Number(b.dataset.delad), 1); mudou(); desenhar(); }));
+      $('#edAddAd').addEventListener('click', () => { AD.push({ nome: 'Novo adicional', preco: 0 }); mudou(); desenhar(); });
+      // Fotos: tocar numa foto troca ou tira; "+ Foto" envia uma nova
+      raiz.querySelectorAll('[data-foto]').forEach((b) => b.addEventListener('click', () => {
+        const it = doItem(b), fi = b.dataset.foto;
+        if (fi === 'novo') { fotoAlvo = { it, fi: null }; $('#edArquivo').click(); return; }
+        const menu = document.createElement('div'); menu.className = 'ed-fotomenu';
+        menu.innerHTML = `<button type="button" data-fm="trocar">Trocar foto</button><button type="button" class="ed-fotomenu__tirar" data-fm="tirar">Tirar foto</button>`;
+        C().querySelectorAll('.ed-fotomenu').forEach((m) => m.remove());
+        b.after(menu);
+        menu.querySelector('[data-fm="trocar"]').addEventListener('click', () => { menu.remove(); fotoAlvo = { it, fi: Number(fi) }; $('#edArquivo').click(); });
+        menu.querySelector('[data-fm="tirar"]').addEventListener('click', () => { it.fotos.splice(Number(fi), 1); if (!it.fotos.length) delete it.fotos; mudou(); desenhar(); });
+        setTimeout(() => document.addEventListener('click', function fora(e) { if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener('click', fora); } }), 0);
+      }));
+      $('#edArquivo').addEventListener('change', async (e) => {
+        const arq = e.target.files && e.target.files[0]; e.target.value = '';
+        if (!arq || !fotoAlvo) return;
+        const alvo = fotoAlvo; fotoAlvo = null;
+        aviso('Enviando a foto…');
+        try {
+          const img = await new Promise((ok, falha) => { const i = new Image(); i.onload = () => ok(i); i.onerror = falha; i.src = URL.createObjectURL(arq); });
+          const esc2 = Math.min(1, 600 / Math.max(img.naturalWidth, img.naturalHeight));
+          const w = Math.round(img.naturalWidth * esc2), h = Math.round(img.naturalHeight * esc2);
+          const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(img, 0, 0, w, h);
+          const blob = await new Promise((ok) => cv.toBlob(ok, 'image/webp', 0.86));
+          const caminho = 'itens/' + alvo.it.id + '-' + Date.now().toString(36) + '.webp';
+          const { error } = await sb.storage.from('cardapio').upload(caminho, blob, { contentType: 'image/webp', upsert: true });
+          if (error) throw error;
+          const url = sb.storage.from('cardapio').getPublicUrl(caminho).data.publicUrl;
+          const foto = { src: url, w, h, alt: alvo.it.nome };
+          alvo.it.fotos = alvo.it.fotos || [];
+          if (alvo.fi == null) alvo.it.fotos.push(foto); else alvo.it.fotos[alvo.fi] = foto;
+          mudou(); desenhar(); aviso('Foto pronta. Publique para valer no site.', 'ok');
+        } catch (er) { aviso('Não foi possível enviar a foto: ' + (er.message || er)); }
+      });
+      $('#edDescartar').addEventListener('click', () => {
+        if (!sujo) return aviso('Não há alterações para descartar.');
+        const b = $('#edDescartar');
+        if (!b.classList.contains('conf')) { b.classList.add('conf'); b.textContent = 'Descartar mesmo?'; setTimeout(() => { if (document.contains(b)) { b.classList.remove('conf'); b.textContent = 'Descartar'; } }, 4000); return; }
+        sujo = false; telaCardapio();
+      });
+      $('#edPublicar').addEventListener('click', async () => {
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // grava o campo que estava sendo digitado
+        const b = $('#edPublicar'); b.disabled = true; b.textContent = 'Publicando…';
+        const { data, error } = await sb.from('cardapio_edicao').update({ dados: diferenca() }).eq('id', true).select('atualizado_em');
+        b.disabled = false; b.textContent = 'Publicar no site';
+        if (error || !data || !data.length) return aviso('Não foi possível publicar: ' + (error ? error.message : 'sem resposta'));
+        sujo = false; $('#edBarra').classList.remove('ed-barra--sujo'); $('#edEstado').textContent = 'Publicado agora há pouco';
+        aviso('Cardápio publicado. Quem abrir o site agora já vê as mudanças.', 'ok');
+      });
+    }
+    window.onbeforeunload = () => (sujo ? 'Há alterações no cardápio que ainda não foram publicadas.' : undefined);
+    desenhar();
+  }
+
   // ---------- Usuários do painel (só administradores) ----------
   async function fnUsuarios(corpo) {
     const { data, error } = await sb.functions.invoke('usuarios', { body: corpo });
@@ -1997,6 +2185,8 @@
     const comSenha = new Set(idsSenha || []);
     const dataHora = (iso) => (iso ? dataBR(iso) + ' ' + horaBR(iso) : '');
     C().innerHTML = `<div class="topo"><div><h1>Configurações</h1><p>Usuários do painel, o que cada um pode fazer, senha dos dados sensíveis e horário da noite.</p></div></div>
+      <div class="card cfg-cardapio"><div><h2>Cardápio</h2><p>Mude nomes, descrições, preços, opções e fotos dos itens, esconda o que acabou ou crie itens novos. As mudanças aparecem no site ao publicar.</p></div>
+        <a class="btn btn--amarelo" href="#/cardapio">${svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>')}Editar cardápio</a></div>
       <form class="card perms" id="formPerms">
         <h2>O que o usuário comum pode ver e fazer</h2>
         <label class="campo perms__quem">Valem para
@@ -2210,10 +2400,11 @@
     if (!sessao) return;
     const h = location.hash.replace(/^#/, '') || '/';
     if (h !== '/pedidos') { selPed.on = false; selPed.ids.clear(); } // saiu de Pedidos: sai da seleção
-    const nome = h.startsWith('/cliente/') ? 'clientes' : (h.startsWith('/editar/') || h.startsWith('/adicionar/') || h.startsWith('/pedido/') || h === '/exportar') ? 'pedidos' : h === '/usuarios' ? 'configuracoes' : (h.slice(1) || 'inicio');
+    const nome = h.startsWith('/cliente/') ? 'clientes' : (h.startsWith('/editar/') || h.startsWith('/adicionar/') || h.startsWith('/pedido/') || h === '/exportar') ? 'pedidos' : (h === '/usuarios' || h === '/cardapio') ? 'configuracoes' : (h.slice(1) || 'inicio');
     document.querySelectorAll('[data-rota]').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));
     document.body.classList.toggle('tela-balcao', nome === 'balcao' || h.startsWith('/editar/') || h.startsWith('/adicionar/'));
     mesaTela = null; fecharMenus();
+    if (h !== '/cardapio') window.onbeforeunload = null;
     const ativo = document.querySelector('[data-rota].ativo'), faixa = document.querySelector('.menu__links');
     // Menu em faixa (celular): só rola se a opção ativa estiver fora da tela, deixando o começo alinhado
     if (ativo && faixa.scrollWidth > faixa.clientWidth) {
@@ -2238,6 +2429,7 @@
     else if (h === '/clientes') p = telaClientes();
     else if (h === '/exportar') p = telaExportar();
     else if ((h === '/configuracoes' || h === '/usuarios') && souAdmin) p = telaUsuarios();
+    else if (h === '/cardapio' && souAdmin) p = telaCardapio();
     else p = telaInicio();
     Promise.resolve(p).catch(erroTela);
     window.scrollTo(0, 0);
