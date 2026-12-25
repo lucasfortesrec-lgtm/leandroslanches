@@ -2189,8 +2189,8 @@
         </div>
         <div class="ed-acoes">
           <button type="button" class="ed-mover" data-mover="-1" aria-label="Subir" ${ii === 0 ? 'disabled' : ''}>↑</button><button type="button" class="ed-mover" data-mover="1" aria-label="Descer" ${ii === c.itens.length - 1 ? 'disabled' : ''}>↓</button>
-          <label class="ed-oculto ed-falta"><input type="checkbox" class="chave chave--p" data-falta ${emFalta(i) ? 'checked' : ''}>Em falta hoje <small>(volta às ${horaVolta})</small></label>
-          <label class="ed-oculto"><input type="checkbox" class="chave chave--p" data-oculto ${i.oculto ? 'checked' : ''}>Esconder do site</label>
+          <label class="ed-oculto ed-falta"><input type="checkbox" data-falta ${emFalta(i) ? 'checked' : ''}>Em falta hoje <small>(volta às ${horaVolta})</small></label>
+          <label class="ed-oculto"><input type="checkbox" data-oculto ${i.oculto ? 'checked' : ''}>Esconder do site</label>
           <button type="button" class="btn btn--perigo btn--peq ed-del" data-del>Remover</button>
         </div>
       </article>`;
