@@ -1075,3 +1075,33 @@ input.chave--p::after { width: 20px; height: 20px; }
   .menu__site input.chave:checked::before { left: auto; right: 10px; }
   .menu__site input.chave::after { width: 22px; height: 22px; }
 }
+/* Computador: o menu do topo fica sempre numa linha só; o que é menos usado encolhe antes de quebrar */
+@media (min-width: 761px) {
+  .menu { flex-wrap: nowrap; }
+  .menu__links { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; }
+  .menu__site { margin-left: auto; margin-right: 0; font-size: 13px; gap: 8px; flex: none; }
+  .menu__sitetxt { max-width: 72px; white-space: normal; line-height: 1.15; }
+  .menu__site input.chave { width: 62px; height: 28px; }
+  .menu__site input.chave::before { font-size: 11px; left: 9px; }
+  .menu__site input.chave:checked::before { left: auto; right: 10px; }
+  .menu__site input.chave::after { width: 22px; height: 22px; }
+  .menu__imp, .menu__user, .menu__fazer { flex: none; }
+  .menu__user strong { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (min-width: 761px) and (max-width: 1280px) {
+  .menu__user strong { display: none; }
+  .menu__btn span { display: none; }
+}
+@media (min-width: 761px) and (max-width: 1060px) {
+  .menu { gap: 8px; padding-left: 14px; padding-right: 14px; }
+  .menu__logo { width: 72px; }
+  .menu__links a { padding: 10px 7px; font-size: 13px; }
+  .menu__fazer { padding-left: 12px; padding-right: 12px; font-size: 13px; }
+  .menu__config svg { display: none; }
+}
+@media (min-width: 761px) { .menu > * { order: 0 !important; } .menu__links { overflow: hidden; } }
+@media (min-width: 761px) and (max-width: 920px) {
+  .menu__sitetxt { display: none; }
+  .menu__links a { padding: 10px 6px; font-size: 12.5px; }
+  .menu__fazer svg { display: none; }
+}
