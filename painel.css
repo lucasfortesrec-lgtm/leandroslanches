@@ -1063,3 +1063,15 @@ input.chave--p::after { width: 20px; height: 20px; }
 /* Menu do topo: ligar/desligar pedidos pelo site */
 .menu__site { display: inline-flex; align-items: center; gap: 10px; color: #fff; font-weight: 800; font-size: 15px; cursor: pointer; white-space: nowrap; margin-left: auto; margin-right: 6px; }
 .menu__site--off span { color: #FF8A80; }
+/* Celular: logo à esquerda ocupando as duas linhas; título e chave do site à direita */
+@media (max-width: 760px) {
+  .menu { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; row-gap: 8px; align-items: center; padding: 10px 16px; }
+  .menu__marca { grid-row: 1 / span 2; align-self: center; }
+  .menu__logo { width: 92px; }
+  .menu__tit { grid-column: 2; justify-self: end; margin: 0; font-size: 14px; }
+  .menu__site { grid-column: 2; justify-self: end; margin: 0; font-size: 14px; gap: 8px; }
+  .menu__site input.chave { width: 62px; height: 28px; }
+  .menu__site input.chave::before { font-size: 11px; left: 9px; }
+  .menu__site input.chave:checked::before { left: auto; right: 10px; }
+  .menu__site input.chave::after { width: 22px; height: 22px; }
+}
