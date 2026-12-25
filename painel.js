@@ -374,7 +374,7 @@
   const chaveNome = (n) => 'n-' + nomeChave(n).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const semTel = (k) => !/^\d+$/.test(k);
   function chavesClientes(lista) {
-    // Pedido sem telefone cujo nome completo bate com UM único cliente com telefone: é a mesma pessoa
+    // Pedido sem telefone cujo nome é igual ao de UM único cliente com telefone: é a mesma pessoa
     const tels = new Map();
     lista.forEach((p) => { const t = chaveTel(p.cliente_tel), k = nomeChave(p.cliente_nome); if (t && temNome(p.cliente_nome)) { if (!tels.has(k)) tels.set(k, new Set()); tels.get(k).add(t); } });
     return (p) => {
@@ -382,7 +382,7 @@
       if (t) return t;
       if (!temNome(p.cliente_nome)) return 'sem-telefone';
       const k = nomeChave(p.cliente_nome), achou = tels.get(k);
-      return k.includes(' ') && achou && achou.size === 1 ? [...achou][0] : chaveNome(p.cliente_nome);
+      return achou && achou.size === 1 ? [...achou][0] : chaveNome(p.cliente_nome); // nome igual a um único cliente com telefone: junta sozinho
     };
   }
   function clientesDe(lista) {
