@@ -74,10 +74,7 @@
     if (v !== i.value) { i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }
   });
 
-  function aviso(t) {
-    const a = $('#aviso'); a.textContent = t; a.hidden = false;
-    clearTimeout(aviso.t); aviso.t = setTimeout(() => { a.hidden = true; }, 3500);
-  }
+  function aviso(t) { if (window.popAviso) window.popAviso(t); else setTimeout(() => aviso(t), 50); } // todo aviso abre a janela (fecha no Entendi)
 
   // ---------- Supabase ----------
   if (!window.supabase || !CONFIG.supabaseUrl || !CONFIG.supabaseKey) {
@@ -1182,7 +1179,7 @@
           <button type="button" class="btn btn--amarelo mesa__fechar" id="consPagar" ${total > 0 && S.forma ? '' : 'disabled'}>${IC.ok}${total > 0 ? `Confirmar pagamento · ${brl(total)}` : 'Confirmar pagamento'}</button>
           ${S.sel.size || B.valor ? '<button type="button" class="cons__limpar" id="consLimpar">Limpar seleção</button>' : ''}
         </div>
-        ${PP.length ? `<div class="cons__hist"><h3 class="cons__tit">Pagamentos desta comanda</h3><ol>${PP.map((x) => {
+        ${PP.length ? `<div class="cons__hist"><div class="cons__histtopo"><h3 class="cons__tit">Pagamentos desta comanda</h3><button type="button" class="btn btn--perigo cons__zerar" id="consZerar">Zerar pagamentos</button></div><div id="consZerarBox" hidden></div><ol>${PP.map((x) => {
           const its = (x.unidades || []).map(([l, u]) => UN.find((y) => y.l === l && y.u === u)).filter(Boolean).map((y) => nomeItem(y.it));
           const beb = x.rateio_cotas ? `${x.rateio_cotas} ${x.rateio_cotas === 1 ? 'cota' : 'cotas'} das bebidas divididas` : x.bebidas_modo === 'unico' ? 'pagou as bebidas' : '';
           return `<li><div><b>Cliente ${x.seq}</b><span>${horaBR(x.criado_em)} · ${esc(x.forma)}${x.operador ? ' · ' + esc(String(x.operador).split('@')[0]) : ''}</span></div><p>${esc([its.join(', '), beb].filter(Boolean).join(' · ') || '—')}</p><b class="cons__hv">${brl(x.valor)}</b></li>`;
@@ -1199,19 +1196,37 @@
       const q = $('#consQuitar'); if (q) q.addEventListener('click', () => { S.quitar = !S.quitar; desenharConsumo(); });
       box.querySelectorAll('[data-cforma]').forEach((b) => b.addEventListener('click', () => { S.forma = b.dataset.cforma; if (S.forma !== 'Dinheiro') S.recebido = ''; desenharConsumo(); if (S.forma === 'Dinheiro') { const i = $('#consRecebido'); if (i) i.focus(); } }));
       const rc = $('#consRecebido'); if (rc) rc.addEventListener('change', () => { S.recebido = rc.value; desenharConsumo(); });
+      // Zerar: apaga os pagamentos por consumo desta comanda e tudo volta a ficar em aberto
+      const zr = $('#consZerar');
+      if (zr) zr.addEventListener('click', () => {
+        const zb = $('#consZerarBox'); zb.hidden = false; zr.hidden = true;
+        zb.innerHTML = `<p class="cli-modal__aviso"><b>Zerar ${PP.length} ${PP.length === 1 ? 'pagamento' : 'pagamentos'} (${brl(jaPago)})?</b> Todos os itens voltam a ficar em aberto e a divisão das bebidas é desfeita. Se alguém já pagou, devolva ou cobre de novo.</p>
+          <div class="pilulas acoes-lados"><button type="button" class="btn" id="consZerarNao">Não zerar</button><button type="button" class="btn btn--perigo" id="consZerarSim">Sim, zerar</button></div>`;
+        $('#consZerarNao').addEventListener('click', () => { zb.hidden = true; zb.innerHTML = ''; zr.hidden = false; });
+        $('#consZerarSim').addEventListener('click', async () => {
+          const bt = $('#consZerarSim'); bt.disabled = true; bt.textContent = 'Zerando…';
+          const antes = mesaTela.pago; mesaTela.pago = 0;
+          const { error } = await sb.rpc('resetar_pagamentos_parciais', { p_pedido: p.id });
+          if (error) { mesaTela.pago = antes; bt.disabled = false; bt.textContent = 'Sim, zerar'; return aviso('Não foi possível zerar: ' + error.message); }
+          cache = {}; aviso('Pagamentos zerados. A comanda está toda em aberto de novo.'); rotear();
+        });
+      });
       const lp = $('#consLimpar'); if (lp) lp.addEventListener('click', () => { S.sel.clear(); S.quitar = false; S.cotas = E.rat ? 1 : S.cotas; S.forma = ''; S.recebido = ''; desenharConsumo(); });
-      $('#consPagar').addEventListener('click', async (ev) => {
+      $('#consPagar').addEventListener('click', async () => {
+        const ev = { target: $('#consPagar') };
+        if (ev.target.disabled) return;
         const er = (t) => { $('#consErro').textContent = t; $('#consErro').hidden = false; };
         if (B.falta) return er(B.falta);
         const rec = S.forma === 'Dinheiro' ? lerValor(rc ? rc.value : S.recebido) : 0;
         if (rec && rec < total) return er('O dinheiro entregue não cobre ' + brl(total) + '.');
         ev.target.disabled = true; ev.target.textContent = 'Registrando…';
+        const pagoAntes = mesaTela.pago; mesaTela.pago = r2(jaPago + total); // o aviso de outro aparelho não recarrega a tela no meio do pagamento
         const unidades = [...S.sel].map((k) => k.split(':').map(Number)).concat(B.extras || []);
         let res;
         try {
           res = await sb.rpc('registrar_pagamento_parcial', { p_pedido: p.id, p_unidades: unidades, p_bebidas: B.modo || null, p_rateio_unidades: B.comeca || null, p_rateio_n: B.n || null, p_cotas: B.k || 0, p_forma: S.forma, p_recebido: rec || null, p_esperado: total });
         } catch (e) { res = { error: { message: 'sem conexão. Confira antes de tentar de novo.' } }; }
-        if (res.error) { er('Não foi possível registrar: ' + res.error.message); if (/mudaram|já foi|atualizar/.test(res.error.message)) { cache = {}; setTimeout(rotear, 1500); } else { ev.target.disabled = false; ev.target.innerHTML = IC.ok + 'Confirmar pagamento · ' + brl(total); } return; }
+        if (res.error) { if (mesaTela) mesaTela.pago = pagoAntes; er('Não foi possível registrar: ' + res.error.message); if (/mudaram|já foi|atualizar/.test(res.error.message)) { cache = {}; setTimeout(rotear, 1500); } else { ev.target.disabled = false; ev.target.innerHTML = IC.ok + 'Confirmar pagamento · ' + brl(total); } return; }
         const d = res.data || {};
         cache = {};
         if (d.fechou) { mesaTela = null; aviso(nomeMesa(p) + ' paga por completo e fechada.'); location.hash = '#/pedidos'; return; }
@@ -2144,4 +2159,68 @@
     el.value = up;
     if (a != null) try { el.setSelectionRange(a, b); } catch (_) {}
   }, true);
+})();
+
+// Avisos em janela: toda mensagem de aviso ou erro aparece numa janela no meio da tela e só some quando a pessoa toca em "Entendi".
+// Também pega sozinho as mensagens de erro que aparecem nos formulários (role="alert" e o aviso do envio do pedido).
+(() => {
+  if (window.popAviso) return;
+  const css = document.createElement('style');
+  css.textContent = `.pop-fundo{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:20px;background:rgba(20,20,20,.62);animation:popIn .15s ease-out}
+.pop{width:min(440px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#fff;color:#141414;border-radius:20px;border:3px solid #141414;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:22px 22px 18px;display:flex;flex-direction:column;gap:14px;font-family:inherit;text-align:left}
+.pop__tit{display:flex;align-items:center;gap:10px;margin:0;font-size:20px;font-weight:900;line-height:1.2}
+.pop__ic{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:900;background:#FFAA01;color:#141414}
+.pop--erro .pop__ic{background:#D93A2B;color:#fff}
+.pop__msg{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.pop__msg li{font-size:16px;font-weight:600;line-height:1.4;white-space:pre-line}
+.pop__msg li+li{padding-top:10px;border-top:1px dashed #D9D2C3}
+.pop__ok{align-self:stretch;min-height:52px;border:0;border-radius:14px;background:#FFAA01;color:#141414;font-weight:900;font-size:17px;font-family:inherit;cursor:pointer}
+.pop__ok:focus-visible{outline:3px solid #141414;outline-offset:2px}
+@keyframes popIn{from{opacity:0}to{opacity:1}}`;
+  document.head.appendChild(css);
+  let fundo = null, lista = [], volta = null;
+  const ERRO = /não foi possível|nao foi possivel|erro|inválid|precisa|não cobre|já foi|sem conexão|recus|incomplet|passa|para enviar|deixe|não respondeu/i;
+  function fechar() {
+    if (!fundo) return;
+    fundo.remove(); fundo = null; lista = [];
+    document.removeEventListener('keydown', tecla, true);
+    if (volta && document.contains(volta)) try { volta.focus(); } catch (_) {}
+  }
+  function tecla(e) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); fechar(); } }
+  function desenhar() {
+    const erro = lista.some((t) => ERRO.test(t));
+    fundo.innerHTML = `<div class="pop${erro ? ' pop--erro' : ''}" role="alertdialog" aria-modal="true" aria-labelledby="popTit" aria-describedby="popMsg">
+      <p class="pop__tit" id="popTit"><span class="pop__ic" aria-hidden="true">${erro ? '!' : 'i'}</span>${erro ? 'Atenção' : 'Aviso'}</p>
+      <ul class="pop__msg" id="popMsg"></ul>
+      <button type="button" class="pop__ok">Entendi</button></div>`;
+    const ul = fundo.querySelector('.pop__msg');
+    lista.forEach((t) => { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+    fundo.querySelector('.pop__ok').addEventListener('click', fechar);
+    fundo.querySelector('.pop__ok').focus();
+  }
+  window.popAviso = (texto) => {
+    const t = String(texto || '').trim();
+    if (!t) return;
+    if (!fundo) {
+      volta = document.activeElement;
+      fundo = document.createElement('div'); fundo.className = 'pop-fundo';
+      fundo.addEventListener('click', (e) => { if (e.target === fundo) fundo.querySelector('.pop__ok').focus(); }); // fora da janela não fecha: precisa tocar em Entendi
+      document.body.appendChild(fundo);
+      document.addEventListener('keydown', tecla, true);
+    }
+    if (lista[lista.length - 1] !== t) lista.push(t);
+    if (lista.length > 6) lista = lista.slice(-6);
+    desenhar();
+  };
+  // Mensagens de erro dos formulários: ao aparecerem (ou mudarem de texto), abrem a janela
+  const ALVOS = '[role="alert"], #falta';
+  const olhar = () => document.querySelectorAll(ALVOS).forEach((el) => {
+    if (el.closest('.pop-fundo')) return;
+    const t = el.hidden || el.offsetParent === null ? '' : el.textContent.trim();
+    if (t && t !== el.__popVisto) window.popAviso(t);
+    el.__popVisto = t;
+  });
+  let agendado = 0;
+  new MutationObserver(() => { if (!agendado) agendado = requestAnimationFrame(() => { agendado = 0; olhar(); }); })
+    .observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
 })();
