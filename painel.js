@@ -1221,6 +1221,7 @@
       const troco = S.forma === 'Dinheiro' && lerValor(S.recebido) ? r2(lerValor(S.recebido) - total) : null;
       const proximo = PP.length + 1;
       box.innerHTML = `<h2>Pagar por consumo</h2>
+        ${PP.length ? '<button type="button" class="btn btn--peq cons__tudoimp" id="consImpTudo">' + IC.imp + 'Imprimir a conta inteira com o pagamento de cada cliente</button>' : ''}
         <div class="cons__saldo"><div><small>Total da conta</small><b>${brl(cheia)}</b></div><div class="ok"><small>Recebido</small><b>${brl(jaPago)}</b></div><div class="${falta > 0 ? 'falta' : 'ok'}"><small>Falta</small><b>${brl(falta)}</b></div></div>
         ${comida.length ? `<h3 class="cons__tit">Lanches e porções <small>toque no que o cliente ${proximo} comeu</small></h3><div class="cons__grade">${comida.map((x) => tile(x, E)).join('')}</div>` : ''}
         ${bebHtml ? `<h3 class="cons__tit">Bebidas</h3>${bebHtml}` : ''}
@@ -1281,6 +1282,16 @@
       $('#consImprimir').addEventListener('click', () => {
         const rec = S.forma === 'Dinheiro' ? lerValor(rc ? rc.value : S.recebido) : 0;
         imprimir(contaCliente(proximo, selUn, B.texto, B.valor, S.forma, total, rec), ['completa'], true);
+      });
+      const it2 = $('#consImpTudo');
+      if (it2) it2.addEventListener('click', () => {
+        const porCliente = PP.map((x) => {
+          const nomes = (x.unidades || []).map(([l, u]) => UN.find((y) => y.l === l && y.u === u)).filter(Boolean).map((y) => nomeItem(y.it));
+          const cont = {}; nomes.forEach((n) => { cont[n] = (cont[n] || 0) + 1; });
+          const beb = x.rateio_cotas ? `${x.rateio_cotas} ${x.rateio_cotas === 1 ? 'cota' : 'cotas'} das bebidas` : '';
+          return { seq: x.seq, forma: x.forma, valor: n0(x.valor), recebido: n0(x.recebido), troco: n0(x.troco), itens: [Object.entries(cont).map(([n, q]) => q + 'x ' + n).join(', '), beb].filter(Boolean).join(' + ') };
+        });
+        imprimir(Object.assign({}, p, { porCliente }), ['completa'], true);
       });
       box.querySelectorAll('[data-himp]').forEach((b) => b.addEventListener('click', () => {
         const x = PP.find((y) => String(y.seq) === b.dataset.himp); if (!x) return;
@@ -1577,6 +1588,12 @@
   // logo abaixo, uma linha de apoio mostra quanto o cliente entregou (ou com quanto vai pagar) e o troco
   // (na via do entregador, um lembrete embaixo do Pix e do cartão)
   function blocoPagamento(p, entregador) {
+    // Conta inteira de uma comanda paga por consumo: cada cliente com o que pagou
+    if (Array.isArray(p.porCliente)) {
+      const pago = r2(p.porCliente.reduce((a, x) => a + n0(x.valor), 0)), falta = r2(n0(p.total) - pago);
+      return '<p class="c-tit">PAGAMENTOS POR CLIENTE</p>' + p.porCliente.map((x) => `<p class="c-linha"><span>Cliente ${esc(x.seq)} · ${esc(x.forma)}</span><b>${brl(x.valor)}</b></p>${x.itens ? `<p class="c-sub c-obs">${esc(x.itens)}</p>` : ''}${x.forma === 'Dinheiro' && n0(x.troco) > 0 ? `<p class="c-sub">↳ entregou ${brl(x.recebido)}, troco ${brl(x.troco)}</p>` : ''}`).join('')
+        + `<p class="c-linha"><span>RECEBIDO</span><b>${brl(pago)}</b></p>` + (falta > 0.004 ? `<p class="c-troco">FALTA PAGAR: ${brl(falta)}</p>` : '<p class="c-troco">CONTA PAGA</p>');
+    }
     if (p.aberto && !p.pagamento) return '<p class="c-troco">CONTA EM ABERTO</p>'; // pedido em aberto que já tem forma escolhida mostra a forma
     const formas = Array.isArray(p.pagamentos) && p.pagamentos.length ? p.pagamentos : (p.pagamento ? [{ forma: p.pagamento, valor: p.total }] : []);
     if (!formas.length) return '';
