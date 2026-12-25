@@ -236,19 +236,19 @@
   }
   // ---------- O que o usuário comum pode ver e fazer (o administrador escolhe em Configurações) ----------
   const PERMS = [
-    ['Abas', 'inicio', 'Visão geral', 'Faturamento, gráficos e números do período', true],
+    ['Abas', 'inicio', 'Visão geral', 'Faturamento, gráficos e números do período', false],
     ['Abas', 'pedidos', 'Pedidos', 'Lista de pedidos e comandas', true],
-    ['Abas', 'clientes', 'Clientes', 'Lista e página de cada cliente', true],
-    ['Abas', 'exportar', 'Planilha', 'Exportar a planilha dos pedidos', true],
-    ['Abas', 'ontem', 'Pedidos de ontem', 'Ver também os pedidos da noite anterior (sem isso, só os de hoje)', true],
+    ['Abas', 'clientes', 'Clientes', 'Lista e página de cada cliente', false],
+    ['Abas', 'exportar', 'Planilha', 'Exportar a planilha dos pedidos', false],
+    ['Abas', 'ontem', 'Pedidos de ontem', 'Ver também os pedidos da noite anterior (sem isso, só os de hoje)', false],
     ['Pedidos', 'balcao', 'Fazer Pedido', 'Lançar pedidos novos pelo painel', true],
     ['Pedidos', 'acrescentar', 'Adicionar itens', 'Acrescentar itens numa comanda aberta', true],
     ['Pedidos', 'editar', 'Editar pedidos', 'Mudar itens, cliente e pagamento de um pedido', true],
     ['Pedidos', 'fechar', 'Fechar contas', 'Receber o pagamento e fechar pedidos e mesas (Pagar tudo e Pagar por consumo)', true],
-    ['Pedidos', 'zerar', 'Zerar pagamentos', 'Zerar os pagamentos por consumo de uma comanda', true],
-    ['Pedidos', 'cancelar', 'Cancelar pedidos', 'Cancelar mesa, conta ou pedido (apaga o pedido)', true],
+    ['Pedidos', 'zerar', 'Zerar pagamentos', 'Zerar os pagamentos por consumo de uma comanda', false],
+    ['Pedidos', 'cancelar', 'Cancelar pedidos', 'Cancelar mesa, conta ou pedido (apaga o pedido)', false],
     ['Pedidos', 'excluirVarios', 'Excluir vários pedidos', 'Botão "Excluir pedidos" para apagar vários de uma vez', false],
-    ['Pedidos', 'resumo', 'Resumo da noite', 'Imprimir o resumo (os valores continuam pedindo a senha de dados sensíveis)', true],
+    ['Pedidos', 'resumo', 'Resumo da noite', 'Imprimir o resumo (os valores continuam pedindo a senha de dados sensíveis)', false],
     ['Clientes', 'clientesEditar', 'Editar e juntar clientes', 'Editar dados, juntar repetidos e excluir clientes', false]
   ];
   let perms = {}, permsPadrao = {};
