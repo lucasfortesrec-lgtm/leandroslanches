@@ -1485,7 +1485,8 @@
   const VIAS = ['cozinha', 'completa', 'delivery'];
   const NOME_VIA = { cozinha: 'Cozinha', completa: 'Estabelecimento', delivery: 'Delivery' };
   const viasDe = (p) => VIAS.filter((v) => v !== 'delivery' || p.recebimento === 'Entrega');
-  const viasHtml = (p, vias) => vias.map((v, i) => `<div class="c-bloco${i ? ' c-bloco--seguinte' : ''}">${comandaHtml(p, v)}</div>`).join('');
+  // R$ e o valor nunca se separam na quebra de linha
+  const viasHtml = (p, vias) => vias.map((v, i) => `<div class="c-bloco${i ? ' c-bloco--seguinte' : ''}">${comandaHtml(p, v)}</div>`).join('').replace(/R\$ /g, 'R$\u00a0');
   // Subtotal, desconto e taxa de entrega antes do total (só quando houver algum deles)
   const linhasDesconto = (p) => (n0(p.desconto) > 0 || n0(p.taxa_entrega) > 0 ? `<p class="c-linha"><span>Subtotal</span><b>${brl(n0(p.total) + n0(p.desconto) - n0(p.taxa_entrega))}</b></p>`
     + (n0(p.desconto) > 0 ? `<p class="c-linha"><span>Desconto</span><b>− ${brl(p.desconto)}</b></p>` : '') + (n0(p.taxa_entrega) > 0 ? `<p class="c-linha"><span>Entrega</span><b>+ ${brl(p.taxa_entrega)}</b></p>` : '') : '');
@@ -1510,7 +1511,8 @@
   function comandaHtml(p, via) {
     if (via === 'resumo') return p.html;
     if (via === 'delivery') return comandaDelivery(p);
-    const completa = via === 'completa';
+    const completa = via === 'completa'; // só a do estabelecimento leva telefone e endereço
+    const valores = via !== 'cozinha'; // a da cozinha sai sem preços, total e pagamento
     const itens = (p.itens || []).map((it) => {
       const sub = [];
       if (it.completo) sub.push('<p class="c-sub">COMPLETO</p>');
@@ -1518,39 +1520,43 @@
       else if (it.ingredientes) sub.push(`<p class="c-sub">SÓ COM: ${esc(it.ingredientes.join(', '))}</p>`);
       if (it.adicionais && it.adicionais.length) it.adicionais.forEach((a) => sub.push(`<p class="c-sub">+ ${esc(a)}</p>`));
       if (it.obs) sub.push(`<p class="c-sub c-obs">Preparo: ${esc(it.obs)}</p>`);
-      return `<div class="c-item"><p class="c-nome"><span class="c-qtd">${esc(it.qtd)}x</span> ${esc(nomeItem(it).toUpperCase())}</p>${sub.join('')}${completa ? `<p class="c-preco">${brl(it.subtotal)}</p>` : ''}</div>`;
+      return `<div class="c-item"><p class="c-nome"><span class="c-qtd">${esc(it.qtd)}x</span> ${esc(nomeItem(it).toUpperCase())}</p>${sub.join('')}${valores ? `<p class="c-preco">${brl(it.subtotal)}</p>` : ''}</div>`;
     }).join('');
     const entrega = p.recebimento === 'Entrega';
     return `<p class="c-dest">${NOME_VIA[via].toUpperCase()}</p><p class="c-loja">LEANDRO'S LANCHES</p>
       <p class="c-num">PEDIDO #${esc(p.numero)}</p>${p.acrescimo ? '<p class="c-alt">ACRÉSCIMO</p>' : ''}${p.alterado ? '<p class="c-alt">PEDIDO ALTERADO</p>' : ''}
       <p class="c-modo">${entrega ? 'ENTREGA' : p.recebimento === 'Mesa' ? 'MESA' + (p.mesa ? ' ' + esc(p.mesa) : '') : ehMensal(p) ? 'MENSALISTA' : 'RETIRADA'}</p>
-      <p class="c-data">${dataBR(p.criado_em)} às ${horaBR(p.criado_em)} · ${p.origem === 'balcao' ? 'Balcão' : 'Site'}</p>
+      <p class="c-data">${dataBR(p.criado_em)} às ${horaBR(p.criado_em)}</p>
       <hr>
-      ${p.cliente_nome ? `<p class="c-cli">${esc(p.cliente_nome)}</p>` : ''}${p.cliente_tel ? `<p>${esc(telFmt(p.cliente_tel))}</p>` : ''}
-      ${entrega && p.rua ? `<p class="c-end">${esc(p.rua)}, ${esc(p.numero_end || '')}</p>${p.complemento ? `<p class="c-end">${esc(p.complemento)}</p>` : ''}<p class="c-end">${esc(p.bairro || '')}</p>${p.referencia ? `<p>Ref.: ${esc(p.referencia)}</p>` : ''}` : ''}
+      ${completa ? (p.cliente_nome ? `<p class="c-cli">${esc(p.cliente_nome)}</p>` : '') + (p.cliente_tel ? `<p>${esc(telFmt(p.cliente_tel))}</p>` : '') : nomeCurto(p)}
+      ${completa && entrega && p.rua ? `<p class="c-end">${esc(p.rua)}, ${esc(p.numero_end || '')}</p>${p.complemento ? `<p class="c-end">${esc(p.complemento)}</p>` : ''}<p class="c-end">${esc(p.bairro || '')}</p>${p.referencia ? `<p>Ref.: ${esc(p.referencia)}</p>` : ''}` : ''}
       <hr><p class="c-tit">ITENS</p>${itens}
       ${p.molhos && p.molhos.length ? `<hr><p class="c-tit">MOLHOS</p><p class="c-sub">${esc(molhosTxt(p))}</p>` : ''}
       ${p.observacao ? `<hr><p class="c-tit">OBSERVAÇÃO</p><p>${esc(p.observacao)}</p>` : ''}
-      ${completa ? `<hr>${linhasDesconto(p)}<p class="c-total"><span>TOTAL</span><span>${brl(p.total)}</span></p>
-      ${blocoPagamento(p)}
-      <p class="c-fim">Obrigado pela preferência!</p>` : ''}
+      ${valores ? `<hr>${linhasDesconto(p)}<p class="c-total"><span>TOTAL</span><span>${brl(p.total)}</span></p>
+      ${blocoPagamento(p)}` : ''}
+      ${completa ? '<p class="c-fim">Obrigado pela preferência!</p>' : ''}
       <p class="c-corte">- - - - - corte aqui - - - - -</p>`;
   }
-  // Via do entregador: endereço em destaque, itens resumidos para conferir e quanto receber em cada forma
+  // Cozinha e entrega: só nome e sobrenome do cliente (sem telefone nem endereço)
+  function nomeCurto(p) {
+    const n = String(p.cliente_nome || '').trim().split(/\s+/).filter(Boolean);
+    if (!n.length) return '';
+    return `<p class="c-cli">${esc(n.length > 1 ? n[0] + ' ' + n[n.length - 1] : n[0])}</p>`;
+  }
+  // Via do entregador: nome, itens para conferir e quanto receber em cada forma
   function comandaDelivery(p) {
     return `<p class="c-dest">DELIVERY</p><p class="c-loja">LEANDRO'S LANCHES</p>
       <p class="c-num">PEDIDO #${esc(p.numero)}</p>${p.alterado ? '<p class="c-alt">PEDIDO ALTERADO</p>' : ''}
       <p class="c-data">${dataBR(p.criado_em)} às ${horaBR(p.criado_em)}</p>
-      <hr><p class="c-tit">ENTREGAR PARA</p>
-      ${p.cliente_nome ? `<p class="c-cli">${esc(p.cliente_nome)}</p>` : ''}${p.cliente_tel ? `<p class="c-fone">${esc(telFmt(p.cliente_tel))}</p>` : ''}
-      ${p.rua ? `<p class="c-rua">${esc(p.rua)}, ${esc(p.numero_end || '')}</p>${p.complemento ? `<p class="c-end">${esc(p.complemento)}</p>` : ''}<p class="c-rua">${esc(p.bairro || '')}</p>` : '<p class="c-rua">ENDEREÇO NÃO INFORMADO</p>'}${p.referencia ? `<p>Ref.: ${esc(p.referencia)}</p>` : ''}
+      <hr><p class="c-tit">ENTREGAR PARA</p>${nomeCurto(p)}
       <hr><p class="c-tit">CONFERIR ITENS</p>${(p.itens || []).map((it) => `<p class="c-conf">${esc(it.qtd)}x ${esc(nomeItem(it))}</p>`).join('')}
       ${p.molhos && p.molhos.length ? `<p class="c-conf">Molhos: ${esc(molhosTxt(p))}</p>` : ''}
       <hr>${linhasDesconto(p)}<p class="c-total"><span>TOTAL</span><span>${brl(p.total)}</span></p>
       ${blocoPagamento(p, true)}
       <p class="c-corte">- - - - - corte aqui - - - - -</p>`;
   }
-  const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 48mm; font: 700 13.5px/1.25 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .8mm; overflow-wrap: anywhere; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 2mm 0; } .comanda .c-dest { text-align: center; font-size: 18px; font-weight: 900; letter-spacing: 0; white-space: nowrap; border-bottom: 3px solid #000; padding-bottom: .8mm; margin-bottom: 1.5mm; } .comanda .c-rua { font-size: 18px; font-weight: 900; } .comanda .c-fone { font-size: 16px; } .comanda .c-conf { font-size: 14.5px; } .comanda .c-alt { text-align: center; font-size: 16px; font-weight: 900; margin: 1mm 0; } .comanda .c-loja { text-align: center; font-size: 14px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 18px; white-space: nowrap; letter-spacing: -.2px; font-weight: 900; padding: 0; margin: 1mm 0; } .comanda .c-modo { text-align: center; font-size: 20px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 12.5px; } .comanda .c-cli { font-size: 17px; font-weight: 900; } .comanda .c-end { font-size: 15px; } .comanda .c-tit { font-size: 12.5px; letter-spacing: 1px; margin-bottom: 1.2mm; } .comanda .c-item { margin-bottom: 2mm; } .comanda .c-nome { font-size: 16px; font-weight: 900; } .comanda .c-qtd { font-size: 17.5px; } .comanda .c-sub { font-size: 14px; padding-left: 1.5mm; } .comanda .c-sem { border: 2px solid #000; font-weight: 900; padding: .4mm 1mm; margin-left: 0; } .comanda .c-obs { font-style: italic; } .comanda .c-apoio { padding-left: 1mm; white-space: nowrap; letter-spacing: -.2px; } .comanda .c-preco { text-align: right; font-size: 13.5px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 21px; font-weight: 900; margin: 1mm 0 2mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 15px; } .comanda .c-linha b { white-space: nowrap; } .comanda .c-total span { white-space: nowrap; } .comanda .c-dest--resumo { font-size: 16px; letter-spacing: -.2px; } .comanda .c-total--liq { font-size: 18px; gap: 2mm; } .comanda .c-linha small { font-size: 12px; } .comanda .c-linha--soma { border-top: 2px solid #000; padding-top: .8mm; margin-top: 1mm; font-weight: 900; } .comanda .c-troco { text-align: center; white-space: nowrap; font-size: 14px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; margin-top: 1.5mm; } .comanda .c-fim { text-align: center; font-size: 12.5px; margin-top: 4mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin: 10mm 0 0; } .comanda .c-bloco { padding: 10mm 0 0; } .comanda .c-bloco--seguinte { break-before: avoid; }`;
+  const COMANDA_CSS = `.comanda, .comanda * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .comanda { width: 44mm; font: 700 13.5px/1.25 Arial, Helvetica, sans-serif; color: #000; background: #fff; } .comanda p { margin: 0 0 .8mm; overflow-wrap: break-word; } .comanda hr { border: 0; border-top: 2px dashed #000; margin: 2mm 0; } .comanda .c-dest { text-align: center; font-size: 15.5px; font-weight: 900; letter-spacing: 0; border-bottom: 3px solid #000; padding-bottom: .8mm; margin-bottom: 1.5mm; } .comanda .c-rua { font-size: 18px; font-weight: 900; } .comanda .c-fone { font-size: 16px; } .comanda .c-conf { font-size: 14.5px; } .comanda .c-alt { text-align: center; font-size: 16px; font-weight: 900; margin: 1mm 0; } .comanda .c-loja { text-align: center; font-size: 14px; letter-spacing: .5px; } .comanda .c-num { text-align: center; font-size: 16px; letter-spacing: -.2px; font-weight: 900; padding: 0; margin: 1mm 0; } .comanda .c-modo { text-align: center; font-size: 20px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; } .comanda .c-data { text-align: center; font-size: 12.5px; } .comanda .c-cli { font-size: 17px; font-weight: 900; } .comanda .c-end { font-size: 15px; } .comanda .c-tit { font-size: 12.5px; letter-spacing: 1px; margin-bottom: 1.2mm; } .comanda .c-item { margin-bottom: 2mm; } .comanda .c-nome { font-size: 16px; font-weight: 900; } .comanda .c-qtd { font-size: 17.5px; } .comanda .c-sub { font-size: 14px; padding-left: 1.5mm; } .comanda .c-sem { border: 2px solid #000; font-weight: 900; padding: .4mm 1mm; margin-left: 0; } .comanda .c-obs { font-style: italic; } .comanda .c-apoio { padding-left: 1mm; letter-spacing: -.2px; } .comanda .c-preco { text-align: right; font-size: 13.5px; } .comanda .c-total { display: flex; justify-content: space-between; font-size: 21px; font-weight: 900; margin: 1mm 0 2mm; } .comanda .c-linha { display: flex; justify-content: space-between; gap: 2mm; font-size: 15px; } .comanda .c-linha b { } .comanda .c-total span { } .comanda .c-dest--resumo { font-size: 16px; letter-spacing: -.2px; } .comanda .c-total--liq { font-size: 18px; gap: 2mm; } .comanda .c-linha small { font-size: 12px; } .comanda .c-linha--soma { border-top: 2px solid #000; padding-top: .8mm; margin-top: 1mm; font-weight: 900; } .comanda .c-troco { text-align: center; font-size: 14px; font-weight: 900; border: 2px solid #000; padding: .8mm 0; margin-top: 1.5mm; } .comanda .c-fim { text-align: center; font-size: 12.5px; margin-top: 4mm; } .comanda .c-corte { text-align: center; font-size: 10px; margin: 10mm 0 0; } .comanda .c-bloco { padding: 10mm 0 0; } .comanda .c-bloco--seguinte { break-before: avoid; } .comanda, .comanda * { overflow-wrap: break-word; min-width: 0; } .comanda .c-total, .comanda .c-linha { flex-wrap: wrap; column-gap: 2mm; } .comanda .c-total > :last-child, .comanda .c-linha > :last-child { margin-left: auto; text-align: right; }`;
   // Imprime só a comanda. Sem tamanho em @page: com um tamanho diferente do papel do driver, o Chrome
   // centraliza a página e sobra papel em cima e embaixo. Assim ela começa sempre no topo do papel.
   let filaImpressao = Promise.resolve();
@@ -1565,7 +1571,7 @@
       document.body.appendChild(fr);
       const d = fr.contentDocument;
       d.open();
-      d.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido ${esc(p.numero)}</title><style>@page{margin:0}html,body{margin:0;padding:0;background:#fff}.comanda p,.comanda .c-sem{break-inside:avoid}${COMANDA_CSS}.comanda{width:min(48mm,100%);margin:0 auto;box-sizing:border-box}</style></head><body><div class="comanda">${viasHtml(p, vias)}</div></body></html>`);
+      d.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido ${esc(p.numero)}</title><style>@page{margin:0}html,body{margin:0;padding:0;background:#fff}.comanda p,.comanda .c-sem{break-inside:avoid}${COMANDA_CSS}.comanda{width:min(44mm,100%);margin:0 auto;box-sizing:border-box}</style></head><body><div class="comanda">${viasHtml(p, vias)}</div></body></html>`);
       d.close();
       setTimeout(() => {
         // A comanda só é removida quando a janela de impressão fecha (afterprint): removê-la antes
@@ -1630,7 +1636,7 @@
     navigator.usb.addEventListener('connect', () => { if (!usbDev) reconectarUSB(); });
   }
 
-  // Desenha a comanda (mesmo layout aprovado) numa imagem de 384 pontos = 48 mm a 203 dpi
+  // Desenha a comanda numa faixa de 384 pontos = 48 mm a 203 dpi, com 2 mm (16 pontos) livres de cada lado
   async function comandaImagem(p, vias) {
     const box = document.createElement('div');
     box.style.cssText = 'position:fixed;left:-9999px;top:0;background:#fff';
@@ -1642,9 +1648,9 @@
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml"><style>${COMANDA_CSS}</style>${xml}</div></foreignObject></svg>`;
     const img = new Image();
     await new Promise((ok, falha) => { img.onload = ok; img.onerror = falha; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
-    const L = 384, A = Math.ceil(h * L / w);
+    const L = 384, M = 16, A = Math.ceil(h * (L - 2 * M) / w);
     const cv = document.createElement('canvas'); cv.width = L; cv.height = A;
-    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, L, A); cx.drawImage(img, 0, 0, L, A);
+    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, L, A); cx.drawImage(img, M, 0, L - 2 * M, A);
     return cx.getImageData(0, 0, L, A);
   }
   // Converte em comandos ESC/POS (imagem em faixas) + avanço de papel para cortar
