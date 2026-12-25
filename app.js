@@ -572,7 +572,8 @@
     st.textContent = !E.linhas.length ? '' : f === 0 ? '✓ Pagamento completo: ' + partes().map((p) => p.forma + ' ' + dinheiro(p.valor)).join(' + ')
       : f > 0 ? `Falta ${dinheiro(f)}. Toque em outra forma para pagar o resto.` : `Passou ${dinheiro(-f)} do total. Diminua um dos valores.`;
     const t = $('#cxTroco');
-    if (t) { const rec = numero(E.form.troco), d = r2(rec - parteDe('Dinheiro')); t.innerHTML = `<span>Troco</span><b>${!rec || d === 0 ? 'Sem troco' : d > 0 ? dinheiro(d) : 'Faltam ' + dinheiro(-d)}</b>`; }
+    if (t) { const rec = numero(E.form.troco), d = r2(rec - parteDe('Dinheiro')); t.innerHTML = `<span>Troco</span><b>${!rec || d === 0 ? 'Sem troco' : d > 0 ? dinheiro(d) : 'Faltam ' + dinheiro(-d)}</b>`;
+      t.classList.remove('troco--falta', 'troco--mais', 'troco--exato'); t.classList.add(rec && d < 0 ? 'troco--falta' : rec && d > 0 ? 'troco--mais' : 'troco--exato'); } // falta: vermelho · troco: amarelo · valor certo: verde
   }
   function renderCaixa(foco) {
     const cx = $('#caixaPag'); if (!cx) return;

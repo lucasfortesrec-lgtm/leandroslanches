@@ -948,3 +948,10 @@ body.sem-zerar [data-perm="zerar"], body.sem-cancelar [data-perm="cancelar"] { d
 .cons__himp { grid-column: 3; grid-row: 1 / span 2; align-self: center; width: 38px; height: 38px; border-radius: 10px; border: 2px solid #A9DCB9; background: #fff; color: #1E5A33; display: grid; place-items: center; cursor: pointer; }
 .cons__himp svg { width: 18px; height: 18px; }
 .cons__tudoimp { align-self: flex-start; }
+/* Troco: falta = vermelho · troco = amarelo · valor certo = verde (fundo claro e fundo escuro) */
+.mesa__troco.troco--falta b { color: var(--vermelho); }
+.mesa__troco.troco--mais b { color: #C27C00; }
+.mesa__troco.troco--exato b { color: #1E7B3E; }
+.cons__resumo .mesa__troco.troco--falta b { color: #F87171; }
+.cons__resumo .mesa__troco.troco--mais b { color: var(--amarelo); }
+.cons__resumo .mesa__troco.troco--exato b { color: #4ADE80; }

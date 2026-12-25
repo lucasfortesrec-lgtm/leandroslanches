@@ -421,6 +421,8 @@
   // Endereço da página do cliente (telefone; sem telefone, o nome). Sem nome e sem telefone: não tem cadastro
   const linkCliente = (p) => { const t = chaveTel(p.cliente_tel); return t ? '#/cliente/' + t : temNome(p.cliente_nome) ? '#/cliente/' + chaveNome(p.cliente_nome) : ''; };
   const btnCliente = (p, cls) => { const h = linkCliente(p); return h ? `<a class="btn ${cls || ''}" data-perm="clientes" href="${h}">${svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>')}Ver cliente</a>` : ''; };
+  // Cor do troco: falta = vermelho · troco = amarelo · valor certo = verde
+  const corTroco = (el, rec, d) => { el.classList.remove('troco--falta', 'troco--mais', 'troco--exato'); el.classList.add(rec && d < 0 ? 'troco--falta' : rec && d > 0 ? 'troco--mais' : 'troco--exato'); };
   const nomeChave = (n) => semAcento(n).replace(/\s+/g, ' ').trim();
   const temNome = (n) => { const k = nomeChave(n); return !!k && k !== 'nao informado'; };
   const chaveNome = (n) => 'n-' + nomeChave(n).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -1060,7 +1062,7 @@
       di.textContent = dd >= n0(p.total) ? 'O desconto precisa ser menor que o total da mesa.' : brl(p.total) + (dd ? ' − ' + brl(desc()) + ' de desconto' : '') + (tx ? ' + ' + brl(tx) + ' de entrega' : '') + ' = ' + brl(aPagar());
       $('#contaTotal').textContent = brl(aPagar());
       const t = $('#contaTroco');
-      if (t) { const rec = lerValor(F.recebido), d = r2(rec - emDinheiro()); t.innerHTML = `<span>Troco</span><b>${!rec || d === 0 ? 'Sem troco' : d > 0 ? brl(d) : 'Faltam ' + brl(-d)}</b>`; }
+      if (t) { const rec = lerValor(F.recebido), d = r2(rec - emDinheiro()); t.innerHTML = `<span>Troco</span><b>${!rec || d === 0 ? 'Sem troco' : d > 0 ? brl(d) : 'Faltam ' + brl(-d)}</b>`; corTroco(t, rec, d); }
       const st = $('#contaStatus'), f = falta();
       st.className = 'conta__status' + (!F.linhas.length ? '' : f === 0 ? ' conta__status--ok' : f > 0 ? ' conta__status--falta' : ' conta__status--erro');
       st.innerHTML = !F.linhas.length ? '' : f === 0 ? `${IC.ok}<span>Pagamento completo: ${esc(partes().map((x) => x.forma + ' ' + brl(x.valor)).join(' + '))}</span>`
@@ -1233,7 +1235,7 @@
           ${linhasRes ? `<ul>${linhasRes}</ul>` : '<p class="cons__vazio">Toque nos itens que este cliente vai pagar.</p>'}
           <div class="mesa__total"><span>A receber</span><b>${brl(total)}</b></div>
           <div class="mesa__formas" role="group" aria-label="Forma de pagamento">${FORMAS.map((f) => `<button type="button" class="pilula" data-cforma="${f}" aria-pressed="${S.forma === f}">${f}</button>`).join('')}</div>
-          ${S.forma === 'Dinheiro' ? `<div class="conta__din"><label class="campo">Cliente entrega<input inputmode="numeric" autocomplete="off" placeholder="Valor certo" data-dinheiro id="consRecebido" value="${esc(S.recebido)}"></label><p class="mesa__troco" id="consTroco" aria-live="polite"><span>Troco</span><b>${troco == null || troco === 0 ? 'Sem troco' : troco > 0 ? brl(troco) : 'Faltam ' + brl(-troco)}</b></p></div>` : ''}
+          ${S.forma === 'Dinheiro' ? `<div class="conta__din"><label class="campo">Cliente entrega<input inputmode="numeric" autocomplete="off" placeholder="Valor certo" data-dinheiro id="consRecebido" value="${esc(S.recebido)}"></label><p class="mesa__troco ${troco == null || troco === 0 ? 'troco--exato' : troco > 0 ? 'troco--mais' : 'troco--falta'}" id="consTroco" aria-live="polite"><span>Troco</span><b>${troco == null || troco === 0 ? 'Sem troco' : troco > 0 ? brl(troco) : 'Faltam ' + brl(-troco)}</b></p></div>` : ''}
           <p class="mesa__erro" id="consErro" role="alert" hidden></p>
           <button type="button" class="btn btn--amarelo mesa__fechar" id="consPagar" ${total > 0 && S.forma ? '' : 'disabled'}>${IC.ok}${total > 0 ? `Confirmar pagamento · ${brl(total)}` : 'Confirmar pagamento'}</button>
           <button type="button" class="btn cons__imprimir" id="consImprimir" ${total > 0 ? '' : 'disabled'}>${IC.imp}Imprimir a conta deste cliente</button>
@@ -1259,6 +1261,7 @@
       const rc = $('#consRecebido'); if (rc) rc.addEventListener('input', () => {
         S.recebido = rc.value; const rec = lerValor(rc.value), d = r2(rec - total), t = $('#consTroco');
         if (t) t.innerHTML = `<span>Troco</span><b>${!rec || d === 0 ? 'Sem troco' : d > 0 ? brl(d) : 'Faltam ' + brl(-d)}</b>`;
+        if (t) corTroco(t, rec, d);
       });
       // Zerar: apaga os pagamentos por consumo desta comanda e tudo volta a ficar em aberto
       const zr = $('#consZerar');

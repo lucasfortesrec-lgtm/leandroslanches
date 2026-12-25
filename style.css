@@ -613,3 +613,7 @@ label.molho:has(input:checked)::after { border-color: var(--amarelo); background
 .molho--incluso:not(:has(input:checked)) .molho__txt { text-decoration: line-through; text-decoration-thickness: 2px; }
 .molho--incluso:not(:has(input:checked)) .molho__nome small { color: #F87171; }
 .molhos__dica { margin: 0 0 12px; font-size: 12px; font-weight: 600; color: #8A8A8A; }
+/* Troco: falta = vermelho · troco = amarelo · valor certo = verde */
+.troco--falta b { color: #F87171 !important; }
+.troco--mais b { color: var(--amarelo) !important; }
+.troco--exato b { color: #4ADE80 !important; }
