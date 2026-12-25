@@ -2339,8 +2339,8 @@
           <div class="cfg-aviso__opcoes">
             <span class="cfg-aviso__st" id="avStatus"></span>
             <label class="cfg-aviso__lig"><input type="checkbox" class="chave" id="avLig" ${AV.ativo ? 'checked' : ''}><span>Aviso no site</span></label>
-            <label class="campo">Mostrar a partir de <small>(opcional)</small><input type="date" id="avInicio" value="${esc(AV.inicio || '')}"></label>
-            <label class="campo">Parar de mostrar em <small>(opcional, último dia que aparece; depois some sozinho)</small><input type="date" id="avFim" value="${esc(AV.fim || '')}"></label>
+            <div class="cfg-aviso__datas"><label class="campo">Mostrar a partir de <small>(opcional)</small><input type="date" id="avInicio" value="${esc(AV.inicio || '')}"></label>
+            <label class="campo">Parar de mostrar em <small>(opcional, último dia)</small><input type="date" id="avFim" value="${esc(AV.fim || '')}"></label></div>
             <div><p class="cfg-aviso__perg">Quantas vezes o cliente vê</p><div class="pilulas" role="group" aria-label="Quantas vezes o cliente vê"><button type="button" class="pilula" data-avfreq="visita">Uma vez por visita</button><button type="button" class="pilula" data-avfreq="sempre">Toda vez que abrir o site</button></div></div>
             <div class="cfg-aviso__acoes"><button class="btn btn--amarelo" id="avSalvar">Salvar e publicar no site</button></div>
           </div>

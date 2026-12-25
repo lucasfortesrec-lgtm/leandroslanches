@@ -1054,3 +1054,5 @@ input.chave--p::after { width: 20px; height: 20px; }
 .perms__item:has(input.chave:checked) { border-color: #2FAE4E; background: #F0FAF2; }
 .cfg-aviso__lig { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 16px; cursor: pointer; width: max-content; }
 .ed-oculto input.chave { accent-color: auto; }
+.cfg-aviso__datas { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.cfg-aviso__datas .campo { flex: 0 1 220px; min-width: 180px; }
