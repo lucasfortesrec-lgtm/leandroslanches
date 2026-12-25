@@ -1198,7 +1198,7 @@
       const comida = UN.filter((x) => !x.beb), bebidas = UN.filter((x) => x.beb);
       const selUn = [...S.sel].map((k) => UN.find((x) => x.k === k));
       const total = r2(selUn.reduce((a, x) => a + x.v, 0) + B.valor + (B.extras ? 0 : 0));
-      const cheia = r2(n0(p.total) - n0(p.desconto) + n0(p.taxa_entrega)), falta = r2(cheia - jaPago);
+      const cheia = r2(n0(p.total)), falta = r2(cheia - jaPago); // o total já vem com desconto e taxa
       const rest = E.rat ? E.rat.rateio_n - E.pagas : 0;
       const nDiv = Math.round(lerNum(S.n)), maxCotas = E.rat ? rest : nDiv >= 2 ? nDiv : 0;
       const cotasChips = maxCotas ? `<div class="pilulas cons__cotas" role="group" aria-label="Cotas das bebidas neste pagamento">${[0, ...Array.from({ length: Math.min(maxCotas, 6) }, (_, i) => i + 1)].map((k) => `<button type="button" class="pilula" data-cotas="${k}" aria-pressed="${!S.quitar && Math.min(S.cotas, maxCotas) === k}">${k === 0 ? 'Sem bebidas' : k + (k === 1 ? ' cota' : ' cotas')}</button>`).join('')}</div>` : '';
@@ -1319,7 +1319,9 @@
     for (let i = 0; i < 4; i++) {
       const { data: p, error } = await sb.from('pedidos').select('*').eq('id', id).maybeSingle();
       if (error) throw error;
-      if (!p || !p.aberto) throw new Error('a conta desta mesa já foi fechada.');
+      if (!p) throw new Error('o pedido não foi encontrado.');
+      // Pedido finalizado: volta a ficar aberto e o que já foi pago continua pago (só os itens novos ficam para pagar)
+      if (!p.aberto) { const rr = await sb.rpc('reabrir_para_acrescentar', { p_pedido: id }); if (rr.error) throw rr.error; continue; }
       const em = new Date().toISOString();
       const novos = (d.itens || []).map((it) => Object.assign({}, it, { em }));
       const itens = (p.itens || []).concat(novos);
@@ -1352,7 +1354,7 @@
       <div class="topo"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a>
         <h1>Pedido #${esc(p.numero)} <span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span></h1>
         <p>${dataBR(p.criado_em)} às ${horaBR(p.criado_em)} · ${esc(recebTxt(p))}</p></div>
-        ${soVer ? '' : `<div class="pilulas"><a class="btn btn--amarelo" data-perm="editar" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" data-perm="cancelar" id="pedApagar">Apagar</button></div>`}</div>
+        ${soVer ? '' : `<div class="pilulas"><a class="btn btn--preto" data-perm="acrescentar" href="#/adicionar/${p.id}">${IC.mais}Adicionar itens</a><a class="btn btn--amarelo" data-perm="editar" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" data-perm="cancelar" id="pedApagar">Apagar</button></div>`}</div>
       <div class="grade${p.aberto && (p.origem === 'site' && !/^SIM-/.test(p.numero || '')) ? ' ped--site' : ''}" style="--min:280px">
         <div class="card"><h2>Cliente</h2>
           <p class="ped__nome">${p.cliente_nome ? (tel && !soVer ? `<a href="#/cliente/${tel}">${esc(p.cliente_nome)}</a>` : esc(p.cliente_nome)) : 'NÃO INFORMADO'}</p>
@@ -1887,9 +1889,9 @@
     const { data, error } = await sb.from('pedidos').select('*').eq('id', id).maybeSingle();
     if (location.hash !== '#/adicionar/' + id) return;
     if (error) throw error;
-    if (!data || !data.aberto) { aviso('A conta desta mesa já foi fechada.'); location.hash = '#/pedidos'; return; }
+    if (!data) { aviso('Pedido não encontrado.'); location.hash = '#/pedidos'; return; }
     acrescentando = data;
-    C().innerHTML = `<div class="editando"><span>Acrescentando itens: <b>${esc(nomeMesa(data))}</b>${data.cliente_nome && data.cliente_nome !== 'NÃO INFORMADO' ? ' · ' + esc(data.cliente_nome) : ''}</span><a class="btn btn--peq" href="#/pedido/${data.id}">Cancelar</a></div>
+    C().innerHTML = `<div class="editando"><span>Acrescentando itens: <b>${esc(nomeMesa(data))}</b>${data.cliente_nome && data.cliente_nome !== 'NÃO INFORMADO' ? ' · ' + esc(data.cliente_nome) : ''}${data.aberto ? '' : ' · <small>pedido finalizado: ao salvar ele volta a ficar aberto, o que já foi pago continua pago e só os itens novos ficam para pagar</small>'}</span><a class="btn btn--peq" href="#/pedido/${data.id}">Cancelar</a></div>
       <iframe class="balcao-site" id="acrescentarSite" src="index.html?balcao=1&acrescentar=1&v=${Date.now().toString(36)}" title="Acrescentar itens"></iframe>`;
   }
   window.addEventListener('message', async (ev) => {
