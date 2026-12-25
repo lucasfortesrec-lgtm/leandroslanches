@@ -109,7 +109,7 @@
     }
     $('#userEmail').textContent = $('#userEmailCel').textContent = s.user.email;
     souAdmin = !!data.admin;
-    filtro.pers = new Set([souAdmin ? '30' : 'hoje']); filtro.oris = new Set(); chavePeriodo(); filtro.busca = ''; achados.clear(); // conta comum: só os pedidos do dia
+    filtro.pers = new Set(['hoje']); filtro.oris = new Set(); chavePeriodo(); filtro.busca = ''; achados.clear(); // conta comum: só os pedidos do dia
     document.querySelectorAll('[data-rota="configuracoes"]').forEach((a) => { a.hidden = !souAdmin; });
     aplicarPerms();
     temSenhaSens = false; await Promise.all([conferirAcesso(), lerVirada().catch(() => {})]);
@@ -181,7 +181,7 @@
   let cache = {};
   const PERIODOS = { hoje: 'Hoje', ontem: 'Ontem', '7': '7 dias', '30': '30 dias', mes: 'Este mês', periodo: 'Período', tudo: 'Total' };
   // Filtros com várias escolhas: toque para marcar ou desmarcar. Períodos e origens marcados somam (ex.: Hoje + Ontem; Mesas + Mensalistas)
-  const filtro = { pers: new Set(['30']), oris: new Set(), de: '', ate: '', busca: '', periodo: '30' };
+  const filtro = { pers: new Set(['hoje']), oris: new Set(), de: '', ate: '', busca: '', periodo: 'hoje' };
   const diaNoite = (t) => noite(t).toLocaleDateString('en-CA', { timeZone: TZ }); // AAAA-MM-DD da noite de trabalho
   const somaDias = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   function faixas() { // cada período marcado vira um intervalo de noites [de, até]
