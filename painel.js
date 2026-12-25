@@ -1150,13 +1150,15 @@
     const ehBeb = (it) => BEB.has(it.id);
     const valorUni = (it, u) => { const q = Number(it.qtd) || 1, s = n0(it.subtotal), b = r2(s / q); return u === q - 1 ? r2(s - b * (q - 1)) : b; };
     const UN = [].concat(...(p.itens || []).map((it, l) => Array.from({ length: Number(it.qtd) || 0 }, (_, u) => ({ k: l + ':' + u, l, u, it, v: valorUni(it, u), beb: ehBeb(it) }))));
-    const S = { sel: new Set(), modo: 'individual', n: '', cotas: 1, quitar: false, forma: '', recebido: '' };
+    const S = { sel: new Set(), modo: 'individual', n: '', cotas: 1, quitar: false, linhas: [], recebido: '' }; // linhas: formas de pagamento deste cliente (uma ou mais)
+    const formasTxt = (x) => (Array.isArray(x.formas) && x.formas.length ? x.formas.map((f) => f.forma + ' ' + brl(f.valor)).join(' + ') : x.forma);
+    const formasDePag = (x) => (Array.isArray(x.formas) && x.formas.length ? x.formas.map((f) => ({ forma: f.forma, valor: n0(f.valor) })) : [{ forma: x.forma, valor: n0(x.valor) }]);
     // Formas somadas (pagamentos por consumo + o que está sendo fechado agora no Pagar tudo)
     function comParciais(ps, valorPago, troco) {
       const soma = new Map();
-      PP.forEach((x) => soma.set(x.forma, r2((soma.get(x.forma) || 0) + n0(x.valor))));
+      PP.forEach((x) => formasDePag(x).forEach((f) => soma.set(f.forma, r2((soma.get(f.forma) || 0) + f.valor))));
       ps.forEach((x) => soma.set(x.forma, r2((soma.get(x.forma) || 0) + x.valor)));
-      const din = PP.filter((x) => x.forma === 'Dinheiro');
+      const din = PP.filter((x) => x.recebido != null);
       return { pagamento: [...soma.keys()].join(' + '), pagamentos: [...soma].map(([forma, valor]) => ({ forma, valor })),
         valor_pago: valorPago != null || din.length ? r2((valorPago || 0) + din.reduce((a, x) => a + n0(x.recebido || x.valor), 0)) : null,
         troco: troco != null || din.length ? r2((troco || 0) + din.reduce((a, x) => a + n0(x.troco), 0)) : null };
@@ -1224,7 +1226,14 @@
         bebHtml += `<div class="cons__grade">${bebidas.map((x) => tile(x, E)).join('')}</div>`;
       }
       const linhasRes = selUn.map((x) => `<li><span>${esc(nomeItem(x.it))}</span><b>${brl(x.v)}</b></li>`).join('') + (B.valor && B.texto ? `<li class="cons__lbeb"><span>${esc(B.texto)}</span><b>${brl(B.valor)}</b></li>` : '');
-      const troco = S.forma === 'Dinheiro' && lerValor(S.recebido) ? r2(lerValor(S.recebido) - total) : null;
+      // Formas deste cliente, como no Pagar tudo: uma forma só acompanha o valor; com mais de uma, cada uma com o seu valor
+      if (S.linhas.length === 1) S.linhas[0].valor = valorTxt(total);
+      const partesC = () => S.linhas.map((l) => ({ forma: l.forma, valor: lerValor(l.valor) }));
+      const faltaC = () => r2(total - partesC().reduce((a, x) => a + x.valor, 0));
+      const dinC = () => (partesC().find((x) => x.forma === 'Dinheiro') || { valor: 0 }).valor;
+      const prontoC = () => total > 0 && S.linhas.length > 0 && faltaC() === 0 && partesC().every((x) => x.valor > 0);
+      const troco = S.linhas.some((l) => l.forma === 'Dinheiro') && lerValor(S.recebido) ? r2(lerValor(S.recebido) - dinC()) : null;
+      const statusC = () => { const f = faltaC(); return !S.linhas.length ? ['', ''] : f === 0 ? [' conta__status--ok', `${IC.ok}<span>Pagamento completo: ${esc(partesC().map((x) => x.forma + ' ' + brl(x.valor)).join(' + '))}</span>`] : f > 0 ? [' conta__status--falta', `<span>Falta <b>${brl(f)}</b>. Toque em outra forma para pagar o resto.</span>`] : [' conta__status--erro', `<span>Passou <b>${brl(-f)}</b> do valor. Diminua um deles.</span>`]; };
       const proximo = PP.length + 1;
       box.innerHTML = `<h2>Pagar por consumo</h2>
         ${PP.length ? '<button type="button" class="btn btn--peq cons__tudoimp" id="consImpTudo">' + IC.imp + 'Imprimir a conta inteira com o pagamento de cada cliente</button>' : ''}
@@ -1235,17 +1244,24 @@
           <p class="cons__quem">Cliente ${proximo}</p>
           ${linhasRes ? `<ul>${linhasRes}</ul>` : '<p class="cons__vazio">Toque nos itens que este cliente vai pagar.</p>'}
           <div class="mesa__total"><span>A receber</span><b>${brl(total)}</b></div>
-          <div class="mesa__formas" role="group" aria-label="Forma de pagamento">${FORMAS.map((f) => `<button type="button" class="pilula" data-cforma="${f}" aria-pressed="${S.forma === f}">${f}</button>`).join('')}</div>
-          ${S.forma === 'Dinheiro' ? `<div class="conta__din"><label class="campo">Cliente entrega<input inputmode="numeric" autocomplete="off" placeholder="Valor certo" data-dinheiro id="consRecebido" value="${esc(S.recebido)}"></label><p class="mesa__troco ${troco == null || troco === 0 ? 'troco--exato' : troco > 0 ? 'troco--mais' : 'troco--falta'}" id="consTroco" aria-live="polite"><span>Troco</span><b>${troco == null || troco === 0 ? 'Sem troco' : troco > 0 ? brl(troco) : 'Faltam ' + brl(-troco)}</b></p></div>` : ''}
+          <p class="cons__perg2">Como este cliente vai pagar?<small>Toque numa forma. Se ele for pagar parte em outra, toque em outra forma também.</small></p>
+          <div class="mesa__formas" role="group" aria-label="Formas de pagamento">${FORMAS.map((f) => `<button type="button" class="pilula" data-cforma="${f}" aria-pressed="${S.linhas.some((l) => l.forma === f)}">${f}</button>`).join('')}</div>
+          <div class="conta__linhas cons__linhas">${S.linhas.map((l, i) => `<div class="conta__linha">
+            <div class="conta__topo"><span class="conta__forma">${esc(l.forma)}</span>
+              <label class="conta__valor"><span class="sr">Valor no ${esc(l.forma)}</span><em>R$</em><input inputmode="numeric" autocomplete="off" placeholder="0,00" data-dinheiro data-clinha="${i}" value="${esc(l.valor)}"></label>
+              <button type="button" class="conta__x" data-ctirar="${i}" aria-label="Tirar ${esc(l.forma)}">✕</button></div>
+            ${l.forma === 'Dinheiro' ? `<div class="conta__din"><label class="campo">Cliente entrega<input inputmode="numeric" autocomplete="off" placeholder="Valor certo" data-dinheiro id="consRecebido" value="${esc(S.recebido)}"></label><p class="mesa__troco ${troco == null || troco === 0 ? 'troco--exato' : troco > 0 ? 'troco--mais' : 'troco--falta'}" id="consTroco" aria-live="polite"><span>Troco</span><b>${troco == null || troco === 0 ? 'Sem troco' : troco > 0 ? brl(troco) : 'Faltam ' + brl(-troco)}</b></p></div>` : ''}
+          </div>`).join('')}</div>
+          <p class="conta__status${statusC()[0]}" id="consStatus" aria-live="polite">${statusC()[1]}</p>
           <p class="mesa__erro" id="consErro" role="alert" hidden></p>
-          <button type="button" class="btn btn--amarelo mesa__fechar" id="consPagar" ${total > 0 && S.forma ? '' : 'disabled'}>${IC.ok}${total > 0 ? `Confirmar pagamento · ${brl(total)}` : 'Confirmar pagamento'}</button>
+          <button type="button" class="btn btn--amarelo mesa__fechar" id="consPagar" ${prontoC() ? '' : 'disabled'}>${IC.ok}${total > 0 ? `Confirmar pagamento · ${brl(total)}` : 'Confirmar pagamento'}</button>
           <button type="button" class="btn cons__imprimir" id="consImprimir" ${total > 0 ? '' : 'disabled'}>${IC.imp}Imprimir a conta deste cliente</button>
           ${S.sel.size || B.valor ? '<button type="button" class="cons__limpar" id="consLimpar">Limpar seleção</button>' : ''}
         </div>
         ${PP.length ? `<div class="cons__hist"><div class="cons__histtopo"><h3 class="cons__tit">Pagamentos desta comanda</h3><button type="button" class="btn btn--perigo cons__zerar" data-perm="zerar" id="consZerar">Zerar pagamentos</button></div><div id="consZerarBox" hidden></div><ol>${PP.map((x) => {
           const its = (x.unidades || []).map(([l, u]) => UN.find((y) => y.l === l && y.u === u)).filter(Boolean).map((y) => nomeItem(y.it));
           const beb = x.rateio_cotas ? `${x.rateio_cotas} ${x.rateio_cotas === 1 ? 'cota' : 'cotas'} das bebidas divididas` : x.bebidas_modo === 'unico' ? 'pagou as bebidas' : '';
-          return `<li><div><b>Cliente ${x.seq}</b><span>${horaBR(x.criado_em)} · ${esc(x.forma)}${x.operador ? ' · ' + esc(String(x.operador).split('@')[0]) : ''}</span></div><p>${esc([its.join(', '), beb].filter(Boolean).join(' · ') || '—')}</p><b class="cons__hv">${brl(x.valor)}</b><button type="button" class="cons__himp" data-himp="${x.seq}" aria-label="Imprimir o comprovante do cliente ${x.seq}" title="Imprimir">${IC.imp}</button></li>`;
+          return `<li><div><b>Cliente ${x.seq}</b><span>${horaBR(x.criado_em)} · ${esc(formasTxt(x))}${x.operador ? ' · ' + esc(String(x.operador).split('@')[0]) : ''}</span></div><p>${esc([its.join(', '), beb].filter(Boolean).join(' · ') || '—')}</p><b class="cons__hv">${brl(x.valor)}</b><button type="button" class="cons__himp" data-himp="${x.seq}" aria-label="Imprimir o comprovante do cliente ${x.seq}" title="Imprimir">${IC.imp}</button></li>`;
         }).join('')}</ol></div>` : ''}`;
       // eventos
       box.querySelectorAll('[data-un]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.un; S.sel.has(k) ? S.sel.delete(k) : S.sel.add(k); desenharConsumo(); }));
@@ -1257,13 +1273,31 @@
       const nIn = $('#consN'); if (nIn) nIn.addEventListener('input', () => { S.n = nIn.value.replace(/\D/g, '').slice(0, 2); const pos = S.n.length; desenharConsumo(); const i = $('#consN'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } });
       box.querySelectorAll('[data-cotas]').forEach((b) => b.addEventListener('click', () => { S.cotas = Number(b.dataset.cotas); S.quitar = false; desenharConsumo(); }));
       const q = $('#consQuitar'); if (q) q.addEventListener('click', () => { S.quitar = !S.quitar; desenharConsumo(); });
-      box.querySelectorAll('[data-cforma]').forEach((b) => b.addEventListener('click', () => { S.forma = b.dataset.cforma; if (S.forma !== 'Dinheiro') S.recebido = ''; desenharConsumo(); if (S.forma === 'Dinheiro') { const i = $('#consRecebido'); if (i) i.focus(); } }));
-      // Troco em tempo real: muda a cada número digitado (sem redesenhar a tela, o cursor fica no campo)
-      const rc = $('#consRecebido'); if (rc) rc.addEventListener('input', () => {
-        S.recebido = rc.value; const rec = lerValor(rc.value), d = r2(rec - total), t = $('#consTroco');
-        if (t) t.innerHTML = `<span>Troco</span><b>${!rec || d === 0 ? 'Sem troco' : d > 0 ? brl(d) : 'Faltam ' + brl(-d)}</b>`;
-        if (t) corTroco(t, rec, d);
-      });
+      // Formas de pagamento: tocar numa forma acrescenta uma linha já com o que falta; ✕ tira e divide igual entre as outras
+      const focar = (i) => { const el = box.querySelector(`[data-clinha="${i}"]`); if (el) { el.focus(); el.select(); } };
+      box.querySelectorAll('[data-cforma]').forEach((b) => b.addEventListener('click', () => {
+        const f = b.dataset.cforma, ja = S.linhas.findIndex((l) => l.forma === f);
+        if (ja >= 0) return focar(ja);
+        if (S.linhas.length === 1 && faltaC() === 0) { if (S.linhas[0].forma === 'Dinheiro') S.recebido = ''; S.linhas[0].forma = f; desenharConsumo(); }
+        else { S.linhas.push({ forma: f, valor: faltaC() > 0 ? valorTxt(faltaC()) : '' }); desenharConsumo(); if (S.linhas.length > 1) focar(S.linhas.length - 1); }
+        if (f === 'Dinheiro' && S.linhas.length === 1) { const i = $('#consRecebido'); if (i) i.focus(); }
+      }));
+      box.querySelectorAll('[data-ctirar]').forEach((b) => b.addEventListener('click', () => {
+        const saiu = S.linhas.splice(Number(b.dataset.ctirar), 1)[0];
+        const n = S.linhas.length, cent = Math.round(total * 100);
+        S.linhas.forEach((l, i) => { l.valor = valorTxt((Math.floor(cent / n) + (i < cent % n ? 1 : 0)) / 100); });
+        if (saiu.forma === 'Dinheiro') S.recebido = '';
+        desenharConsumo();
+      }));
+      // Tudo em tempo real enquanto digita (sem redesenhar a tela, o cursor fica no campo)
+      const atualizarC = () => {
+        const st = $('#consStatus'), [cl, tx] = statusC(); if (st) { st.className = 'conta__status' + cl; st.innerHTML = tx; }
+        const t = $('#consTroco'), rec = lerValor(S.recebido), d = r2(rec - dinC());
+        if (t) { t.innerHTML = `<span>Troco</span><b>${!rec || d === 0 ? 'Sem troco' : d > 0 ? brl(d) : 'Faltam ' + brl(-d)}</b>`; corTroco(t, rec, d); }
+        $('#consPagar').disabled = !prontoC();
+      };
+      box.querySelectorAll('[data-clinha]').forEach((i) => i.addEventListener('input', () => { S.linhas[i.dataset.clinha].valor = i.value; atualizarC(); }));
+      const rc = $('#consRecebido'); if (rc) rc.addEventListener('input', () => { S.recebido = rc.value; atualizarC(); });
       // Zerar: apaga os pagamentos por consumo desta comanda e tudo volta a ficar em aberto
       const zr = $('#consZerar');
       if (zr) zr.addEventListener('click', () => {
@@ -1280,19 +1314,20 @@
         });
       });
       // Imprimir: a conta só do que este cliente vai pagar (ou do pagamento já feito, no histórico)
-      const contaCliente = (n, uns, linhaBeb, valorBeb, forma, valor, recebido, troco) => {
+      const contaCliente = (n, uns, linhaBeb, valorBeb, partes, valor, recebido) => {
+        partes = (partes || []).filter((x) => x.valor > 0);
+        const din = (partes.find((x) => x.forma === 'Dinheiro') || { valor: 0 }).valor;
         const porLinha = new Map();
         uns.forEach((x) => { const k = x.l; const a = porLinha.get(k) || { it: x.it, qtd: 0, sub: 0 }; a.qtd++; a.sub = r2(a.sub + x.v); porLinha.set(k, a); });
         const itens = [...porLinha.values()].map((a) => Object.assign({}, a.it, { qtd: a.qtd, subtotal: a.sub, preco_unit: r2(a.sub / a.qtd) }));
         if (valorBeb > 0) itens.push({ id: 'bebidas_div', nome: linhaBeb, qtd: 1, preco_unit: valorBeb, subtotal: valorBeb, completo: false, adicionais: [] });
         return Object.assign({}, p, { itens, molhos: [], maionese_qtd: 0, total: valor, desconto: 0, taxa_entrega: 0,
           cliente_nome: (p.recebimento === 'Mesa' && p.mesa ? 'Mesa ' + p.mesa + ' · ' : '') + 'Cliente ' + n,
-          aberto: !forma, pagamento: forma || '', pagamentos: forma ? [{ forma, valor }] : null,
-          valor_pago: forma === 'Dinheiro' ? (recebido || valor) : null, troco: forma === 'Dinheiro' ? Math.max(0, r2((recebido || valor) - valor)) : null });
+          aberto: !partes.length, pagamento: partes.map((x) => x.forma).join(' + '), pagamentos: partes.length ? partes : null,
+          valor_pago: din ? (recebido || din) : null, troco: din ? Math.max(0, r2((recebido || din) - din)) : null });
       };
       $('#consImprimir').addEventListener('click', () => {
-        const rec = S.forma === 'Dinheiro' ? lerValor(rc ? rc.value : S.recebido) : 0;
-        imprimir(contaCliente(proximo, selUn, B.texto, B.valor, S.forma, total, rec), ['completa'], true);
+        imprimir(contaCliente(proximo, selUn, B.texto, B.valor, partesC(), total, lerValor(S.recebido)), ['completa'], true);
       });
       const it2 = $('#consImpTudo');
       if (it2) it2.addEventListener('click', () => {
@@ -1300,7 +1335,7 @@
           const nomes = (x.unidades || []).map(([l, u]) => UN.find((y) => y.l === l && y.u === u)).filter(Boolean).map((y) => nomeItem(y.it));
           const cont = {}; nomes.forEach((n) => { cont[n] = (cont[n] || 0) + 1; });
           const beb = x.rateio_cotas ? `${x.rateio_cotas} ${x.rateio_cotas === 1 ? 'cota' : 'cotas'} das bebidas` : '';
-          return { seq: x.seq, forma: x.forma, valor: n0(x.valor), recebido: n0(x.recebido), troco: n0(x.troco), itens: [Object.entries(cont).map(([n, q]) => q + 'x ' + n).join(', '), beb].filter(Boolean).join(' + ') };
+          return { seq: x.seq, forma: formasTxt(x), valor: n0(x.valor), recebido: n0(x.recebido), troco: n0(x.troco), itens: [Object.entries(cont).map(([n, q]) => q + 'x ' + n).join(', '), beb].filter(Boolean).join(' + ') };
         });
         imprimir(Object.assign({}, p, { porCliente }), ['completa'], true);
       });
@@ -1309,22 +1344,23 @@
         const uns = (x.unidades || []).map(([l, u]) => UN.find((y) => y.l === l && y.u === u)).filter(Boolean);
         const vb = n0(x.rateio_valor) || r2(n0(x.valor) - uns.reduce((a, y) => a + y.v, 0));
         const tb = x.rateio_cotas ? `Bebidas divididas: ${x.rateio_cotas} ${x.rateio_cotas === 1 ? 'cota' : 'cotas'}` : 'Bebidas';
-        imprimir(contaCliente(x.seq, uns, tb, vb > 0.004 ? vb : 0, x.forma, n0(x.valor), n0(x.recebido)), ['completa'], true);
+        imprimir(contaCliente(x.seq, uns, tb, vb > 0.004 ? vb : 0, formasDePag(x), n0(x.valor), n0(x.recebido)), ['completa'], true);
       }));
-      const lp = $('#consLimpar'); if (lp) lp.addEventListener('click', () => { S.sel.clear(); S.quitar = false; S.cotas = E.rat ? 1 : S.cotas; S.forma = ''; S.recebido = ''; desenharConsumo(); });
+      const lp = $('#consLimpar'); if (lp) lp.addEventListener('click', () => { S.sel.clear(); S.quitar = false; S.cotas = E.rat ? 1 : S.cotas; S.linhas = []; S.recebido = ''; desenharConsumo(); });
       $('#consPagar').addEventListener('click', async () => {
         const ev = { target: $('#consPagar') };
         if (ev.target.disabled) return;
         const er = (t) => { $('#consErro').textContent = t; $('#consErro').hidden = false; };
         if (B.falta) return er(B.falta);
-        const rec = S.forma === 'Dinheiro' ? lerValor(rc ? rc.value : S.recebido) : 0;
-        if (rec && rec < total) return er('O dinheiro entregue não cobre ' + brl(total) + '.');
+        if (!prontoC()) return er(faltaC() > 0 ? 'Ainda falta ' + brl(faltaC()) + '. Toque em outra forma para pagar o resto.' : 'Confira os valores das formas de pagamento.');
+        const rec = dinC() ? lerValor(S.recebido) : 0;
+        if (rec && rec < dinC()) return er('O dinheiro entregue não cobre ' + brl(dinC()) + '.');
         ev.target.disabled = true; ev.target.textContent = 'Registrando…';
         const pagoAntes = mesaTela.pago; mesaTela.pago = r2(jaPago + total); // o aviso de outro aparelho não recarrega a tela no meio do pagamento
         const unidades = [...S.sel].map((k) => k.split(':').map(Number)).concat(B.extras || []);
         let res;
         try {
-          res = await sb.rpc('registrar_pagamento_parcial', { p_pedido: p.id, p_unidades: unidades, p_bebidas: B.modo || null, p_rateio_unidades: B.comeca || null, p_rateio_n: B.n || null, p_cotas: B.k || 0, p_forma: S.forma, p_recebido: rec || null, p_esperado: total });
+          res = await sb.rpc('registrar_pagamento_parcial', { p_pedido: p.id, p_unidades: unidades, p_bebidas: B.modo || null, p_rateio_unidades: B.comeca || null, p_rateio_n: B.n || null, p_cotas: B.k || 0, p_forma: null, p_recebido: rec || null, p_esperado: total, p_formas: partesC() });
         } catch (e) { res = { error: { message: 'sem conexão. Confira antes de tentar de novo.' } }; }
         if (res.error) { if (mesaTela) mesaTela.pago = pagoAntes; er('Não foi possível registrar: ' + res.error.message); if (/mudaram|já foi|atualizar/.test(res.error.message)) { cache = {}; setTimeout(rotear, 1500); } else { ev.target.disabled = false; ev.target.innerHTML = IC.ok + 'Confirmar pagamento · ' + brl(total); } return; }
         const d = res.data || {};
@@ -1602,7 +1638,7 @@
     // Conta inteira de uma comanda paga por consumo: cada cliente com o que pagou
     if (Array.isArray(p.porCliente)) {
       const pago = r2(p.porCliente.reduce((a, x) => a + n0(x.valor), 0)), falta = r2(n0(p.total) - pago);
-      return '<p class="c-tit">PAGAMENTOS POR CLIENTE</p>' + p.porCliente.map((x) => `<p class="c-linha"><span>Cliente ${esc(x.seq)} · ${esc(x.forma)}</span><b>${brl(x.valor)}</b></p>${x.itens ? `<p class="c-sub c-obs">${esc(x.itens)}</p>` : ''}${x.forma === 'Dinheiro' && n0(x.troco) > 0 ? `<p class="c-sub">↳ entregou ${brl(x.recebido)}, troco ${brl(x.troco)}</p>` : ''}`).join('')
+      return '<p class="c-tit">PAGAMENTOS POR CLIENTE</p>' + p.porCliente.map((x) => `<p class="c-linha"><span>Cliente ${esc(x.seq)} · ${esc(x.forma)}</span><b>${brl(x.valor)}</b></p>${x.itens ? `<p class="c-sub c-obs">${esc(x.itens)}</p>` : ''}${n0(x.recebido) > 0 && n0(x.troco) > 0 ? `<p class="c-sub">↳ entregou ${brl(x.recebido)}, troco ${brl(x.troco)}</p>` : ''}`).join('')
         + `<p class="c-linha"><span>RECEBIDO</span><b>${brl(pago)}</b></p>` + (falta > 0.004 ? `<p class="c-troco">FALTA PAGAR: ${brl(falta)}</p>` : '<p class="c-troco">CONTA PAGA</p>');
     }
     if (p.aberto && !p.pagamento) return '<p class="c-troco">CONTA EM ABERTO</p>'; // pedido em aberto que já tem forma escolhida mostra a forma
