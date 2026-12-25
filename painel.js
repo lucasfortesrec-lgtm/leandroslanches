@@ -173,7 +173,7 @@
 
   // ---------- Dados ----------
   let cache = {};
-  const PERIODOS = { hoje: 'Hoje', ontem: 'Ontem', '7': '7 dias', '30': '30 dias', mes: 'Este mês', periodo: 'Período', tudo: 'Tudo' };
+  const PERIODOS = { hoje: 'Hoje', ontem: 'Ontem', '7': '7 dias', '30': '30 dias', mes: 'Este mês', periodo: 'Período', tudo: 'Total' };
   // Filtros com várias escolhas: toque para marcar ou desmarcar. Períodos e origens marcados somam (ex.: Hoje + Ontem; Mesas + Mensalistas)
   const filtro = { pers: new Set(['30']), oris: new Set(), de: '', ate: '', busca: '', periodo: '30' };
   const diaNoite = (t) => noite(t).toLocaleDateString('en-CA', { timeZone: TZ }); // AAAA-MM-DD da noite de trabalho
@@ -199,7 +199,7 @@
   const brCurto = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
   function rotuloPeriodo() {
     return ['hoje', 'ontem', '7', '30', 'mes', 'periodo', 'tudo'].filter((k) => filtro.pers.has(k))
-      .map((k) => (k === 'periodo' ? (filtro.de ? brCurto(filtro.de) + (filtro.ate && filtro.ate !== filtro.de ? ' a ' + brCurto(filtro.ate) : '') : 'Período') : PERIODOS[k])).join(' + ') || 'Tudo';
+      .map((k) => (k === 'periodo' ? (filtro.de ? brCurto(filtro.de) + (filtro.ate && filtro.ate !== filtro.de ? ' a ' + brCurto(filtro.ate) : '') : 'Período') : PERIODOS[k])).join(' + ') || 'Total';
   }
   async function carregar(per, forcar) {
     if (cache[per] && !forcar) return cache[per];
