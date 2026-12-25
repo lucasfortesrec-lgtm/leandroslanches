@@ -823,7 +823,7 @@
 
   function tabelaPedidos(ps) {
     return `<div class="tabela-box"><table><thead><tr><th>Pedido</th><th>Data</th><th>Itens</th><th>Recebimento</th><th>Pagamento</th><th class="num">Total</th></tr></thead><tbody>` +
-      ps.map((p) => `<tr><td><b>#${esc(p.numero)}</b></td><td style="white-space:nowrap">${dataBR(p.criado_em)} ${horaBR(p.criado_em)}</td><td>${(p.itens || []).map((it) => esc(it.qtd + '× ' + nomeItem(it) + (personalizacao(it) ? ' (' + personalizacao(it) + ')' : ''))).join('<br>')}</td><td>${esc(recebTxt(p))}</td><td>${esc(pagTxt(p))}</td><td class="num"><b>${brl(p.total)}</b></td></tr>`).join('') +
+      ps.map((p) => `<tr${(p.origem === 'site' && !/^SIM-/.test(p.numero || '')) ? ' class="tr--site"' : ''}><td><b>#${esc(p.numero)}</b></td><td style="white-space:nowrap">${dataBR(p.criado_em)} ${horaBR(p.criado_em)}</td><td>${(p.itens || []).map((it) => esc(it.qtd + '× ' + nomeItem(it) + (personalizacao(it) ? ' (' + personalizacao(it) + ')' : ''))).join('<br>')}</td><td>${esc(recebTxt(p))}</td><td>${esc(pagTxt(p))}</td><td class="num"><b>${brl(p.total)}</b></td></tr>`).join('') +
       '</tbody></table></div>';
   }
 
@@ -944,7 +944,7 @@
         <ul>${itens}</ul>${extra}
         <div class="cmd__total"><span>Até agora</span><b>${brl(p.total)}</b></div>${n0(p.pago_parcial) > 0 ? `<p class="cmd__pagoparc">Já pago ${brl(p.pago_parcial)} · falta ${brl(r2(n0(p.total) - n0(p.pago_parcial)))}</p>` : ''}
         <div class="cmd__acoes"><a class="btn" href="#/adicionar/${p.id}" aria-label="Acrescentar itens: ${esc(nomeMesa(p))}">${IC.mais}Itens</a><a class="btn btn--preto" href="#/pedido/${p.id}">Fechar conta</a></div></div></article>`;
-    return `<article class="cmd${p.aberto ? ' cmd--pendente' : ''}" data-abrir="${p.id}" tabindex="0" aria-label="Abrir o pedido #${esc(p.numero)}${p.aberto ? ', em aberto' : ''}"><div class="cmd__papel">
+    return `<article class="cmd${p.aberto ? ' cmd--pendente' : ''}${p.origem === 'site' && !/^SIM-/.test(p.numero) ? ' cmd--site' : ''}" data-abrir="${p.id}" tabindex="0" aria-label="Abrir o pedido #${esc(p.numero)}${p.aberto ? ', em aberto' : ''}"><div class="cmd__papel">
         <div class="cmd__topo cmd__topo--num"><strong class="cmd__num">#${esc(p.numero)}</strong>${/^SIM-/.test(p.numero) ? '<span class="tag tag--sim">Simulação</span>' : `<span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span>`}${p.aberto ? '<span class="tag tag--aberta">Em aberto</span>' : ''}</div>
         <div class="cmd__quem"><span>${tel && p.cliente_nome && !achados.has(p.id) ? `<a href="#/cliente/${tel}">${nome}</a>` : nome}</span><span>${quando(p.criado_em)}</span></div>
         <ul>${itens}</ul>${extra}
@@ -975,7 +975,7 @@
     const aPagar = () => r2(contaCheia() - jaPago);
     C().innerHTML = `<section class="faixa"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a><h1>${esc(mensal ? p.cliente_nome || 'Mensalista' : nomeMesa(p))}</h1><p>${mensal ? 'Conta de mensalista' : esc(p.cliente_nome || 'NÃO INFORMADO')}${avulso ? ' · ' + esc(recebTxt(p)) + (p.recebimento === 'Entrega' && p.bairro ? ' · ' + esc(p.bairro) : '') + ' · ' + (p.origem === 'balcao' ? 'feito no balcão' : 'feito pelo site') : ''} · ${avulso ? 'chegou' : 'aberta'} ${mensal ? 'em ' + dataBR(p.criado_em).slice(0, 5) + ' às' : 'às'} ${horaBR(p.criado_em)}, <span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></p></div>
         <div class="pilulas"><a class="btn btn--preto" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" id="mesaApagar">${mensal ? 'Cancelar conta' : avulso ? 'Cancelar pedido' : 'Cancelar mesa'}</button></div></section>
-      <div class="mesa"><div class="mesa__comanda"><div class="cmd cmd--aberta cmd--grande${mensal ? ' cmd--mensal' : ''}"><div class="cmd__papel">
+      <div class="mesa"><div class="mesa__comanda"><div class="cmd cmd--aberta cmd--grande${mensal ? ' cmd--mensal' : ''}${(p.origem === 'site' && !/^SIM-/.test(p.numero || '')) ? ' cmd--site' : ''}"><div class="cmd__papel">
           ${[...grupos].map(([k, l]) => `<div class="mesa__grupo"><p><span>${k ? 'Acrescentado' : 'Primeiro pedido'}</span><span>${quandoG(k || p.criado_em)}</span></p>${linhas(l)}</div>`).join('')}
           ${p.molhos && p.molhos.length ? `<p class="cmd__obs">Molhos: ${esc(molhosTxt(p))}</p>` : ''}
           <div class="cmd__total"><span>Até agora</span><b>${brl(p.total)}</b></div>${n0(p.pago_parcial) > 0 ? `<p class="cmd__pagoparc">Já pago ${brl(p.pago_parcial)} · falta ${brl(r2(n0(p.total) - n0(p.pago_parcial)))}</p>` : ''}
@@ -1302,7 +1302,7 @@
         <h1>Pedido #${esc(p.numero)} <span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span></h1>
         <p>${dataBR(p.criado_em)} às ${horaBR(p.criado_em)} · ${esc(recebTxt(p))}</p></div>
         ${soVer ? '' : `<div class="pilulas"><a class="btn btn--amarelo" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" id="pedApagar">Apagar</button></div>`}</div>
-      <div class="grade" style="--min:280px">
+      <div class="grade${(p.origem === 'site' && !/^SIM-/.test(p.numero || '')) ? ' ped--site' : ''}" style="--min:280px">
         <div class="card"><h2>Cliente</h2>
           <p class="ped__nome">${p.cliente_nome ? (tel && !soVer ? `<a href="#/cliente/${tel}">${esc(p.cliente_nome)}</a>` : esc(p.cliente_nome)) : 'NÃO INFORMADO'}</p>
           ${tel ? `<p>${esc(telFmt(tel))} · <a href="https://wa.me/55${tel}" target="_blank" rel="noopener">WhatsApp</a></p>` : '<p class="vazio">Sem telefone</p>'}
@@ -1315,7 +1315,7 @@
             <p><a href="${esc(mapa(p))}" target="_blank" rel="noopener">Abrir no mapa</a></p>` : '<p class="vazio">Sem endereço</p>'}
         </div>
       </div>
-      <div class="card"><h2>Itens</h2><div class="tabela-box"><table><thead><tr><th class="num">Qtd</th><th>Item</th><th class="num">Valor</th></tr></thead><tbody>${itens}</tbody></table></div>
+      <div class="card${(p.origem === 'site' && !/^SIM-/.test(p.numero || '')) ? ' ped--site' : ''}"><h2>Itens</h2><div class="tabela-box"><table><thead><tr><th class="num">Qtd</th><th>Item</th><th class="num">Valor</th></tr></thead><tbody>${itens}</tbody></table></div>
         ${p.molhos && p.molhos.length ? `<p style="margin:12px 0 0"><b>Molhos:</b> ${esc(molhosTxt(p))}</p>` : ''}
         ${p.observacao ? `<p style="margin:8px 0 0"><b>Observação:</b> ${esc(p.observacao)}</p>` : ''}</div>
       <div class="grade" style="--min:280px">

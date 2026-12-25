@@ -820,3 +820,11 @@ td.oculto { color: #8A867C; letter-spacing: .06em; }
 .cons__histtopo .cons__zerar { margin-left: auto; }
 #consZerarBox { display: grid; gap: 10px; margin-top: 8px; }
 #consZerarBox[hidden] { display: none; }
+
+/* Pedido feito pelo site (online): comanda verde clara. Em aberto continua com a borda amarela e a etiqueta "Em aberto" */
+.cmd--site .cmd__papel { background: #E3F5E7; }
+.cmd--site.cmd--pendente .cmd__papel { background: #E3F5E7; box-shadow: inset 0 0 0 3px var(--amarelo); }
+/* Pedido do site também verde claro na página do pedido, na comanda aberta e nas tabelas */
+.grade.ped--site > .card, .card.ped--site { background: #E3F5E7; }
+.cmd--site.cmd--aberta .cmd__papel { background: #E3F5E7; box-shadow: inset 0 0 0 3px var(--amarelo); }
+tr.tr--site > td { background: #E3F5E7; }
