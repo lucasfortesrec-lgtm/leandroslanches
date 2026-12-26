@@ -1116,5 +1116,5 @@ input.chave--p::after { width: 20px; height: 20px; }
 .perms__item input.chave::before, .ed-oculto input.chave::before, input.chave[data-uadmin]::before, input.chave#uAdmin::before { content: none; }
 .ed-oculto input[type=checkbox] { width: 20px; height: 20px; }
 /* Botão do WhatsApp na cor do WhatsApp */
-.btn.btn--whats, .pilulas .btn.btn--whats { background: #25D366; border-color: #25D366 !important; color: #fff; box-shadow: none; }
-.btn.btn--whats:hover { background: #1EBE5A; border-color: #1EBE5A; }
+.btn.btn--whats, .pilulas .btn.btn--whats { background: #1DA851; border-color: #1DA851 !important; color: #fff; box-shadow: none; }
+.btn.btn--whats:hover { background: #178F45; border-color: #178F45 !important; }
