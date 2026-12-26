@@ -1104,12 +1104,16 @@
         const f = b.dataset.forma, ja = F.linhas.findIndex((l) => l.forma === f);
         erro();
         if (ja >= 0) { const i = $(`[data-linha="${ja}"]`); if (i) { i.focus(); i.select(); } return; }
-        // Uma forma só e já com o total: troca a forma (mudou de ideia). Senão, soma uma forma com o que falta.
-        if (F.linhas.length === 1 && falta() === 0) F.linhas[0].forma = f;
-        else F.linhas.push({ forma: f, valor: falta() > 0 ? valorTxt(falta()) : '' });
+        // Mais de uma forma: a nova entra com o que falta (ou vazia, para digitar quanto vai nela). Para trocar de forma, toque no ✕.
+        F.linhas.push({ forma: f, valor: falta() > 0 ? valorTxt(falta()) : '' });
         desenhar(F.linhas.length > 1 ? F.linhas.length - 1 : null);
       }));
-      $('#contaLinhas').querySelectorAll('[data-linha]').forEach((i) => i.addEventListener('input', () => { F.linhas[i.dataset.linha].valor = i.value; erro(); resumo(); }));
+      $('#contaLinhas').querySelectorAll('[data-linha]').forEach((i) => i.addEventListener('input', () => {
+        F.linhas[i.dataset.linha].valor = i.value;
+        // Duas formas: a outra fica com o resto do total, conforme digita
+        if (F.linhas.length === 2) { const j = 1 - Number(i.dataset.linha), o = $(`[data-linha="${j}"]`); F.linhas[j].valor = valorTxt(Math.max(0, aPagar() - lerValor(i.value))); if (o) o.value = F.linhas[j].valor; }
+        erro(); resumo();
+      }));
       $('#contaLinhas').querySelectorAll('[data-tirar]').forEach((b) => b.addEventListener('click', () => {
         const saiu = F.linhas.splice(Number(b.dataset.tirar), 1)[0];
         // Tirou uma forma: o total é dividido por igual entre as que ficaram (centavos que sobram vão para as primeiras)
@@ -1306,8 +1310,7 @@
       box.querySelectorAll('[data-cforma]').forEach((b) => b.addEventListener('click', () => {
         const f = b.dataset.cforma, ja = S.linhas.findIndex((l) => l.forma === f);
         if (ja >= 0) return focar(ja);
-        if (S.linhas.length === 1 && faltaC() === 0) { if (S.linhas[0].forma === 'Dinheiro') S.recebido = ''; S.linhas[0].forma = f; desenharConsumo(); }
-        else { S.linhas.push({ forma: f, valor: faltaC() > 0 ? valorTxt(faltaC()) : '' }); desenharConsumo(); if (S.linhas.length > 1) focar(S.linhas.length - 1); }
+        S.linhas.push({ forma: f, valor: faltaC() > 0 ? valorTxt(faltaC()) : '' }); desenharConsumo(); if (S.linhas.length > 1) focar(S.linhas.length - 1);
         if (f === 'Dinheiro' && S.linhas.length === 1) { const i = $('#consRecebido'); if (i) i.focus(); }
       }));
       box.querySelectorAll('[data-ctirar]').forEach((b) => b.addEventListener('click', () => {
@@ -1324,7 +1327,11 @@
         if (t) { t.innerHTML = `<span>Troco</span><b>${!rec || d === 0 ? 'Sem troco' : d > 0 ? brl(d) : 'Faltam ' + brl(-d)}</b>`; corTroco(t, rec, d); }
         $('#consPagar').disabled = !prontoC();
       };
-      box.querySelectorAll('[data-clinha]').forEach((i) => i.addEventListener('input', () => { S.linhas[i.dataset.clinha].valor = i.value; atualizarC(); }));
+      box.querySelectorAll('[data-clinha]').forEach((i) => i.addEventListener('input', () => {
+        S.linhas[i.dataset.clinha].valor = i.value;
+        if (S.linhas.length === 2) { const j = 1 - Number(i.dataset.clinha), o = box.querySelector(`[data-clinha="${j}"]`); S.linhas[j].valor = valorTxt(Math.max(0, total - lerValor(i.value))); if (o) o.value = S.linhas[j].valor; }
+        atualizarC();
+      }));
       const rc = $('#consRecebido'); if (rc) rc.addEventListener('input', () => { S.recebido = rc.value; atualizarC(); });
       const cx = $('#consExtra'); if (cx) cx.addEventListener('input', () => { S.extra = cx.value; desenharConsumo(); const i = $('#consExtra'); if (i) { i.focus(); const n = i.value.length; i.setSelectionRange(n, n); } });
       const cxn = $('#consExtraNome'); if (cxn) { cxn.addEventListener('input', () => { S.extraNome = cxn.value; }); cxn.addEventListener('blur', () => { cxn.value = S.extraNome = maiusc1(cxn.value.trim()) || 'Extra'; desenharConsumo(); }); }

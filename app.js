@@ -605,14 +605,17 @@
       }
       const f = b.dataset.cxForma, ja = E.linhas.findIndex((l) => l.forma === f);
       if (ja >= 0) { const i = cx.querySelector(`[data-cx-linha="${ja}"]`); if (i) { i.focus(); i.select(); } return; }
-      // Uma forma só e já com o total: troca a forma (mudou de ideia). Senão, entra mais uma com o que falta.
-      if (E.linhas.length === 1 && faltaCaixa() === 0) { if (E.linhas[0].forma === 'Dinheiro') E.form.troco = ''; E.linhas[0].forma = f; renderCaixa(); }
-      else { E.linhas.push({ forma: f, valor: faltaCaixa() > 0 ? valorTxt(faltaCaixa()) : '' }); renderCaixa(E.linhas.length > 1 ? E.linhas.length - 1 : null); }
+      // Mais de uma forma: a nova entra com o que falta (ou vazia, para digitar quanto vai nela). Para trocar de forma, toque no ✕.
+      E.linhas.push({ forma: f, valor: faltaCaixa() > 0 ? valorTxt(faltaCaixa()) : '' }); renderCaixa(E.linhas.length > 1 ? E.linhas.length - 1 : null);
       salvar(); renderEnvio();
     });
     cx.addEventListener('input', (e) => {
       const i = e.target;
-      if (i.dataset.cxLinha != null) { i.value = mascaraDinheiro(i.value); E.linhas[i.dataset.cxLinha].valor = i.value; }
+      if (i.dataset.cxLinha != null) {
+        i.value = mascaraDinheiro(i.value); E.linhas[i.dataset.cxLinha].valor = i.value;
+        // Duas formas: a outra fica com o resto do total, conforme digita
+        if (E.linhas.length === 2) { const j = 1 - Number(i.dataset.cxLinha), o = cx.querySelector(`[data-cx-linha="${j}"]`); E.linhas[j].valor = valorTxt(total() - numero(i.value)); if (o) o.value = E.linhas[j].valor; }
+      }
       else if (i.matches('[data-cx-receb]')) { i.value = mascaraDinheiro(i.value); E.form.troco = i.value; }
       else return;
       $('#falta').hidden = true; salvar(); statusCaixa();
