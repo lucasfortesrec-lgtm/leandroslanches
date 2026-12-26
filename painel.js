@@ -723,7 +723,7 @@
         <div><h1 style="margin:0;font-size:26px">${esc(c.nome || 'Sem nome')}</h1>
           <p style="margin:4px 0 0;color:#D6D6D6">${c.tel === 'sem-telefone' ? 'Pedidos sem nome e sem telefone' : semTel(c.tel) ? 'Sem telefone' : esc(telFmt(c.tel))}${e ? ' · ' + esc(endereco(e)) : ''}</p>
           <p style="margin:4px 0 0;color:#FFAA01;font-size:13px">${souAdmin ? 'Cliente desde ' + dataBR(c.primeiro) : 'Pedidos de hoje'}</p></div>
-        <div class="pilulas">${pode('clientesEditar') && c.tel !== 'sem-telefone' ? '<button type="button" class="btn" id="cliEditar">Editar</button><button type="button" class="btn" id="cliJuntar">Juntar com outro cliente</button>' : ''}${e ? `<a class="btn" href="${esc(mapa(e))}" target="_blank" rel="noopener">Ver no mapa</a>` : ''}${semTel(c.tel) ? '' : `<a class="btn btn--amarelo" href="https://wa.me/55${c.tel}" target="_blank" rel="noopener">Chamar no WhatsApp</a>`}</div>
+        <div class="pilulas">${pode('clientesEditar') && c.tel !== 'sem-telefone' ? '<button type="button" class="btn" id="cliEditar">Editar</button><button type="button" class="btn" id="cliJuntar">Juntar com outro cliente</button>' : ''}${e ? `<a class="btn btn--amarelo" href="${esc(mapa(e))}" target="_blank" rel="noopener">Ver no mapa</a>` : ''}${semTel(c.tel) ? '' : `<a class="btn btn--whats" href="https://wa.me/55${c.tel}" target="_blank" rel="noopener">Chamar no WhatsApp</a>`}</div>
       </div>
       <div class="grade grade--kpi" style="--min:170px">
         <div class="card"><div class="kpi__nome">Pedidos</div><div class="kpi__valor">${c.qtd}</div></div>

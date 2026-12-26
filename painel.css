@@ -1115,3 +1115,6 @@ input.chave--p::after { width: 20px; height: 20px; }
 /* Sem o texto ON/OFF nas chaves das permissões, da equipe e do editor do cardápio (fica só a cor) */
 .perms__item input.chave::before, .ed-oculto input.chave::before, input.chave[data-uadmin]::before, input.chave#uAdmin::before { content: none; }
 .ed-oculto input[type=checkbox] { width: 20px; height: 20px; }
+/* Botão do WhatsApp na cor do WhatsApp */
+.btn.btn--whats, .pilulas .btn.btn--whats { background: #25D366; border-color: #25D366 !important; color: #fff; box-shadow: none; }
+.btn.btn--whats:hover { background: #1EBE5A; border-color: #1EBE5A; }
