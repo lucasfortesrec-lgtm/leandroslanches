@@ -3,7 +3,7 @@
 (function () {
   var CSS = '.av-fundo{position:fixed;inset:0;z-index:2147483001;display:grid;place-items:center;padding:16px;background:rgba(20,20,20,.72);overflow:auto;animation:avIn .18s ease-out}' +
     '@font-face{font-family:Pacifico;src:url(pacifico.woff2) format("woff2");font-display:swap}' +
-    '.av{container-type:inline-size;box-sizing:border-box;width:min(420px,100%);margin:auto;background:#FFAA01;color:#141414;border-radius:24px;border:3px solid #FFAA01;overflow:hidden;text-align:center;font-family:Montserrat,system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.45)}' +
+    '.av{container-type:inline-size;box-sizing:border-box;width:min(420px,100%);margin:auto;background:#FFAA01;color:#141414;border-radius:24px;border:1.5px solid #FFAA01;overflow:hidden;text-align:center;font-family:Montserrat,system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.45)}' +
     '.av__topo{background:#141414;padding:16px 20px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom-right-radius:60px}' +
     '.av__topo{position:relative;overflow:hidden}.av__topo>*{position:relative;z-index:1}' +
     '.av__topo--img{display:block;padding:0;background:#FFAA01;border-radius:0}.av__topo--img img{display:block;width:100%;height:auto}' +

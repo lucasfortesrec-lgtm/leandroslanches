@@ -1092,7 +1092,7 @@
   if (window.popAviso) return;
   const css = document.createElement('style');
   css.textContent = `.pop-fundo{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:20px;background:rgba(20,20,20,.62);animation:popIn .15s ease-out}
-.pop{width:min(440px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#fff;color:#141414;border-radius:20px;border:3px solid #FFAA01;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:22px 22px 18px;display:flex;flex-direction:column;gap:14px;font-family:inherit;text-align:left}
+.pop{width:min(440px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#fff;color:#141414;border-radius:20px;border:1.5px solid #FFAA01;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:22px 22px 18px;display:flex;flex-direction:column;gap:14px;font-family:inherit;text-align:left}
 .pop__tit{display:flex;align-items:center;gap:10px;margin:0;font-size:20px;font-weight:900;line-height:1.2}
 .pop__ic{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:900;background:#FFAA01;color:#141414}
 .pop--erro .pop__ic{background:#D93A2B;color:#fff}
