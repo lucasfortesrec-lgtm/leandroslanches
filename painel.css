@@ -1119,3 +1119,4 @@ input.chave--p::after { width: 20px; height: 20px; }
 .btn.btn--whats, .pilulas .btn.btn--whats { background: #1DA851; border-color: #1DA851 !important; color: #fff; box-shadow: none; }
 .btn.btn--whats:hover { background: #178F45; border-color: #178F45 !important; }
 .conta__linha { scroll-margin-top: 22vh; }
+.conta__x { font-size: 22px; line-height: 1; display: inline-grid; place-items: center; padding: 0; }

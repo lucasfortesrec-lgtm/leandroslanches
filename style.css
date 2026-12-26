@@ -622,3 +622,4 @@ label.molho:has(input:checked)::after { border-color: var(--amarelo); background
 .site-pausa b { color: #FFAA01; font-size: 16px; }
 .btn--whats.btn--pausado, .btn--whats:disabled.btn--pausado { background: #D93A2B; color: #fff; opacity: 1; cursor: not-allowed; }
 .cx-linha { scroll-margin-top: 22vh; }
+.cx-x { font-size: 22px; line-height: 1; display: inline-grid; place-items: center; padding: 0; }
