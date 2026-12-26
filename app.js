@@ -575,6 +575,12 @@
     if (t) { const rec = numero(E.form.troco), d = r2(rec - parteDe('Dinheiro')); t.innerHTML = `<span>Troco</span><b>${!rec || d === 0 ? 'Sem troco' : d > 0 ? dinheiro(d) : 'Faltam ' + dinheiro(-d)}</b>`;
       t.classList.remove('troco--falta', 'troco--mais', 'troco--exato'); t.classList.add(rec && d < 0 ? 'troco--falta' : rec && d > 0 ? 'troco--mais' : 'troco--exato'); } // falta: vermelho · troco: amarelo · valor certo: verde
   }
+  // Celular: depois que o teclado abre, rola a tela para o campo da forma escolhida ficar visível (perto do topo, acima do teclado)
+  function verCampo(el) {
+    const alvo = el.closest('.cx-linha, .conta__linha') || el; // a linha toda (nome da forma + valor), um pouco abaixo do topo, acima do teclado
+    const ir = () => { try { alvo.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { alvo.scrollIntoView(true); } };
+    setTimeout(ir, 60); setTimeout(ir, 380);
+  }
   function renderCaixa(foco) {
     const cx = $('#caixaPag'); if (!cx) return;
     if (E.linhas.length === 1 && document.activeElement !== cx.querySelector('[data-cx-linha]')) E.linhas[0].valor = valorTxt(total()); // uma forma só: paga tudo
@@ -588,7 +594,7 @@
           ${l.forma === 'Dinheiro' ? `<div class="cx-din"><label class="campo">${BALCAO ? 'Cliente entrega' : 'Vai pagar com quanto?'}<input inputmode="numeric" autocomplete="off" placeholder="${BALCAO ? 'Valor certo' : 'Ex.: 100,00'}" data-cx-receb value="${E.form.troco || ''}"></label><p class="cx-troco" id="cxTroco"></p></div>` : ''}</div>`).join('')}</div>
       <p class="cx-status" id="cxStatus" aria-live="polite"></p>`;
     statusCaixa();
-    if (foco != null) { const i = cx.querySelector(`[data-cx-linha="${foco}"]`); if (i) { i.focus(); i.select(); } }
+    if (foco != null) { const i = cx.querySelector(`[data-cx-linha="${foco}"]`); if (i) { i.focus(); i.select(); verCampo(i); } }
   }
   if (CAIXA) {
     const cx = $('#caixaPag');
@@ -604,7 +610,7 @@
         salvar(); renderCaixa(); renderEnvio(); return;
       }
       const f = b.dataset.cxForma, ja = E.linhas.findIndex((l) => l.forma === f);
-      if (ja >= 0) { const i = cx.querySelector(`[data-cx-linha="${ja}"]`); if (i) { i.focus(); i.select(); } return; }
+      if (ja >= 0) { const i = cx.querySelector(`[data-cx-linha="${ja}"]`); if (i) { i.focus(); i.select(); verCampo(i); } return; }
       // Mais de uma forma: a nova entra com o que falta (ou vazia, para digitar quanto vai nela). Para trocar de forma, toque no ✕.
       E.linhas.push({ forma: f, valor: faltaCaixa() > 0 ? valorTxt(faltaCaixa()) : '' }); renderCaixa(E.linhas.length > 1 ? E.linhas.length - 1 : null);
       salvar(); renderEnvio();

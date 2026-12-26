@@ -1103,7 +1103,7 @@
       $('#contaFormas').querySelectorAll('[data-forma]').forEach((b) => b.addEventListener('click', () => {
         const f = b.dataset.forma, ja = F.linhas.findIndex((l) => l.forma === f);
         erro();
-        if (ja >= 0) { const i = $(`[data-linha="${ja}"]`); if (i) { i.focus(); i.select(); } return; }
+        if (ja >= 0) { const i = $(`[data-linha="${ja}"]`); if (i) { i.focus(); i.select(); verCampo(i); } return; }
         // Mais de uma forma: a nova entra com o que falta (ou vazia, para digitar quanto vai nela). Para trocar de forma, toque no ✕.
         F.linhas.push({ forma: f, valor: falta() > 0 ? valorTxt(falta()) : '' });
         desenhar(F.linhas.length > 1 ? F.linhas.length - 1 : null);
@@ -1124,7 +1124,7 @@
       }));
       const rec = $('#contaRecebido'); if (rec) rec.addEventListener('input', () => { F.recebido = rec.value; erro(); resumo(); });
       resumo();
-      if (foco != null) { const i = $(`[data-linha="${foco}"]`); if (i) { i.focus(); i.select(); } }
+      if (foco != null) { const i = $(`[data-linha="${foco}"]`); if (i) { i.focus(); i.select(); verCampo(i); } }
     }
     [['#contaDesconto', 'desconto'], ['#contaEntrega', 'entrega'], ['#contaExtra', 'extra']].forEach(([sel, k]) => $(sel).addEventListener('input', (e) => {
       F[k] = e.target.value; erro();
@@ -1306,7 +1306,7 @@
       box.querySelectorAll('[data-cotas]').forEach((b) => b.addEventListener('click', () => { S.cotas = Number(b.dataset.cotas); S.quitar = false; desenharConsumo(); }));
       const q = $('#consQuitar'); if (q) q.addEventListener('click', () => { S.quitar = !S.quitar; desenharConsumo(); });
       // Formas de pagamento: tocar numa forma acrescenta uma linha já com o que falta; ✕ tira e divide igual entre as outras
-      const focar = (i) => { const el = box.querySelector(`[data-clinha="${i}"]`); if (el) { el.focus(); el.select(); } };
+      const focar = (i) => { const el = box.querySelector(`[data-clinha="${i}"]`); if (el) { el.focus(); el.select(); verCampo(el); } };
       box.querySelectorAll('[data-cforma]').forEach((b) => b.addEventListener('click', () => {
         const f = b.dataset.cforma, ja = S.linhas.findIndex((l) => l.forma === f);
         if (ja >= 0) return focar(ja);
@@ -1668,6 +1668,12 @@
   // Subtotal, desconto e taxa de entrega antes do total (só quando houver algum deles)
   // Valor a mais cobrado no fechamento (serviço, embalagem...): o nome é o que o usuário escreveu, "Extra" se não escreveu
   const maiusc1 = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+  // Celular: depois que o teclado abre, rola a tela para o campo escolhido ficar visível (perto do topo, acima do teclado)
+  function verCampo(el) {
+    const alvo = el.closest('.cx-linha, .conta__linha') || el; // a linha toda (nome da forma + valor), um pouco abaixo do topo, acima do teclado
+    const ir = () => { try { alvo.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { alvo.scrollIntoView(true); } };
+    setTimeout(ir, 60); setTimeout(ir, 380);
+  }
   const nomeExtra = (p) => (p.acrescimo_nome || '').trim() || 'Extra';
   const subtotalPed = (p) => r2(n0(p.total) + n0(p.desconto) - n0(p.taxa_entrega) - n0(p.acrescimo));
   const linhasDesconto = (p) => (n0(p.desconto) > 0 || n0(p.taxa_entrega) > 0 || n0(p.acrescimo) > 0 ? `<p class="c-linha"><span>Subtotal</span><b>${brl(subtotalPed(p))}</b></p>`
