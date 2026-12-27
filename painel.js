@@ -1350,27 +1350,31 @@
         });
       });
       // Imprimir: a conta só do que este cliente vai pagar (ou do pagamento já feito, no histórico)
-      const contaCliente = (n, uns, linhaBeb, valorBeb, partes, valor, recebido, extraV, extraN) => {
+      // Quais bebidas entram na divisão (ex.: 1 Refri 1,5L (Coca-Cola)), para sair na comanda impressa
+      const bebidasDe = (pares) => { const m = new Map(); (pares || []).forEach(([l, u]) => { const x = UN.find((y) => y.l === l && y.u === u); if (x) { const nm = nomeItem(x.it); m.set(nm, (m.get(nm) || 0) + 1); } }); return [...m].map(([nm, q]) => `${q} · ${nm}`); };
+      const bebidasDivisao = () => { const E = estado(); return bebidasDe(E.rat ? E.rat.rateio_unidades : B.comeca || []); };
+      const contaCliente = (n, uns, linhaBeb, valorBeb, partes, valor, recebido, extraV, extraN, listaBeb) => {
         partes = (partes || []).filter((x) => x.valor > 0);
         const din = (partes.find((x) => x.forma === 'Dinheiro') || { valor: 0 }).valor;
         const porLinha = new Map();
         uns.forEach((x) => { const k = x.l; const a = porLinha.get(k) || { it: x.it, qtd: 0, sub: 0 }; a.qtd++; a.sub = r2(a.sub + x.v); porLinha.set(k, a); });
         const itens = [...porLinha.values()].map((a) => Object.assign({}, a.it, { qtd: a.qtd, subtotal: a.sub, preco_unit: r2(a.sub / a.qtd) }));
-        if (valorBeb > 0) itens.push({ id: 'bebidas_div', nome: linhaBeb, qtd: 1, preco_unit: valorBeb, subtotal: valorBeb, completo: false, adicionais: [] });
+        if (valorBeb > 0) itens.push({ id: 'bebidas_div', nome: linhaBeb, qtd: 1, preco_unit: valorBeb, subtotal: valorBeb, completo: false, adicionais: [], bebidas: listaBeb || [] });
         return Object.assign({}, p, { itens, molhos: [], maionese_qtd: 0, total: valor, desconto: 0, taxa_entrega: 0, acrescimo: n0(extraV), acrescimo_nome: extraN || null,
           cliente_nome: (p.recebimento === 'Mesa' && p.mesa ? 'Mesa ' + p.mesa + ' · ' : '') + 'Cliente ' + n,
           aberto: !partes.length, pagamento: partes.map((x) => x.forma).join(' + '), pagamentos: partes.length ? partes : null,
           valor_pago: din ? (recebido || din) : null, troco: din ? Math.max(0, r2((recebido || din) - din)) : null });
       };
       $('#consImprimir').addEventListener('click', () => {
-        imprimir(contaCliente(proximo, selUn, B.texto, B.valor, partesC(), total, lerValor(S.recebido), ex, exNome), ['completa'], true);
+        imprimir(contaCliente(proximo, selUn, B.texto, B.valor, partesC(), total, lerValor(S.recebido), ex, exNome, bebidasDivisao()), ['completa'], true);
       });
       const it2 = $('#consImpTudo');
       if (it2) it2.addEventListener('click', () => {
         const porCliente = PP.map((x) => {
           const nomes = (x.unidades || []).map(([l, u]) => UN.find((y) => y.l === l && y.u === u)).filter(Boolean).map((y) => nomeItem(y.it));
           const cont = {}; nomes.forEach((n) => { cont[n] = (cont[n] || 0) + 1; });
-          const beb = x.rateio_cotas ? `${x.rateio_cotas} ${x.rateio_cotas === 1 ? 'cota' : 'cotas'} das bebidas` : '';
+          const ratU = (PP.find((y) => y.rateio_n) || {}).rateio_unidades, lb = x.rateio_cotas ? bebidasDe(ratU).join(', ') : '';
+          const beb = x.rateio_cotas ? `${x.rateio_cotas} ${x.rateio_cotas === 1 ? 'cota' : 'cotas'} das bebidas${lb ? ' (' + lb + ')' : ''}` : '';
           return { seq: x.seq, forma: formasTxt(x), valor: n0(x.valor), recebido: n0(x.recebido), troco: n0(x.troco), itens: [Object.entries(cont).map(([n, q]) => q + ' · ' + n).join(', '), beb, n0(x.extra) > 0 ? (x.extra_nome || 'Extra') + ' ' + brl(x.extra) : ''].filter(Boolean).join(' + ') };
         });
         imprimir(Object.assign({}, p, { porCliente }), ['completa'], true);
@@ -1380,7 +1384,8 @@
         const uns = (x.unidades || []).map(([l, u]) => UN.find((y) => y.l === l && y.u === u)).filter(Boolean);
         const vb = n0(x.rateio_valor) || r2(n0(x.valor) - n0(x.extra) - uns.reduce((a, y) => a + y.v, 0));
         const tb = x.rateio_cotas ? `Bebidas divididas: ${x.rateio_cotas} ${x.rateio_cotas === 1 ? 'cota' : 'cotas'}` : 'Bebidas';
-        imprimir(contaCliente(x.seq, uns, tb, vb > 0.004 ? vb : 0, formasDePag(x), n0(x.valor), n0(x.recebido), x.extra, x.extra_nome), ['completa'], true);
+        const E0 = estado(), listaB = x.rateio_cotas ? bebidasDe(E0.rat ? E0.rat.rateio_unidades : x.rateio_unidades) : [];
+        imprimir(contaCliente(x.seq, uns, tb, vb > 0.004 ? vb : 0, formasDePag(x), n0(x.valor), n0(x.recebido), x.extra, x.extra_nome, listaB), ['completa'], true);
       }));
       const lp = $('#consLimpar'); if (lp) lp.addEventListener('click', () => { S.sel.clear(); S.quitar = false; S.cotas = E.rat ? 1 : S.cotas; S.linhas = []; S.recebido = ''; S.extra = ''; desenharConsumo(); });
       $('#consPagar').addEventListener('click', async () => {
@@ -1724,6 +1729,7 @@
       else if (it.sem && it.sem.length) sub.push(`<p class="c-sub c-sem">SEM: ${esc(it.sem.join(', ').toUpperCase())}</p>`);
       else if (it.ingredientes) sub.push(`<p class="c-sub">SÓ COM: ${esc(it.ingredientes.join(', '))}</p>`);
       if (it.adicionais && it.adicionais.length) it.adicionais.forEach((a) => sub.push(`<p class="c-sub">+ ${esc(a)}</p>`));
+      if (it.bebidas && it.bebidas.length) it.bebidas.forEach((b) => sub.push(`<p class="c-sub">${esc(b)}</p>`));
       if (it.obs) sub.push(`<p class="c-sub c-obs">Preparo: ${esc(it.obs)}</p>`);
       return `<div class="c-item"><p class="c-nome"><span class="c-qtd">${esc(it.qtd)}</span> · ${esc(nomeItem(it).toUpperCase())}</p>${sub.join('')}${valores ? `<p class="c-preco">${brl(it.subtotal)}</p>` : ''}</div>`;
     }).join('');
