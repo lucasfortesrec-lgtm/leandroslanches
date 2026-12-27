@@ -708,7 +708,7 @@
         <div><h1 style="margin:0;font-size:26px">${esc(c.nome || 'Sem nome')}</h1>
           <p style="margin:4px 0 0;color:#D6D6D6">${c.tel === 'sem-telefone' ? 'Pedidos sem nome e sem telefone' : semTel(c.tel) ? 'Sem telefone' : esc(telFmt(c.tel))}${e ? ' · ' + esc(endereco(e)) : ''}</p>
           <p style="margin:4px 0 0;color:#FFAA01;font-size:13px">${souAdmin ? 'Cliente desde ' + dataBR(c.primeiro) : 'Pedidos de hoje'}</p></div>
-        <div class="pilulas">${pode('clientesEditar') && c.tel !== 'sem-telefone' ? '<button type="button" class="btn" id="cliEditar">Editar</button><button type="button" class="btn" id="cliJuntar">Juntar com outro cliente</button>' : ''}${e ? `<a class="btn btn--amarelo" href="${esc(mapa(e))}" target="_blank" rel="noopener">Ver no mapa</a>` : ''}${semTel(c.tel) ? '' : `<a class="btn btn--whats" href="https://wa.me/55${c.tel}" target="_blank" rel="noopener">Chamar no WhatsApp</a>`}</div>
+        <div class="pilulas">${c.tel !== 'sem-telefone' ? `<a class="btn btn--amarelo" data-perm="balcao" href="#/balcao/${encodeURIComponent(c.tel)}">${IC.mais}Fazer pedido</a>` : ''}${pode('clientesEditar') && c.tel !== 'sem-telefone' ? '<button type="button" class="btn" id="cliEditar">Editar</button><button type="button" class="btn" id="cliJuntar">Juntar com outro cliente</button>' : ''}${e ? `<a class="btn btn--amarelo" href="${esc(mapa(e))}" target="_blank" rel="noopener">Ver no mapa</a>` : ''}${semTel(c.tel) ? '' : `<a class="btn btn--whats" href="https://wa.me/55${c.tel}" target="_blank" rel="noopener">Chamar no WhatsApp</a>`}</div>
       </div>
       <div class="grade grade--kpi" style="--min:170px">
         <div class="card"><div class="kpi__nome">Pedidos</div><div class="kpi__valor">${c.qtd}</div></div>
@@ -1932,9 +1932,29 @@
     else ITENS_BALCAO.push({ chave: it.id, id: it.id, nome: it.nome, variante: null, preco: it.preco, secao: s.titulo });
   }));
   // ---------- Pedido do balcão: o próprio site do cliente, aberto dentro do painel ----------
-  function telaBalcao() {
-    C().innerHTML = `<iframe class="balcao-site" id="balcaoSite" src="index.html?balcao=1&v=${Date.now().toString(36)}" title="Fazer Pedido"></iframe>`;
+  // Fazer pedido de dentro de um cliente: o formulário já vem com nome, telefone e o último endereço dele
+  let balcaoCli = null;
+  async function telaBalcao(tel) {
+    balcaoCli = null;
+    if (tel) {
+      carregando();
+      const todosCli = clientesDe(await comMensalistas(await carregar('tudo')));
+      if (location.hash !== '#/balcao/' + tel) return;
+      const c = todosCli.find((x) => x.tel === tel) || (tel.startsWith('n-') ? todosCli.find((x) => chaveNome(x.nome) === tel) : null);
+      if (c) {
+        const e = c.ultimoEnd, ult = c.pedidos[c.pedidos.length - 1] || {};
+        balcaoCli = { nome: c.nome || '', tel: semTel(c.tel) ? '' : c.tel, recebimento: ult.recebimento === 'Entrega' && e ? 'Entrega' : ult.recebimento === 'Retirada' ? 'Retirada' : '',
+          rua: e ? e.rua : '', numero_end: e ? e.numero_end : '', bairro: e ? e.bairro : '', complemento: e ? e.complemento : '', sem_complemento: e ? !!e.sem_complemento : false, referencia: e ? e.referencia : '' };
+      }
+    }
+    C().innerHTML = (balcaoCli ? `<div class="editando"><span>Pedido para <b>${esc(balcaoCli.nome || 'cliente')}</b>${balcaoCli.tel ? ' · ' + esc(telFmt(balcaoCli.tel)) : ''}</span><a class="btn btn--peq" href="#/cliente/${encodeURIComponent(tel)}">Voltar ao cliente</a></div>` : '')
+      + `<iframe class="balcao-site" id="balcaoSite" src="index.html?balcao=1&v=${Date.now().toString(36)}" title="Fazer Pedido"></iframe>`;
   }
+  window.addEventListener('message', (ev) => {
+    if (ev.origin !== location.origin || !ev.data || ev.data.tipo !== 'balcao-pronto' || !balcaoCli) return;
+    const fr = $('#balcaoSite');
+    if (fr && ev.source === fr.contentWindow) fr.contentWindow.postMessage({ tipo: 'balcao-cliente', cliente: balcaoCli }, location.origin);
+  });
   // ---------- Editar pedido: o mesmo formulário, preenchido ----------
   let editando = null;
   async function telaEditar(id) {
@@ -2716,7 +2736,7 @@
     if (!sessao) return;
     const h = location.hash.replace(/^#/, '') || '/';
     if (h !== '/pedidos') { selPed.on = false; selPed.ids.clear(); } // saiu de Pedidos: sai da seleção
-    const nome = h.startsWith('/cliente/') ? 'clientes' : (h.startsWith('/editar/') || h.startsWith('/adicionar/') || h.startsWith('/pedido/') || h === '/exportar') ? 'pedidos' : (h === '/usuarios' || h === '/cardapio') ? 'configuracoes' : (h.slice(1) || 'inicio');
+    const nome = h.startsWith('/cliente/') ? 'clientes' : (h.startsWith('/editar/') || h.startsWith('/adicionar/') || h.startsWith('/pedido/') || h === '/exportar') ? 'pedidos' : (h === '/usuarios' || h === '/cardapio') ? 'configuracoes' : h.startsWith('/balcao/') ? 'balcao' : (h.slice(1) || 'inicio');
     document.querySelectorAll('[data-rota]').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));
     document.body.classList.toggle('tela-balcao', nome === 'balcao' || h.startsWith('/editar/') || h.startsWith('/adicionar/'));
     mesaTela = null; fecharMenus();
@@ -2729,7 +2749,7 @@
       else if (ini < faixa.scrollLeft + 12) faixa.scrollLeft = Math.max(0, ini - 12);
     }
     let p;
-    const aba = h.startsWith('/cliente/') ? 'clientes' : h.startsWith('/editar/') ? 'editar' : h.startsWith('/adicionar/') ? 'acrescentar' : h.startsWith('/pedido/') ? 'pedidos' : h === '/pedidos' ? 'pedidos' : h === '/balcao' ? 'balcao' : h === '/clientes' ? 'clientes' : h === '/exportar' ? 'exportar' : (h === '/' || h === '') ? 'inicio' : null;
+    const aba = h.startsWith('/cliente/') ? 'clientes' : h.startsWith('/editar/') ? 'editar' : h.startsWith('/adicionar/') ? 'acrescentar' : h.startsWith('/pedido/') ? 'pedidos' : h === '/pedidos' ? 'pedidos' : (h === '/balcao' || h.startsWith('/balcao/')) ? 'balcao' : h === '/clientes' ? 'clientes' : h === '/exportar' ? 'exportar' : (h === '/' || h === '') ? 'inicio' : null;
     if (aba && !pode(aba)) {
       const prim = ['pedidos', 'inicio', 'clientes', 'balcao', 'exportar'].find(pode);
       const rota = { inicio: '#/', pedidos: '#/pedidos', clientes: '#/clientes', balcao: '#/balcao', exportar: '#/exportar' };
@@ -2742,6 +2762,7 @@
     else if (h.startsWith('/pedido/')) p = telaPedido(h.split('/')[2]);
     else if (h === '/pedidos') p = telaPedidos();
     else if (h === '/balcao') p = telaBalcao();
+    else if (h.startsWith('/balcao/')) p = telaBalcao(decodeURIComponent(h.split('/')[2]));
     else if (h === '/clientes') p = telaClientes();
     else if (h === '/exportar') p = telaExportar();
     else if ((h === '/configuracoes' || h === '/usuarios') && souAdmin) p = telaUsuarios();

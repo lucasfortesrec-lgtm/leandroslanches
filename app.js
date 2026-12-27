@@ -889,12 +889,21 @@
     $('#finalizar').scrollIntoView();
   }
 
+  // Pedido feito de dentro de um cliente no painel: já vem com os dados dele (o carrinho fica como está)
+  function preencherCliente(c) {
+    const txt = (v) => (v == null ? '' : String(v));
+    Object.assign(E.form, { nome: txt(c.nome), tel: c.tel ? mascaraTel(c.tel) : '', rua: txt(c.rua), numero: txt(c.numero_end), bairro: txt(c.bairro), comp: txt(c.complemento), ref: txt(c.referencia), semComp: !!c.sem_complemento });
+    if (c.recebimento) E.modo = c.recebimento;
+    ['nome', 'tel', 'rua', 'numero', 'bairro', 'comp', 'ref'].forEach((k) => { const el = $('#' + k); if (el) el.value = E.form[k] || ''; });
+    renderSemComp(); mudou();
+  }
   // Balcão: o pedido é registrado pelo Painel (sem WhatsApp)
   let esperando = null, atrasado = null; // atrasado: passou do tempo, mas a resposta ainda vale
   window.addEventListener('message', (ev) => {
     if (!BALCAO || ev.source !== window.parent || ev.origin !== location.origin) return;
     const d = ev.data || {};
     if (EDITAR && d.tipo === 'editar-pedido' && d.pedido) { carregarPedido(d.pedido); return; }
+    if (!EDITAR && !ACRESCENTAR && d.tipo === 'balcao-cliente' && d.cliente) { preencherCliente(d.cliente); return; }
     if (ACRESCENTAR && d.tipo === 'acrescentar-mesa') { $('#finalizarTitulo').textContent = 'Acrescentar: ' + d.rotulo; $('#btnEnvio1 span').textContent = 'Acrescentar na comanda'; return; }
     if (d.tipo !== 'balcao-resposta' || !d.numero || d.numero !== (esperando || atrasado)) return;
     esperando = atrasado = null; $('#falta').hidden = true;
@@ -1064,6 +1073,7 @@
     $('#viasOp legend').textContent = 'Imprimir ao salvar';
     window.parent.postMessage({ tipo: 'editar-pronto' }, location.origin);
   }
+  if (BALCAO && !EDITAR && !ACRESCENTAR) window.parent.postMessage({ tipo: 'balcao-pronto' }, location.origin);
   if (ACRESCENTAR) {
     document.documentElement.classList.add('modo-acrescentar');
     $('#viasOp legend').textContent = 'Imprimir ao acrescentar';
