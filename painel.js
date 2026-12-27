@@ -2402,7 +2402,7 @@
       if (el.tagName === 'TEXTAREA') { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; return; }
       el.style.fontSize = '';
       let t = parseFloat(getComputedStyle(el).fontSize);
-      while (el.scrollWidth > el.clientWidth + 1 && t > 14) { t -= 1; el.style.fontSize = t + 'px'; }
+      while (el.scrollWidth > el.clientWidth + 1 && t > 9) { t -= 1; el.style.fontSize = t + 'px'; }
     };
     const edIds = ['avSelo', 'avT1', 'avT2', 'avD1', 'avD2', 'avM1', 'avM2'];
     // Monta a janela editável (de novo ao trocar o cabeçalho, mantendo o que já foi escrito)
