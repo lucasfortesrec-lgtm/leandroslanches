@@ -1163,3 +1163,4 @@ input.chave--p::after { width: 20px; height: 20px; }
 }
 @media (max-width: 760px) { .mesa__desc .campo input { max-width: none; } }
 @media (max-width: 760px) { .cfg-aviso__datas .campo { flex: 1 1 100%; } }
+@media (min-width: 761px) { .menu__imp { margin-left: auto; } }
