@@ -1180,3 +1180,6 @@ tr.tr--link a { color: inherit; text-decoration: none; }
 /* Botões de via da comanda: ao passar o mouse ficam amarelos (antes clareavam até sumir) */
 @media (hover: hover) { .cmd .cmd__vias .btn:not(:disabled):hover { filter: none; background: var(--amarelo); color: var(--preto); } }
 .cmd .cmd__vias .btn:active { background: var(--amarelo); color: var(--preto); }
+/* Ver no mapa: azul claro com texto escuro */
+.btn.btn--mapa, .card--preto .btn.btn--mapa { background: #8FD0FF; color: #0B2A45; border-color: #8FD0FF; }
+.btn.btn--mapa:hover, .card--preto .btn.btn--mapa:hover { background: #74C2FB; border-color: #74C2FB; }
