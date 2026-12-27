@@ -66,6 +66,12 @@
   }
   maquininha('[data-dinheiro]');
 
+  // Liga/desliga e caixinhas: só muda clicando na própria chave/caixa, nunca no texto ou no espaço vazio ao lado.
+  document.addEventListener('click', (e) => {
+    const lb = e.target.closest && e.target.closest('label');
+    if (!lb || e.target.matches('input')) return;
+    if (lb.querySelector('input[type=checkbox], input[type=radio]')) e.preventDefault();
+  }, true);
   document.addEventListener('input', (e) => { const i = e.target; if (i.matches && i.matches('[data-dinheiro]')) i.value = mascaraDinheiro(i.value); }, true);
   document.addEventListener('focusout', (e) => {
     const i = e.target;
