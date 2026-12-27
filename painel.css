@@ -1183,3 +1183,27 @@ tr.tr--link a { color: inherit; text-decoration: none; }
 /* Ver no mapa: azul claro com texto escuro */
 .btn.btn--mapa, .card--preto .btn.btn--mapa { background: #8FD0FF; color: #0B2A45; border-color: #8FD0FF; }
 .btn.btn--mapa:hover, .card--preto .btn.btn--mapa:hover { background: #74C2FB; border-color: #74C2FB; }
+/* Página do pedido: cards de cliente e entrega com destaque e ações */
+.pc { display: flex; flex-direction: column; gap: 10px; }
+.pc:hover { transform: none; box-shadow: none; }
+.pc__rot { margin: 0; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--texto2); }
+.pc__nome { margin: 0; font-size: 26px; line-height: 1.15; font-weight: 900; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.pc__nome--end { font-size: 22px; }
+.pc__info { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; font-weight: 700; }
+.pc__info svg { flex: none; width: 20px; height: 20px; }
+.pc__info--vazio { color: var(--texto2); font-size: 15px; }
+.pc__receb { display: inline-flex; align-self: flex-start; align-items: center; gap: 8px; margin: 0; padding: 6px 12px; border-radius: 999px; background: #FFF1CC; font-size: 14px; font-weight: 800; }
+.pc__receb svg { width: 18px; height: 18px; }
+.pc__dados { display: grid; gap: 8px; margin: 0; }
+.pc__dados div { display: grid; grid-template-columns: 120px 1fr; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #F6F4EE; }
+.pc__dados dt { font-size: 13px; font-weight: 800; color: var(--texto2); text-transform: uppercase; letter-spacing: .03em; align-self: center; }
+.pc__dados dd { margin: 0; font-size: 16px; font-weight: 800; overflow-wrap: anywhere; }
+.pc__acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.pc__acoes:empty { display: none; }
+.pc__acoes .btn { gap: 8px; }
+.pc__acoes .btn svg { width: 18px; height: 18px; }
+@media (max-width: 760px) {
+  .pc__nome { font-size: 22px; }
+  .pc__dados div { grid-template-columns: 1fr; gap: 2px; }
+  .pc__acoes .btn { flex: 1 1 140px; }
+}

@@ -511,7 +511,12 @@
     moto: svg('<circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M8.5 17h7l-2-9h-3M15 12l-6 1-3 1M13.5 8H17"/>'),
     sacola: svg('<path d="M5 8h14l1 13H4zM9 8V6a3 3 0 0 1 6 0v2"/>'),
     mesa: svg('<path d="M3 9h18M5 9l-1 11M19 9l1 11M12 9v11M8 20h8"/>'),
-    ok: svg('<path d="M5 12l5 5 9-10"/>')
+    ok: svg('<path d="M5 12l5 5 9-10"/>'),
+    fone: svg('<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>'),
+    pessoa: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'),
+    whats: svg('<path d="M4 20l1.4-4A8 8 0 1 1 8 18.6z"/><path d="M9 9c0 3 3 6 6 6l1-1.5-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z"/>'),
+    pino: svg('<path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>'),
+    copiar: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>')
   };
   // "há 52 min", "há 1h05", ou a data quando passa de um dia
   function haQuanto(iso) {
@@ -1476,17 +1481,23 @@
           <p class="cmdp__rot">Imprimir</p>
           <div class="cmd__vias cmdp__vias">${[...VIAS.map((v) => [v, NOME_VIA[v]]), ['todas', 'Todas']].map(([v, n]) => `<button type="button" class="btn" data-via="${v}">${n}</button>`).join('')}</div></div></div></div>
         <div class="mesa__lado">
-          <div class="card"><h2>Cliente</h2>
-            <p class="ped__nome">${p.cliente_nome ? (tel && !soVer ? `<a href="#/cliente/${tel}">${esc(p.cliente_nome)}</a>` : esc(p.cliente_nome)) : 'NÃO INFORMADO'}</p>
-            ${tel ? `<p>${esc(telFmt(tel))} · <a href="https://wa.me/55${tel}" target="_blank" rel="noopener">WhatsApp</a></p>` : '<p class="vazio">Sem telefone</p>'}
+          <div class="card pc"><p class="pc__rot">Cliente</p>
+            <p class="pc__nome">${esc(p.cliente_nome || 'NÃO INFORMADO')}</p>
+            ${tel ? `<p class="pc__info">${IC.fone}<span>${esc(telFmt(tel))}</span></p>` : '<p class="pc__info pc__info--vazio">Sem telefone</p>'}
+            <div class="pc__acoes">${tel && p.cliente_nome && !soVer ? `<a class="btn btn--preto" href="#/cliente/${tel}">${IC.pessoa}Ver cliente</a>` : ''}${tel ? `<a class="btn btn--whats" href="https://wa.me/55${tel}" target="_blank" rel="noopener">${IC.whats}WhatsApp</a><a class="btn" href="tel:+55${tel}">${IC.fone}Ligar</a>` : ''}</div>
           </div>
-          <div class="card"><h2>${p.recebimento === 'Entrega' ? 'Endereço de entrega' : 'Endereço'}</h2>
-            ${p.rua ? `<p class="ped__nome">${esc(p.rua)}${p.numero_end ? ', ' + esc(p.numero_end) : ''}</p>
-              ${p.complemento ? `<p>${esc(p.complemento)}</p>` : p.sem_complemento ? '<p>Sem complemento</p>' : ''}
-              ${p.bairro ? `<p>${esc(p.bairro)}</p>` : ''}${p.referencia ? `<p>Ref.: ${esc(p.referencia)}</p>` : ''}
-              <p><a href="${esc(mapa(p))}" target="_blank" rel="noopener">Abrir no mapa</a></p>` : '<p class="vazio">Sem endereço</p>'}
+          <div class="card pc"><p class="pc__rot">${p.recebimento === 'Entrega' ? 'Endereço de entrega' : 'Recebimento'}</p>
+            <p class="pc__receb">${p.recebimento === 'Entrega' ? IC.moto : p.recebimento === 'Mesa' ? IC.mesa : IC.sacola}<span>${esc(recebTxt(p))}</span></p>
+            ${p.rua ? `<p class="pc__nome pc__nome--end">${esc(p.rua)}${p.numero_end ? ', ' + esc(p.numero_end) : ''}</p>
+              <dl class="pc__dados">${p.complemento || p.sem_complemento ? `<div><dt>Complemento</dt><dd>${p.complemento ? esc(p.complemento) : 'Sem complemento'}</dd></div>` : ''}${p.bairro ? `<div><dt>Bairro</dt><dd>${esc(p.bairro)}</dd></div>` : ''}${p.referencia ? `<div><dt>Referência</dt><dd>${esc(p.referencia)}</dd></div>` : ''}</dl>
+              <div class="pc__acoes"><a class="btn btn--mapa" href="${esc(mapa(p))}" target="_blank" rel="noopener">${IC.pino}Ver no mapa</a><button type="button" class="btn" id="pcCopiar">${IC.copiar}Copiar endereço</button></div>` : (p.recebimento === 'Entrega' ? '<p class="pc__info pc__info--vazio">Sem endereço</p>' : '')}
           </div>
         </div></div>`;
+    const cp = $('#pcCopiar');
+    if (cp) cp.addEventListener('click', async () => {
+      const t = [`${p.rua || ''}${p.numero_end ? ', ' + p.numero_end : ''}`, p.complemento, p.bairro, p.referencia ? 'Ref.: ' + p.referencia : ''].filter(Boolean).join(' - ');
+      try { await navigator.clipboard.writeText(t); aviso('Endereço copiado.'); } catch (e) { aviso('Não foi possível copiar.'); }
+    });
     C().querySelectorAll('[data-via]').forEach((b) => b.addEventListener('click', () => imprimir(p, b.dataset.via === 'todas' ? VIAS : [b.dataset.via], b.dataset.via !== 'todas')));
     const ap = $('#pedApagar');
     if (!ap) return;
