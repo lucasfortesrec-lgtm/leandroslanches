@@ -1166,3 +1166,18 @@ input.chave--p::after { width: 20px; height: 20px; }
 @media (min-width: 761px) { .menu__imp { margin-left: auto; } }
 label:has(> input[type=checkbox]), label:has(> input[type=radio]) { cursor: default; }
 label > input[type=checkbox], label > input[type=radio] { cursor: pointer; }
+/* Pedido fechado: mesma comanda das abas de pedidos */
+.cmdp__contas { display: grid; gap: 6px; }
+.cmdp__linha { display: flex; justify-content: space-between; gap: 10px; margin: 0; font-size: 14px; font-weight: 700; }
+.cmdp__linha b { white-space: nowrap; }
+.cmdp__rot { margin: 4px 0 -8px; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--texto2); }
+.cmd--grande .cmdp__vias .btn { min-height: 44px; font-size: 14px; }
+.mesa__item small { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; color: #5C4A1F; }
+.mesa__item small.ped__sem { color: #B5160C; font-weight: 800; }
+.mesa__lado .card h2 { margin-top: 0; }
+tr.tr--link { cursor: pointer; }
+tr.tr--link:hover td { background: #FFF6DB; }
+tr.tr--link a { color: inherit; text-decoration: none; }
+/* Botões de via da comanda: ao passar o mouse ficam amarelos (antes clareavam até sumir) */
+@media (hover: hover) { .cmd .cmd__vias .btn:not(:disabled):hover { filter: none; background: var(--amarelo); color: var(--preto); } }
+.cmd .cmd__vias .btn:active { background: var(--amarelo); color: var(--preto); }
