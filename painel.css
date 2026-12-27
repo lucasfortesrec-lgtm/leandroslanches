@@ -1207,3 +1207,5 @@ tr.tr--link a { color: inherit; text-decoration: none; }
   .pc__dados div { grid-template-columns: 1fr; gap: 2px; }
   .pc__acoes .btn { flex: 1 1 140px; }
 }
+/* Pedido online: sombra curta e mais baixa para destacar no fundo claro */
+.cmd.cmd--site { filter: drop-shadow(0 6px 5px rgba(20,20,20,.40)); }
