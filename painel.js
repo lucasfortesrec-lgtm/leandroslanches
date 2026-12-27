@@ -80,6 +80,14 @@
     if (v !== i.value) { i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }
   });
 
+  // Aviso rápido: aparece e some sozinho em poucos segundos (sem botão)
+  let tRapido;
+  function avisoRapido(t) {
+    let el = document.getElementById('avisoRapido');
+    if (!el) { el = document.createElement('div'); el.id = 'avisoRapido'; el.className = 'aviso-rapido'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.textContent = t; el.classList.add('on');
+    clearTimeout(tRapido); tRapido = setTimeout(() => el.classList.remove('on'), 2200);
+  }
   function aviso(t, tipo) { if (window.popAviso) window.popAviso(t, tipo); else setTimeout(() => aviso(t, tipo), 50); } // todo aviso abre a janela (fecha no Entendi)
 
   // ---------- Supabase ----------
@@ -1468,7 +1476,7 @@
     C().innerHTML = `<section class="faixa"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a>
         <h1>Pedido #${esc(p.numero)}</h1>
         <p>${dataBR(p.criado_em)} às ${horaBR(p.criado_em)} · ${esc(recebTxt(p))} · ${p.origem === 'balcao' ? 'feito no balcão' : 'feito pelo site'}</p></div>
-        ${soVer ? '' : `<div class="pilulas"><a class="btn btn--preto" data-perm="acrescentar" href="#/adicionar/${p.id}">${IC.mais}Adicionar itens</a><a class="btn btn--preto" data-perm="editar" href="#/editar/${p.id}">Editar</a>${btnCliente(p, 'btn--preto')}<button type="button" class="btn btn--perigo" data-perm="cancelar" id="pedApagar">Apagar</button></div>`}</section>
+        ${soVer ? '' : `<div class="pilulas"><a class="btn btn--amarelo btn--na-faixa" data-perm="acrescentar" href="#/adicionar/${p.id}">${IC.mais}Adicionar itens</a><a class="btn btn--preto" data-perm="editar" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" data-perm="cancelar" id="pedApagar">Apagar</button></div>`}</section>
       <div class="mesa"><div class="mesa__comanda"><div class="cmd cmd--grande${p.aberto && site ? ' cmd--site' : ''}"><div class="cmd__papel">
           ${p.aberto ? '' : `<p class="cmd__pago">${IC.ok}PAGO</p>`}
           <div class="cmd__topo cmd__topo--num"><strong class="cmd__num">#${esc(p.numero)}</strong>${/^SIM-/.test(p.numero) ? '<span class="tag tag--sim">Simulação</span>' : `<span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span>`}</div>
@@ -1496,7 +1504,7 @@
     const cp = $('#pcCopiar');
     if (cp) cp.addEventListener('click', async () => {
       const t = [`${p.rua || ''}${p.numero_end ? ', ' + p.numero_end : ''}`, p.complemento, p.bairro, p.referencia ? 'Ref.: ' + p.referencia : ''].filter(Boolean).join(' - ');
-      try { await navigator.clipboard.writeText(t); aviso('Endereço copiado.'); } catch (e) { aviso('Não foi possível copiar.'); }
+      try { await navigator.clipboard.writeText(t); avisoRapido('✓ Endereço copiado'); } catch (e) { avisoRapido('Não foi possível copiar'); }
     });
     C().querySelectorAll('[data-via]').forEach((b) => b.addEventListener('click', () => imprimir(p, b.dataset.via === 'todas' ? VIAS : [b.dataset.via], b.dataset.via !== 'todas')));
     const ap = $('#pedApagar');
