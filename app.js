@@ -932,8 +932,9 @@
   let siteAberto = true;
   function statusSite() {
     if (BALCAO || !CONFIG.supabaseUrl) return Promise.resolve(true);
-    return fetch(CONFIG.supabaseUrl + '/rest/v1/loja_status?select=site_recebendo&id=eq.true', { headers: { apikey: CONFIG.supabaseKey, Authorization: 'Bearer ' + CONFIG.supabaseKey }, cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : [])).then((rows) => { siteAberto = !(rows && rows[0] && rows[0].site_recebendo === false); aplicarPausa(); return siteAberto; })
+    // situação calculada no banco: desligado à mão, pausa agendada ou pausa junto com o aviso do site
+    return fetch(CONFIG.supabaseUrl + '/rest/v1/rpc/site_status', { method: 'POST', headers: { apikey: CONFIG.supabaseKey, Authorization: 'Bearer ' + CONFIG.supabaseKey, 'Content-Type': 'application/json' }, body: '{}', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null)).then((st) => { siteAberto = !(st && st.recebendo === false); aplicarPausa(); return siteAberto; })
       .catch(() => siteAberto); // sem conexão: fica como estava
   }
   function aplicarPausa() {

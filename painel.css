@@ -1120,3 +1120,16 @@ input.chave--p::after { width: 20px; height: 20px; }
 .btn.btn--whats:hover { background: #178F45; border-color: #178F45 !important; }
 .conta__linha { scroll-margin-top: 22vh; }
 .conta__x { font-size: 22px; line-height: 1; display: inline-grid; place-items: center; padding: 0; }
+/* Configurações: pedidos pelo site */
+.cfg-site { display: grid; gap: 14px; }
+.cfg-site h2 { margin: 0; }
+.cfg-site__lin { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.cfg-site__lin span { display: grid; gap: 2px; }
+.cfg-site__lin b { font-size: 16px; }
+.cfg-site__lin small { color: #5b5b5b; font-size: 13px; line-height: 1.35; }
+.cfg-site__exp { margin: -4px 0 8px; color: #5b5b5b; font-size: 13px; }
+.cfg-site__st--off { background: #FDE4E1; color: #B42318; }
+.cfg-site__acoes { justify-content: flex-start; align-items: center; margin-top: 10px; }
+.btn-link-remover { border: 0; background: none; padding: 6px 8px; color: #D93A2B; font: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.cfg-site { border-top: 2px dashed var(--borda); padding-top: 16px; margin-top: 6px; }
+.cfg-site__tit { margin: 0; font-size: 18px; }

@@ -113,7 +113,6 @@
     aplicarPerms();
     temSenhaSens = false; await Promise.all([conferirAcesso(), lerVirada().catch(() => {})]);
     document.querySelectorAll('[data-rota="configuracoes"]').forEach((a) => { a.hidden = !podeSite(); });
-    lerSiteLig();
     diaTela = diaEquipe();
     mostrar('app');
     ouvirPedidosNovos();
@@ -145,26 +144,6 @@
     aviso('Senha salva.');
     const { data } = await sb.auth.getSession();
     if (data.session) entrouComSessao(data.session); else mostrar('login');
-  });
-  // Pedidos pelo site (menu do topo: administrador ou quem tem senha dos dados sensíveis): desligado, o cliente não consegue enviar pedido pelo site
-  async function lerSiteLig() {
-    const box = $('#menuSite'); if (!box) return;
-    box.hidden = !podeSite(); if (!podeSite()) return;
-    const { data } = await sb.from('loja_status').select('site_recebendo').eq('id', true).maybeSingle();
-    pintarSiteLig(!data || data.site_recebendo !== false);
-  }
-  function pintarSiteLig(on) {
-    $('#siteLig').checked = on;
-    $('#menuSite').classList.toggle('menu__site--off', !on);
-    $('#menuSiteTxt').textContent = on ? 'Pedidos pelo site' : 'Site pausado';
-  }
-  $('#siteLig').addEventListener('change', async (e) => {
-    const on = e.target.checked; e.target.disabled = true;
-    const { data, error } = await sb.from('loja_status').update({ site_recebendo: on, atualizado_em: new Date().toISOString(), atualizado_por: sessao && sessao.user ? sessao.user.email : null }).eq('id', true).select('site_recebendo').maybeSingle();
-    e.target.disabled = false;
-    if (error || !data) { pintarSiteLig(!on); return aviso('Não foi possível mudar: ' + (error ? error.message : 'sem permissão')); }
-    pintarSiteLig(data.site_recebendo);
-    aviso(data.site_recebendo ? 'Pedidos pelo site ligados. Os clientes já podem enviar pedidos.' : 'Pedidos pelo site pausados. Os clientes veem o cardápio, mas não conseguem enviar pedido.', 'ok');
   });
   // Impressora (computador) e "Mais" (celular): abrem no toque e fecham ao tocar fora ou trocar de tela
   const MENUS = [['#btnImp', '#caixaImp'], ['#btnMais', '#caixaMais']];
@@ -2340,8 +2319,61 @@
     desenhar();
   }
 
+  // Card "Pedidos pelo site" (Configurações, junto do aviso): ligar/desligar na hora, pausar junto com o aviso ou em datas próprias
+  const paraLocal = (iso) => { if (!iso) return ''; const d = new Date(iso); const z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; };
+  const htmlSite = (LS) => `
+      <div class="cfg-site" id="cardSite">
+        <div><h3 class="cfg-site__tit">Pedidos pelo site</h3><p class="cfg-aviso__d">Quando estiver pausado, o cliente vê o cardápio, mas não consegue enviar pedido pelo site. O "Fazer Pedido" do painel continua funcionando.</p></div>
+        <span class="cfg-aviso__st" id="siteStatus"></span>
+        <label class="cfg-site__lin"><input type="checkbox" class="chave" id="siteLig" ${LS.site_recebendo !== false ? 'checked' : ''}><span><b>Receber pedidos pelo site</b><small>Desligue para pausar agora, até ligar de novo.</small></span></label>
+        <label class="cfg-site__lin"><input type="checkbox" class="chave" id="siteAviso" ${LS.pausa_com_aviso ? 'checked' : ''}><span><b>Pausar junto com o aviso do site</b><small>Nos dias em que o aviso estiver aparecendo (as datas do card do aviso), o site não recebe pedidos. Quando o aviso sair, volta sozinho.</small></span></label>
+        <div><p class="cfg-aviso__perg">Ou pausar em datas próprias</p><p class="cfg-site__exp">O site pausa sozinho no começo e volta a receber pedidos sozinho no fim.</p>
+          <div class="cfg-aviso__datas"><label class="campo">Pausar a partir de<input type="datetime-local" id="sitePIni" value="${esc(paraLocal(LS.pausa_inicio))}"></label><label class="campo">Voltar a receber em<input type="datetime-local" id="sitePFim" value="${esc(paraLocal(LS.pausa_fim))}"></label></div>
+          <div class="cfg-aviso__acoes cfg-site__acoes"><button type="button" class="btn btn--amarelo" id="sitePSalvar">Salvar datas</button><button type="button" class="btn-link-remover" id="sitePLimpar">Tirar datas</button></div></div>
+      </div>`;
+  function ligarSite(LS) {
+    const dataHora = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
+    const pintar = async () => {
+      const { data: st } = await sb.rpc('site_status');
+      const el = $('#siteStatus'); if (!el) return;
+      const r = st || { recebendo: true };
+      el.className = 'cfg-aviso__st ' + (r.recebendo ? 'cfg-aviso__st--ok' : 'cfg-site__st--off');
+      el.textContent = r.recebendo ? '● Recebendo pedidos pelo site agora'
+        : r.motivo === 'agenda' ? '● Pausado agora (datas próprias) até ' + dataHora(r.ate)
+        : r.motivo === 'aviso' ? '● Pausado agora junto com o aviso' + (r.ate ? ', até ' + String(r.ate).split('-').reverse().slice(0, 2).join('/') : '')
+        : '● Pausado agora (desligado)';
+    };
+    const salvar = async (campos, ok) => {
+      const { data, error } = await sb.from('loja_status').update(Object.assign({ atualizado_em: new Date().toISOString(), atualizado_por: sessao && sessao.user ? sessao.user.email : null }, campos)).eq('id', true).select().maybeSingle();
+      if (error || !data) { aviso('Não foi possível salvar: ' + (error ? error.message : 'sem permissão')); return null; }
+      Object.assign(LS, data); await pintar(); if (ok) aviso(ok, 'ok'); return data;
+    };
+    $('#siteLig').addEventListener('change', async (e) => {
+      const on = e.target.checked; e.target.disabled = true;
+      const r = await salvar({ site_recebendo: on }, on ? 'Pedidos pelo site ligados.' : 'Pedidos pelo site pausados. Os clientes veem o cardápio, mas não conseguem enviar pedido.');
+      e.target.disabled = false; if (!r) e.target.checked = !on;
+    });
+    $('#siteAviso').addEventListener('change', async (e) => {
+      const on = e.target.checked; e.target.disabled = true;
+      const r = await salvar({ pausa_com_aviso: on }, on ? 'Pronto: nos dias do aviso, o site não recebe pedidos.' : 'Pronto: o aviso não pausa mais os pedidos.');
+      e.target.disabled = false; if (!r) e.target.checked = !on;
+    });
+    $('#sitePSalvar').addEventListener('click', async () => {
+      const ini = $('#sitePIni').value, fim = $('#sitePFim').value;
+      if (!ini || !fim) return aviso('Escolha o dia e a hora de pausar e de voltar a receber pedidos.');
+      if (new Date(fim) <= new Date(ini)) return aviso('A volta precisa ser depois do começo da pausa.');
+      await salvar({ pausa_inicio: new Date(ini).toISOString(), pausa_fim: new Date(fim).toISOString() }, 'Datas salvas: o site pausa e volta sozinho nesses horários.');
+    });
+    $('#sitePLimpar').addEventListener('click', async () => {
+      $('#sitePIni').value = ''; $('#sitePFim').value = '';
+      await salvar({ pausa_inicio: null, pausa_fim: null }, 'Datas tiradas.');
+    });
+    // Enter nas datas não salva o aviso (o card do aviso é um formulário)
+    ['#sitePIni', '#sitePFim'].forEach((id) => $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); }));
+    pintar();
+  }
   // Card "Aviso no site" (Configurações): administrador e quem tem senha dos dados sensíveis
-  const htmlAviso = (AV) => `
+  const htmlAviso = (AV, LS) => `
       <form class="card cfg-aviso" id="formAviso">
         <div><h2>Aviso no site</h2><p class="cfg-aviso__d">Uma janela que abre para o cliente quando ele entra no site: férias, fim de ano, horário diferente, promoções… Escreva direto na janela: toque em cada parte para mudar o texto. O que ficar vazio não aparece para o cliente.</p></div>
         <div class="cfg-aviso__lados">
@@ -2354,6 +2386,7 @@
             <label class="campo">Parar de mostrar em <small>(opcional, último dia)</small><input type="date" id="avFim" value="${esc(AV.fim || '')}"></label></div>
             <div><p class="cfg-aviso__perg">Quantas vezes o cliente vê</p><div class="pilulas" role="group" aria-label="Quantas vezes o cliente vê"><button type="button" class="pilula" data-avfreq="visita">Uma vez por visita</button><button type="button" class="pilula" data-avfreq="sempre">Toda vez que abrir o site</button></div></div>
             <div class="cfg-aviso__acoes"><button class="btn btn--amarelo" id="avSalvar">Salvar e publicar no site</button></div>
+            ${htmlSite(LS)}
           </div>
         </div>
       </form>`;
@@ -2418,12 +2451,15 @@
   async function telaGerencia() {
     carregando();
     const { data: avRow } = await sb.from('aviso_site').select('*').eq('id', true).maybeSingle();
+    const { data: lsRow } = await sb.from('loja_status').select('*').eq('id', true).maybeSingle();
+    const LS = lsRow || { site_recebendo: true };
     const AV = Object.assign({ ativo: false, selo: 'Aviso', titulo: '', titulo_grande: '', destaque: '', destaque_pequeno: '', mensagem: '', mensagem_grande: '', inicio: null, fim: null, frequencia: 'visita', tema: 'padrao' }, avRow || {});
     C().innerHTML = `<div class="topo"><div><h1>Configurações</h1><p>Cardápio e aviso do site.</p></div></div>
       <div class="card cfg-cardapio"><div><h2>Cardápio</h2><p>Mude nomes, descrições, preços, opções e fotos dos itens, esconda o que acabou ou crie itens novos. As mudanças aparecem no site ao publicar.</p></div>
         <a class="btn btn--amarelo" href="#/cardapio">${svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>')}Editar cardápio</a></div>
-      ${htmlAviso(AV)}`;
-    ligarAviso(AV, avRow);
+      ${htmlAviso(AV, LS)}
+`;
+    ligarAviso(AV, avRow); ligarSite(LS);
   }
   // ---------- Usuários do painel (só administradores) ----------
   async function fnUsuarios(corpo) {
@@ -2443,6 +2479,8 @@
     const { data: idsSenha } = await sb.rpc('quem_tem_senha_sensivel');
     const { data: pu } = await sb.rpc('permissoes_usuarios');
     const { data: avRow } = await sb.from('aviso_site').select('*').eq('id', true).maybeSingle();
+    const { data: lsRow } = await sb.from('loja_status').select('*').eq('id', true).maybeSingle();
+    const LS = lsRow || { site_recebendo: true };
     const AV = Object.assign({ ativo: false, selo: 'Aviso', titulo: '', titulo_grande: '', destaque: '', destaque_pequeno: '', mensagem: '', mensagem_grande: '', inicio: null, fim: null, frequencia: 'visita', tema: 'padrao' }, avRow || {});
     const permsUsu = new Map((pu || []).filter((x) => x.permissoes).map((x) => [x.user_id, x.permissoes]));
     const comSenha = new Set(idsSenha || []);
@@ -2450,7 +2488,7 @@
     C().innerHTML = `<div class="topo"><div><h1>Configurações</h1><p>Usuários do painel, o que cada um pode fazer, senha dos dados sensíveis e horário da noite.</p></div></div>
       <div class="card cfg-cardapio"><div><h2>Cardápio</h2><p>Mude nomes, descrições, preços, opções e fotos dos itens, esconda o que acabou ou crie itens novos. As mudanças aparecem no site ao publicar.</p></div>
         <a class="btn btn--amarelo" href="#/cardapio">${svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>')}Editar cardápio</a></div>
-      ${htmlAviso(AV)}
+      ${htmlAviso(AV, LS)}
       <form class="card perms" id="formPerms">
         <h2>O que o usuário comum pode ver e fazer</h2>
         <label class="campo perms__quem">Valem para
@@ -2547,7 +2585,7 @@
       const u = usuarios.find((x) => x.user_id === alvo);
       aviso(alvo ? `Permissões de ${u ? u.nome : 'este usuário'} salvas. Ele já vê assim ao abrir ou atualizar o painel.` : 'Permissões padrão salvas. Os usuários comuns já veem assim ao abrir ou atualizar o painel.', 'ok');
     });
-    ligarAviso(AV, avRow);
+    ligarAviso(AV, avRow); ligarSite(LS);
     $('#formVirada').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const h = Number($('#viradaHora').value), b = $('#salvarVirada');
