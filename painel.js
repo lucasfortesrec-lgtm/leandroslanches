@@ -1053,7 +1053,7 @@
     const contaCheia = () => r2(n0(p.total) - desc() + taxa() + extra());
     const aPagar = () => r2(contaCheia() - jaPago);
     C().innerHTML = `<section class="faixa"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a><h1>${esc(mensal ? p.cliente_nome || 'Mensalista' : nomeMesa(p))}</h1><p>${mensal ? 'Conta de mensalista' : esc(p.cliente_nome || 'NÃO INFORMADO')}${avulso ? ' · ' + esc(recebTxt(p)) + (p.recebimento === 'Entrega' && p.bairro ? ' · ' + esc(p.bairro) : '') + ' · ' + (p.origem === 'balcao' ? 'feito no balcão' : 'feito pelo site') : ''} · ${avulso ? 'chegou' : 'aberta'} ${mensal ? 'em ' + dataBR(p.criado_em).slice(0, 5) + ' às' : 'às'} ${horaBR(p.criado_em)}, <span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></p></div>
-        <div class="pilulas"><a class="btn btn--preto" data-perm="editar" href="#/editar/${p.id}">Editar</a>${btnCliente(p, 'btn--preto')}<button type="button" class="btn btn--perigo" data-perm="cancelar" id="mesaApagar">${mensal ? 'Cancelar conta' : avulso ? 'Cancelar pedido' : 'Cancelar mesa'}</button></div></section>
+        <div class="pilulas"><a class="btn btn--preto" data-perm="editar" href="#/editar/${p.id}">Editar</a>${btnCliente(p, 'btn--preto')}<button type="button" class="btn btn--preto" data-perm="fechar" id="contaImprimir">${IC.imp}Imprimir a conta para conferir</button><button type="button" class="btn btn--perigo" data-perm="cancelar" id="mesaApagar">${mensal ? 'Cancelar conta' : avulso ? 'Cancelar pedido' : 'Cancelar mesa'}</button></div></section>
       <div class="mesa"><div class="mesa__comanda"><div class="cmd cmd--aberta cmd--grande${mensal ? ' cmd--mensal' : ''}${(p.origem === 'site' && !/^SIM-/.test(p.numero || '')) ? ' cmd--site' : ''}"><div class="cmd__papel">
           ${[...grupos].map(([k, l]) => `<div class="mesa__grupo"><p><span>${k ? 'Acrescentado' : 'Primeiro pedido'}</span><span>${quandoG(k || p.criado_em)}</span></p>${linhas(l)}</div>`).join('')}
           ${p.molhos && p.molhos.length ? `<p class="cmd__obs">Molhos: ${esc(molhosTxt(p))}</p>` : ''}
@@ -1070,7 +1070,7 @@
           <p class="conta__status" id="contaStatus" aria-live="polite"></p>
           <p class="mesa__erro" id="contaErro" role="alert" hidden></p>
           <button class="btn btn--amarelo mesa__fechar" id="contaFechar">${IC.ok}Receber e fechar${p.mesa ? ' a mesa ' + esc(p.mesa) : ''}</button>
-          <button type="button" class="btn" id="contaImprimir">${IC.imp}Imprimir a conta para conferir</button></form>
+          </form>
         <section class="card mesa__conta cons" id="consumo" hidden aria-label="Pagar por consumo"></section></div></div>`;
     const erro = (t) => { $('#contaErro').textContent = t || ''; $('#contaErro').hidden = !t; };
     const valorTxt = (v) => brl(v).replace('R$ ', '');
