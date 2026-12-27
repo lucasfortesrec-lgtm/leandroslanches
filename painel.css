@@ -213,11 +213,10 @@ legend { padding: 0 6px; font-weight: 900; }
   .pilula[aria-pressed="true"]:hover { background: #2A2A2A; }
   .barra { transition: background-color .18s ease; }
   .barra:hover { background: #FFF6DE; }
-  .barra:hover .barra__top { font-weight: 900; }
   .barra:hover .barra__cheio { background: #E89400; box-shadow: 0 0 0 2px rgba(255,170,1,.25); }
   .colunas:hover .coluna__barra { opacity: .45; }
   .colunas .coluna:hover .coluna__barra { opacity: 1; transform: scaleX(1.08); filter: brightness(1.05); }
-  .coluna:hover span { color: var(--preto); font-weight: 900; }
+  .coluna:hover span { color: var(--preto); }
   .coluna b { position: relative; }
   .coluna:hover b::after { content: attr(data-dica); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 6px 10px; border-radius: 8px; background: var(--preto); color: var(--amarelo); font-size: 12px; font-weight: 800; pointer-events: none; z-index: 5; }
   tbody tr:hover { background: #FFF6DE; }
