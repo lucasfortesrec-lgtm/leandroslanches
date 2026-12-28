@@ -516,6 +516,7 @@
     olho: svg('<path d="M2 12c2-4 6-7 10-7s8 3 10 7c-2 4-6 7-10 7s-8-3-10-7z"/><circle cx="12" cy="12" r="3"/>'),
     imp: svg('<path d="M7 9V3h10v6M7 17H3V9h18v8h-4M7 14h10v7H7z"/>'),
     mais: svg('<path d="M12 5v14M5 12h14"/>'),
+    reabrir: svg('<path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7M4 4v4.7h4.7"/>'),
     moto: svg('<circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M8.5 17h7l-2-9h-3M15 12l-6 1-3 1M13.5 8H17"/>'),
     sacola: svg('<path d="M5 8h14l1 13H4zM9 8V6a3 3 0 0 1 6 0v2"/>'),
     mesa: svg('<path d="M3 9h18M5 9l-1 11M19 9l1 11M12 9v11M8 20h8"/>'),
@@ -1041,9 +1042,9 @@
     mesaTela = { id: p.id, total: n0(p.total), pago: n0(p.pago_parcial) };
     const jaPago = n0(p.pago_parcial); // já recebido por consumo (pagamentos individuais)
     const grupos = new Map();
-    (p.itens || []).forEach((it) => { const k = it.em || ''; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(it); });
+    (p.itens || []).forEach((it, l) => { const k = it.em || ''; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(Object.assign({}, it, { __l: l })); });
     const mensal = ehMensal(p), avulso = !ehConta(p), quandoG = (iso) => (mensal ? dataBR(iso).slice(0, 5) + ' ' : '') + horaBR(iso);
-    const linhas = (l) => l.map((it) => `<div class="mesa__item"><span>${esc(it.qtd)} ·</span><span>${esc(nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</span><b>${brl(it.subtotal)}</b></div>`).join('');
+    const linhas = (l) => l.map((it) => `<div class="mesa__item"><span>${esc(it.qtd)} ·</span><span>${esc(nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</span><b>${brl(it.subtotal)}</b>${pode('editar') ? `<button type="button" class="mesa__tirar" data-tirar="${it.__l}" title="Tirar 1 da comanda" aria-label="Tirar 1 ${esc(nomeItem(it))} da comanda">×</button>` : ''}</div>`).join('');
     // Pagamento como no caixa: cada forma tocada vira uma linha com o valor (já vem com o que falta pagar)
     const F = { linhas: [], recebido: '', desconto: '', entrega: '', extra: '', extraNome: (p.acrescimo_nome || '').trim() || 'Extra' };
     const taxa = () => lerValor(F.entrega); // taxa de entrega somada à conta (sai na comanda)
@@ -1165,6 +1166,18 @@
       aviso(nomeMesa(p) + (avulso ? ' pago e fechado — ' : ' paga e fechada — ') + brl(contaCheia()), 'pago');
       location.hash = '#/pedidos';
     });
+    // Tirar item: 1º toque pergunta, 2º toque tira 1 unidade (só o que ainda não foi pago)
+    C().querySelectorAll('[data-tirar]').forEach((bt) => bt.addEventListener('click', async () => {
+      if (!bt.classList.contains('conf')) {
+        C().querySelectorAll('.mesa__tirar.conf').forEach((x) => { x.classList.remove('conf'); x.textContent = '×'; });
+        bt.classList.add('conf'); bt.textContent = 'Tirar 1?';
+        clearTimeout(bt.__t); bt.__t = setTimeout(() => { bt.classList.remove('conf'); bt.textContent = '×'; }, 4000); return;
+      }
+      clearTimeout(bt.__t); bt.disabled = true; bt.textContent = '…';
+      const { error } = await sb.rpc('remover_item_comanda', { p_pedido: p.id, p_linha: Number(bt.dataset.tirar), p_total: n0(p.total) });
+      if (error) { bt.disabled = false; bt.classList.remove('conf'); bt.textContent = '×'; return aviso('Não foi possível tirar: ' + error.message); }
+      cache = {}; mesaTela = null; avisoRapido('✓ Item tirado da comanda'); telaPedido(p.id);
+    }));
     const ap = $('#mesaApagar');
     ap.addEventListener('click', async () => {
       if (!ap.classList.contains('conf')) { ap.classList.add('conf'); ap.textContent = 'Apagar a comanda?'; setTimeout(() => { ap.classList.remove('conf'); ap.textContent = mensal ? 'Cancelar conta' : 'Cancelar mesa'; }, 4000); return; }
@@ -1481,7 +1494,7 @@
     C().innerHTML = `<section class="faixa"><div><a class="ped__voltar" href="#/pedidos">← Pedidos</a>
         <h1>Pedido #${esc(p.numero)}</h1>
         <p>${dataBR(p.criado_em)} às ${horaBR(p.criado_em)} · ${esc(recebTxt(p))} · ${p.origem === 'balcao' ? 'feito no balcão' : 'feito pelo site'}</p></div>
-        ${soVer ? '' : `<div class="pilulas"><a class="btn btn--amarelo btn--na-faixa" data-perm="acrescentar" href="#/adicionar/${p.id}">${IC.mais}Adicionar itens</a><a class="btn btn--preto" data-perm="editar" href="#/editar/${p.id}">Editar</a><button type="button" class="btn btn--perigo" data-perm="cancelar" id="pedApagar">Apagar</button></div>`}</section>
+        ${soVer ? '' : `<div class="pilulas"><a class="btn btn--amarelo btn--na-faixa" data-perm="acrescentar" href="#/adicionar/${p.id}">${IC.mais}Adicionar itens</a><a class="btn btn--preto" data-perm="editar" href="#/editar/${p.id}">Editar</a>${pode('acrescentar') || pode('editar') ? `<button type="button" class="btn btn--preto" id="pedReabrir">${IC.reabrir}Reabrir comanda</button>` : ''}<button type="button" class="btn btn--perigo" data-perm="cancelar" id="pedApagar">Apagar</button></div>`}</section>
       <div class="mesa"><div class="mesa__comanda"><div class="cmd cmd--grande${p.aberto && site ? ' cmd--site' : ''}"><div class="cmd__papel">
           ${p.aberto ? '' : `<p class="cmd__pago">${IC.ok}PAGO</p>`}
           <div class="cmd__topo cmd__topo--num"><strong class="cmd__num">#${esc(p.numero)}</strong>${/^SIM-/.test(p.numero) ? '<span class="tag tag--sim">Simulação</span>' : `<span class="tag ${p.origem === 'balcao' ? 'tag--balcao' : ''}">${p.origem === 'balcao' ? 'Balcão' : 'Site'}</span>`}</div>
@@ -1506,6 +1519,14 @@
               <div class="pc__acoes"><a class="btn btn--mapa" href="${esc(mapa(p))}" target="_blank" rel="noopener">${IC.pino}Ver no mapa</a><button type="button" class="btn" id="pcCopiar">${IC.copiar}Copiar endereço</button></div>` : (p.recebimento === 'Entrega' ? '<p class="pc__info pc__info--vazio">Sem endereço</p>' : '')}
           </div>
         </div></div>`;
+    const rb = $('#pedReabrir');
+    if (rb) rb.addEventListener('click', async () => {
+      if (!rb.classList.contains('conf')) { rb.classList.add('conf'); const t0 = rb.innerHTML; rb.lastChild.textContent = 'Reabrir? Toque de novo'; rb.__t = setTimeout(() => { rb.classList.remove('conf'); rb.innerHTML = t0; }, 4000); return; }
+      clearTimeout(rb.__t); rb.disabled = true;
+      const { error } = await sb.rpc('reabrir_comanda', { p_pedido: p.id });
+      if (error) { rb.disabled = false; return aviso('Não foi possível reabrir: ' + error.message); }
+      cache = {}; avisoRapido('✓ Comanda reaberta · o que já foi pago continua pago'); telaPedido(p.id);
+    });
     const cp = $('#pcCopiar');
     if (cp) cp.addEventListener('click', async () => {
       const t = [`${p.rua || ''}${p.numero_end ? ', ' + p.numero_end : ''}`, p.complemento, p.bairro, p.referencia ? 'Ref.: ' + p.referencia : ''].filter(Boolean).join(' - ');

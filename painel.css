@@ -1214,3 +1214,8 @@ tr.tr--link a { color: inherit; text-decoration: none; }
 .aviso-rapido { position: fixed; left: 50%; bottom: 32px; z-index: 9999; transform: translate(-50%, 20px); padding: 14px 22px; border-radius: 14px; background: var(--preto); color: var(--amarelo); font-weight: 800; font-size: 15px; box-shadow: 3px 6px 1px rgba(20,20,20,.25); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
 .aviso-rapido.on { opacity: 1; transform: translate(-50%, 0); }
 @media (max-width: 760px) { .aviso-rapido { bottom: 104px; } }
+/* Tirar item da comanda aberta: pequeno, vermelho e discreto; o 1º toque pergunta */
+.mesa__tirar { flex: none; align-self: flex-start; width: 22px; height: 22px; padding: 0; margin-left: -2px; border: 1.5px solid #C8362B; border-radius: 999px; background: #fff; color: #C8362B; font: 800 14px/1 inherit; cursor: pointer; opacity: .7; }
+.mesa__tirar:hover { opacity: 1; }
+.mesa__tirar.conf { width: auto; padding: 0 8px; background: #C8362B; color: #fff; font-size: 12px; opacity: 1; }
+.mesa__tirar:disabled { opacity: .5; cursor: default; }
