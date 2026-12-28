@@ -1016,7 +1016,7 @@
     const extra = (p.molhos && p.molhos.length ? `<p class="cmd__obs">Molhos: ${esc(molhosTxt(p))}</p>` : '') + (p.observacao ? `<p class="cmd__obs">Obs.: ${esc(p.observacao)}</p>` : '');
     if (p.aberto && ehConta(p)) return `<article class="cmd cmd--aberta${ehMensal(p) ? ' cmd--mensal' : ''}" data-abrir="${p.id}" tabindex="0" aria-label="${esc(nomeMesa(p))}, comanda aberta"><div class="cmd__papel">
         <div class="cmd__topo"><strong class="cmd__num">${esc(ehMensal(p) ? p.cliente_nome || 'Mensalista' : nomeMesa(p))}</strong>${/^SIM-/.test(p.numero) ? '<span class="tag tag--sim">Simulação</span>' : (ehMensal(p) ? '<span class="tag tag--aberta">Mensalista</span>' : '<span class="tag tag--aberta">Aberta</span>')}</div>
-        <div class="cmd__quem"><span>${ehMensal(p) ? (p.cliente_tel ? esc(telFmt(p.cliente_tel)) : 'Mensalista') : nome}</span><span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></div>
+        <div class="cmd__quem"><span>${ehMensal(p) && !p.cliente_nome ? (p.cliente_tel ? esc(telFmt(p.cliente_tel)) : 'Mensalista') : nome}</span><span data-desde="${esc(p.criado_em)}">${haQuanto(p.criado_em)}</span></div>
         <ul>${itens}</ul>${extra}
         <div class="cmd__total"><span>Até agora</span><b>${brl(p.total)}</b></div>${n0(p.pago_parcial) > 0 ? `<p class="cmd__pagoparc">Já pago ${brl(p.pago_parcial)} · falta ${brl(r2(n0(p.total) - n0(p.pago_parcial)))}</p>` : ''}
         <div class="cmd__acoes"><a class="btn" data-perm="acrescentar" href="#/adicionar/${p.id}" aria-label="Acrescentar itens: ${esc(nomeMesa(p))}">${IC.mais}Itens</a><a class="btn btn--preto" data-perm="fechar" href="#/pedido/${p.id}">Fechar conta</a></div></div></article>`;
@@ -1361,7 +1361,7 @@
         const itens = [...porLinha.values()].map((a) => Object.assign({}, a.it, { qtd: a.qtd, subtotal: a.sub, preco_unit: r2(a.sub / a.qtd) }));
         if (valorBeb > 0) itens.push({ id: 'bebidas_div', nome: linhaBeb, qtd: 1, preco_unit: valorBeb, subtotal: valorBeb, completo: false, adicionais: [], bebidas: listaBeb || [] });
         return Object.assign({}, p, { itens, molhos: [], maionese_qtd: 0, total: valor, desconto: 0, taxa_entrega: 0, acrescimo: n0(extraV), acrescimo_nome: extraN || null,
-          cliente_nome: (p.recebimento === 'Mesa' && p.mesa ? 'Mesa ' + p.mesa + ' · ' : '') + 'Cliente ' + n,
+          cliente_nome: (p.recebimento === 'Mesa' && p.mesa ? 'Mesa ' + p.mesa + ' · ' : '') + (p.cliente_nome ? String(p.cliente_nome).trim() + ' · ' : '') + 'Cliente ' + n,
           aberto: !partes.length, pagamento: partes.map((x) => x.forma).join(' + '), pagamentos: partes.length ? partes : null,
           valor_pago: din ? (recebido || din) : null, troco: din ? Math.max(0, r2((recebido || din) - din)) : null });
       };
@@ -1753,7 +1753,7 @@
   function nomeCurto(p) {
     const n = String(p.cliente_nome || '').trim().split(/\s+/).filter(Boolean);
     if (!n.length) return '';
-    return `<p class="c-cli">${esc(n.length > 1 ? n[0] + ' ' + n[n.length - 1] : n[0])}</p>`;
+    return `<p class="c-cli">${esc(n.join(' '))}</p>`; // nome completo
   }
   // Via do entregador: nome, itens para conferir e quanto receber em cada forma
   function comandaDelivery(p) {
