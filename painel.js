@@ -1654,7 +1654,7 @@
         <button type="button" class="trava__x" aria-label="Fechar">✕</button>
         <div class="resumo__op"><h2 id="resumoTit">Resumo</h2>
           <div class="resumo__datas"><label class="campo">De<input type="date" id="resumoDe" value="${hoje}" max="${hoje}"${souAdmin ? '' : ` min="${somaDias(hoje, -1)}"`}></label><label class="campo">Até<input type="date" id="resumoAte" value="${hoje}" max="${hoje}"${souAdmin ? '' : ` min="${somaDias(hoje, -1)}"`}></label></div>
-          ${souAdmin ? `<div class="resumo__atalhos"><button type="button" class="btn btn--peq" data-dias="0">Hoje</button><button type="button" class="btn btn--peq" data-dias="6">7 dias</button><button type="button" class="btn btn--peq" data-dias="mes">Este mês</button></div>` : ''}
+          <div class="resumo__atalhos"><button type="button" class="btn btn--peq" data-dias="0">Hoje</button><button type="button" class="btn btn--peq" data-dias="ontem">Ontem</button>${souAdmin ? '<button type="button" class="btn btn--peq" data-dias="6">7 dias</button><button type="button" class="btn btn--peq" data-dias="mes">Este mês</button>' : ''}</div>
           <p class="resumo__dica">Marque o que vai sair na comanda</p>
           <div class="resumo__lista">${RESUMO_OP.map(([k, t]) => `<label class="check"><input type="checkbox" value="${k}"${op.has(k) ? ' checked' : ''}>${t}</label>`).join('')}</div>
           <div class="resumo__atalhos"><button type="button" class="btn btn--peq" data-todos="1">Marcar tudo</button><button type="button" class="btn btn--peq" data-todos="0">Desmarcar tudo</button></div>
@@ -1687,6 +1687,7 @@
     $('#resumoAte').addEventListener('change', datas);
     fundo.querySelectorAll('[data-dias]').forEach((b) => b.addEventListener('click', () => {
       const d = new Date(hoje + 'T12:00:00');
+      if (b.dataset.dias === 'ontem') { const o = somaDias(hoje, -1); $('#resumoDe').value = o; $('#resumoAte').value = o; datas(); return; }
       if (b.dataset.dias === 'mes') d.setDate(1); else d.setDate(d.getDate() - Number(b.dataset.dias));
       $('#resumoDe').value = d.toISOString().slice(0, 10); $('#resumoAte').value = hoje; datas();
     }));
