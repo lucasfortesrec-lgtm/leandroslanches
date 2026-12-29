@@ -808,7 +808,7 @@
 
   // ---------- Editar ou excluir um cliente (só administrador). O cliente existe a partir dos pedidos dele. ----------
   const mascaraTelP = (v) => {
-    const d = String(v || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '').slice(0, 11);
+    let d = String(v || '').replace(/\D/g, ''); if (d.length > 11 && d.startsWith('55')) d = d.slice(2); d = d.replace(/^0+/, '').slice(0, 11);
     if (d.length <= 2) return d ? '(' + d : '';
     if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
     if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
