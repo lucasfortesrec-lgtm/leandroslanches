@@ -803,6 +803,7 @@
     try {
       if (localStorage.getItem('ll_impressao_auto') === '1') l = (JSON.parse(localStorage.getItem('ll_vias_auto_3') || '{}')).balcao || ['cozinha', 'completa', 'delivery'];
     } catch (e) { /* sem armazenamento: nada marcado */ }
+    if (ACRESCENTAR) l = []; // ao acrescentar itens numa comanda aberta, nenhuma via vem marcada
     viasCx().forEach((c) => { c.checked = l.includes(c.value); });
   }
   let ultimoEnviado = null;
