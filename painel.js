@@ -2551,15 +2551,6 @@
       ${htmlAviso(AV, LS)}
 `;
     ligarAviso(AV, avRow); ligarSite(LS);
-    { const cfgCx = await sb.from('config_painel').select('caixa_modo_comum').maybeSingle(); let modoCx = (cfgCx.data && cfgCx.data.caixa_modo_comum) || 'geral';
-      const marcar = () => C().querySelectorAll('[data-cxmodo]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cxmodo === modoCx)));
-      marcar();
-      C().querySelectorAll('[data-cxmodo]').forEach((b) => b.addEventListener('click', async () => {
-        if (b.dataset.cxmodo === modoCx) return;
-        const { data, error } = await sb.from('config_painel').update({ caixa_modo_comum: b.dataset.cxmodo }).eq('id', true).select('caixa_modo_comum');
-        if (error || !data || !data.length) return aviso('Não foi possível salvar. Tente de novo.');
-        modoCx = b.dataset.cxmodo; marcar(); avisoRapido(modoCx === 'geral' ? '✓ Usuário comum: caixa da noite' : '✓ Usuário comum: caixa por pessoa');
-      })); }
   }
   // ---------- Usuários do painel (só administradores) ----------
   async function fnUsuarios(corpo) {
@@ -2590,7 +2581,8 @@
         <a class="btn btn--amarelo" href="#/cardapio">${svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>')}Editar cardápio</a></div>
       ${htmlAviso(AV, LS)}
       <div class="card cx-cfg"><h2>Caixa do usuário comum</h2><p class="cx-d">Como o usuário comum abre o caixa. O administrador escolhe na hora de abrir.</p>
-        <div class="cx-cfg__op"><button type="button" class="cx-opt" data-cxmodo="geral"><b>Caixa da noite</b><small>Um caixa só para o food truck inteiro.</small></button><button type="button" class="cx-opt" data-cxmodo="pessoal"><b>Caixa por pessoa</b><small>Cada usuário abre e fecha o seu.</small></button></div></div>
+        <div class="cx-cfg__op"><button type="button" class="cx-opt" data-cxmodo="geral"><span class="cx-opt__sel"></span><b>Caixa da noite</b><small>Um caixa só para o food truck inteiro.</small></button><button type="button" class="cx-opt" data-cxmodo="pessoal"><span class="cx-opt__sel"></span><b>Caixa por pessoa</b><small>Cada usuário abre e fecha o seu.</small></button></div>
+        <p class="cx-cfg__agora" id="cxModoAgora"></p></div>
       <form class="card perms" id="formPerms">
         <h2>O que o usuário comum pode ver e fazer</h2>
         <label class="campo perms__quem">Valem para
@@ -2688,6 +2680,15 @@
       aviso(alvo ? `Permissões de ${u ? u.nome : 'este usuário'} salvas. Ele já vê assim ao abrir ou atualizar o painel.` : 'Permissões padrão salvas. Os usuários comuns já veem assim ao abrir ou atualizar o painel.', 'ok');
     });
     ligarAviso(AV, avRow); ligarSite(LS);
+    { const cfgCx = await sb.from('config_painel').select('caixa_modo_comum').maybeSingle(); let modoCx = (cfgCx.data && cfgCx.data.caixa_modo_comum) || 'geral';
+      const marcar = () => { C().querySelectorAll('[data-cxmodo]').forEach((b) => { const on = b.dataset.cxmodo === modoCx; b.setAttribute('aria-pressed', String(on)); b.querySelector('.cx-opt__sel').textContent = on ? '✓ Em uso' : 'Usar esta'; }); $('#cxModoAgora').innerHTML = 'Em uso agora: <b>' + (modoCx === 'geral' ? 'Caixa da noite' : 'Caixa por pessoa') + '</b>'; };
+      marcar();
+      C().querySelectorAll('[data-cxmodo]').forEach((b) => b.addEventListener('click', async () => {
+        if (b.dataset.cxmodo === modoCx) return;
+        const { data, error } = await sb.from('config_painel').update({ caixa_modo_comum: b.dataset.cxmodo }).eq('id', true).select('caixa_modo_comum');
+        if (error || !data || !data.length) return aviso('Não foi possível salvar. Tente de novo.');
+        modoCx = b.dataset.cxmodo; marcar(); avisoRapido(modoCx === 'geral' ? '✓ Usuário comum: caixa da noite' : '✓ Usuário comum: caixa por pessoa');
+      })); }
     $('#formVirada').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const h = Number($('#viradaHora').value), b = $('#salvarVirada');

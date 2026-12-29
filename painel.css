@@ -1310,3 +1310,13 @@ tr.tr--link a { color: inherit; text-decoration: none; }
   .cx-tab input { width: 80px; padding: 4px 6px; }
   .cx-tab td[data-dif], .cx-tab #cxTotDif, .cx-tab td:last-child { font-size: 12.5px; white-space: normal; }
 }
+/* Opção escolhida do caixa: bem visível */
+.cx-cfg__op .cx-opt { position: relative; padding-right: 110px; }
+.cx-opt__sel { position: absolute; top: 50%; right: 14px; transform: translateY(-50%); padding: 5px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 800; border: 1.5px solid var(--borda); color: var(--texto2); background: #fff; }
+.cx-cfg__op .cx-opt[aria-pressed="true"] { background: #FFF1CC; border-width: 3px; box-shadow: none; }
+.cx-cfg__op .cx-opt[aria-pressed="true"] .cx-opt__sel { background: #1E7A3C; border-color: #1E7A3C; color: #fff; }
+.cx-cfg__op .cx-opt:focus { outline: none; }
+.cx-cfg__op .cx-opt:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
+.cx-cfg__agora { margin: 12px 0 0; font-weight: 700; color: var(--texto2); }
+.cx-cfg__agora b { color: #1E7A3C; }
+@media (max-width: 760px) { .cx-cfg__op .cx-opt { padding-right: 16px; padding-top: 42px; } .cx-opt__sel { top: 12px; transform: none; left: 16px; right: auto; } }
