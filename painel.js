@@ -920,7 +920,8 @@
   const selPed = { on: false, ids: new Set() };
   async function telaPedidos() {
     carregando();
-    const abertos = semMensal(porOrigem(await carregarAbertos()));
+    // Pedidos: também as comandas em aberto só do período escolhido (conta de mensalista fica sempre, pois junta vários dias)
+    const abertos = semMensal(porOrigem(await carregarAbertos())).filter((p) => filtro.periodo === 'tudo' || ehMensal(p) || noPeriodo(p));
     const fechados = semMensal(porOrigem(await carregar(filtro.periodo)));
     C().innerHTML = `<section class="faixa"><div><h1>Pedidos</h1><p id="pedResumo"></p></div>
         <div class="faixa__busca"><label class="busca"><span class="sr">Pesquisar pedido</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" id="buscaPedido" placeholder="${souAdmin ? 'Número, nome, mesa, telefone, bairro ou item' : 'Pedido de hoje, de ontem ou nº completo'}" autocomplete="off" value="${esc(filtro.busca || '')}"><button type="button" class="busca__limpar" id="buscaLimpar" aria-label="Limpar pesquisa" hidden>✕</button></label>
