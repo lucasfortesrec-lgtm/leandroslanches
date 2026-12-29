@@ -1803,7 +1803,7 @@
       document.body.appendChild(fr);
       const d = fr.contentDocument;
       d.open();
-      d.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido ${esc(p.numero)}</title><style>@page{margin:0}html,body{margin:0;padding:0;background:#fff}.comanda p,.comanda .c-sem{break-inside:avoid}${COMANDA_CSS}.comanda{width:min(40mm,100%);margin:0 auto;box-sizing:border-box}</style></head><body><div class="comanda">${viasHtml(p, vias)}</div></body></html>`);
+      d.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido ${esc(p.numero)}</title><style>@page{margin:0}html,body{margin:0;padding:0;background:#fff}.comanda p,.comanda .c-sem{break-inside:avoid}${COMANDA_CSS}.comanda{width:min(40mm,100%);margin:0 auto;box-sizing:border-box;padding:0 3mm 0 1mm}</style></head><body><div class="comanda">${viasHtml(p, vias)}</div></body></html>`);
       d.close();
       setTimeout(() => {
         // A comanda só é removida quando a janela de impressão fecha (afterprint): removê-la antes
