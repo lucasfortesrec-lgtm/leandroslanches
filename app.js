@@ -63,7 +63,9 @@
   const maioExtraValor = () => maioExtraQtd() * MAIO_EXTRA;
   const totalItens = () => E.carrinho.reduce((a, l) => a + precoUnit(l) * l.q, 0);
   // Desconto (só no painel, em pedido fechado na hora): o total já sai com ele descontado
-  const subtotal = () => totalItens() + maioExtraValor();
+  // Valor extra ao acrescentar itens numa comanda (vira um item "EXTRA" na comanda)
+  const extraAcr = () => { if (!ACRESCENTAR) return 0; const el = document.getElementById('acrExtraValor'); const n = parseFloat(String(el ? el.value : '').replace(/\./g, '').replace(',', '.')); return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0; };
+  const subtotal = () => totalItens() + maioExtraValor() + extraAcr();
   // Mesa e mensalista: a conta fica aberta (só no painel); o pagamento e o desconto ficam para o fechamento
   function contaPendura() { return E.modo === 'Mesa' || E.modo === 'Mensalista'; }
   function temDesconto() { return BALCAO && !ACRESCENTAR && !(contaPendura() && !(EDITAR && original && !original.aberto)); }
@@ -385,7 +387,7 @@
       if (i.matches && i.matches(sel)) setTimeout(() => { if (document.activeElement === i) fim(i); }, 0);
     }, true));
   }
-  maquininha('#troco, #desconto, [data-valor], [data-cx-linha], [data-cx-receb]');
+  maquininha('#troco, #desconto, [data-valor], [data-cx-linha], [data-cx-receb], #acrExtraValor');
 
   const CAMPOS = ['nome', 'tel', 'mesa', 'cep', 'rua', 'numero', 'bairro', 'comp', 'ref', 'troco', 'desconto'];
   CAMPOS.forEach((c) => {
@@ -452,9 +454,9 @@
     if (extra) ex.textContent = `+ ${dinheiro(maioExtraValor())} de maionese adicional (${extra} × ${dinheiro(MAIO_EXTRA)})`;
     document.querySelectorAll('#molhosTirar input').forEach((i) => {
       i.checked = !E.semMolhos.includes(i.value);
-      i.closest('.molho').querySelector('[data-estado]').textContent = i.checked ? 'incluso' : 'sem ' + i.value.toLowerCase();
+      i.closest('.molho').querySelector('[data-estado]').textContent = i.checked ? (ACRESCENTAR ? 'vai junto' : 'incluso') : (ACRESCENTAR ? 'toque para incluir' : 'sem ' + i.value.toLowerCase());
     });
-    $('#molhosInclusos').textContent = lanches > 1 ? `Ketchup, mostarda e 1 maionese caseira já vêm em cada um dos ${lanches} lanches.` : 'Ketchup, mostarda e 1 maionese caseira já vêm em cada lanche.';
+    $('#molhosInclusos').textContent = ACRESCENTAR ? '1 maionese caseira já vem em cada lanche. Ketchup e mostarda só vão se marcar.' : lanches > 1 ? `Ketchup, mostarda e 1 maionese caseira já vêm em cada um dos ${lanches} lanches.` : 'Ketchup, mostarda e 1 maionese caseira já vêm em cada lanche.';
   }
   document.querySelectorAll('#molhosTirar input').forEach((i) => i.addEventListener('change', () => {
     E.semMolhos = [...document.querySelectorAll('#molhosTirar input')].filter((x) => !x.checked).map((x) => x.value);
@@ -691,7 +693,7 @@
   // ---------- Envio do pedido ----------
   function faltando() {
     const f = E.form, falta = [], campos = [];
-    if (!E.carrinho.length) falta.push('escolher pelo menos um item');
+    if (!E.carrinho.length && !extraAcr()) falta.push('escolher pelo menos um item');
     if (!BALCAO && !(f.nome || '').trim()) { falta.push('nome'); campos.push('nome'); }
     const nTel = (f.tel || '').replace(/\D/g, '').length;
     if (BALCAO ? (nTel > 0 && nTel < 10) : nTel < 10) { falta.push('telefone'); campos.push('tel'); }
@@ -844,7 +846,8 @@
           adicionais: l.ad.map((i) => ADICIONAIS[i].nome), obs: l.obs || null
         };
       }).concat(maioExtraQtd() ? [{ id: 'maionese_extra', nome: 'Maionese caseira extra', variante: null, qtd: maioExtraQtd(),
-        preco_unit: MAIO_EXTRA, subtotal: maioExtraValor(), completo: true, ingredientes: null, adicionais: [], obs: null }] : []),
+        preco_unit: MAIO_EXTRA, subtotal: maioExtraValor(), completo: true, ingredientes: null, adicionais: [], obs: null }] : []).concat(extraAcr() ? [{ id: 'extra', nome: (document.getElementById('acrExtraNome').value || '').trim().slice(0, 40) || 'EXTRA', variante: null, qtd: 1,
+        preco_unit: extraAcr(), subtotal: extraAcr(), completo: true, ingredientes: null, adicionais: [], obs: null }] : []),
       molhos: maioTotal() ? ['Maionese caseira'].concat(lanchesQtd() ? molhosQuer() : []) : [],
       maionese_qtd: maioTotal(),
       total: Math.round(total() * 100) / 100, pagamento: ps.map((p) => p.forma).join(' + '),
@@ -1080,6 +1083,12 @@
   }
   if (BALCAO && !EDITAR && !ACRESCENTAR) window.parent.postMessage({ tipo: 'balcao-pronto' }, location.origin);
   if (ACRESCENTAR) {
+    // ao acrescentar, nada vem marcado: marca-se só o que for junto
+    E.semMolhos = ['Ketchup', 'Mostarda']; renderMolhos();
+    const dica = document.querySelector('.molhos__dica'); if (dica) dica.textContent = 'Marque só o que for junto com os itens acrescentados.';
+    $('#acrExtra').hidden = false;
+    $('#acrExtraValor').addEventListener('input', (e) => { e.target.value = mascaraDinheiro(e.target.value); mudou(); });
+    $('#acrExtraNome').addEventListener('input', () => mudou());
     document.documentElement.classList.add('modo-acrescentar');
     $('#viasOp legend').textContent = 'Imprimir ao acrescentar';
     window.parent.postMessage({ tipo: 'acrescentar-pronto' }, location.origin);

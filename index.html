@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,600;0,700;0,800;0,900;1,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=101">
+  <link rel="stylesheet" href="style.css?v=102">
 </head>
 <body>
   <header class="topo">
@@ -83,6 +83,10 @@
             </div>
             <p class="molhos__extra" id="maioExtra" hidden></p>
           </fieldset>
+          <div class="acr-extra" id="acrExtra" hidden>
+            <p class="acr-extra__tit">Valor extra <small>(opcional) · entra como um item na comanda</small></p>
+            <div class="acr-extra__campos"><label class="campo">Descrição<input id="acrExtraNome" value="EXTRA" maxlength="40" autocomplete="off"></label><label class="campo">Valor (R$)<input id="acrExtraValor" inputmode="numeric" placeholder="0,00" autocomplete="off"></label></div>
+          </div>
           <div class="carrinho__total"><span>Total</span><strong id="carrinhoTotal">R$ 0,00</strong></div>
         </div>
 
@@ -246,6 +250,6 @@
   <script src="cardapio.js?v=76"></script>
   <script src="cardapio-db.js?v=2"></script>
   <script src="aviso-site.js?v=7"></script>
-  <script>cardapioPronto.then(function () { var s = document.createElement('script'); s.src = 'app.js?v=122'; document.body.appendChild(s); });</script>
+  <script>cardapioPronto.then(function () { var s = document.createElement('script'); s.src = 'app.js?v=123'; document.body.appendChild(s); });</script>
 </body>
 </html>
