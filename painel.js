@@ -2080,13 +2080,14 @@
     liberar();
     if (juntou) {
       const vias = viasEscolhidas.get(p.numero) || []; viasEscolhidas.delete(p.numero);
-      cache = {}; aviso('Pedido lançado na conta de ' + nomeMesa(juntou) + '.');
+      cache = {}; location.hash = '#/pedidos'; aviso('Pedido lançado na conta de ' + nomeMesa(juntou) + '.');
       if (vias.length) setTimeout(() => imprimir(juntou, vias), 600);
       return;
     }
     if (error) viasEscolhidas.delete(p.numero);
     if (error) return aviso('Não foi possível salvar: ' + error.message);
     cache = {};
+    location.hash = '#/pedidos'; // depois de registrar, vai para Pedidos
     aviso(p.aberto ? (ehMensal(p) ? 'Conta de ' + nomeMesa(p) + ' aberta. Ela fica em Pedidos → Mensalistas.' : nomeMesa(p) + ' aberta. Já está no começo do varal.') : 'Pedido #' + p.numero + ' registrado como Balcão.');
   });
 
