@@ -1046,7 +1046,7 @@
     const grupos = new Map();
     (p.itens || []).forEach((it, l) => { const k = it.em || ''; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(Object.assign({}, it, { __l: l })); });
     const mensal = ehMensal(p), avulso = !ehConta(p), quandoG = (iso) => (mensal ? dataBR(iso).slice(0, 5) + ' ' : '') + horaBR(iso);
-    const linhas = (l) => l.map((it) => `<div class="mesa__item"><span>${esc(it.qtd)} ·</span><span>${esc(nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</span><b>${brl(it.subtotal)}</b>${pode('editar') ? `<button type="button" class="mesa__tirar" data-tirar="${it.__l}" title="Tirar 1 da comanda" aria-label="Tirar 1 ${esc(nomeItem(it))} da comanda">×</button>` : ''}</div>`).join('');
+    const linhas = (l) => l.map((it) => `<div class="mesa__item"><span>${esc(it.qtd)} ·</span><span>${esc(nomeItem(it))}${it.adicionais && it.adicionais.length ? `<small>+ ${esc(it.adicionais.join(', '))}</small>` : ''}${personalizacao(it) ? `<small>${esc(personalizacao(it))}</small>` : ''}</span><b>${brl(it.subtotal)}</b>${pode('editar') ? `<button type="button" class="mesa__tirar" data-tirar="${it.__l}" title="Tirar 1 da comanda" aria-label="Tirar 1 ${esc(nomeItem(it))} da comanda"><svg viewBox='0 0 10 10' width='10' height='10' aria-hidden='true'><path d='M2 2l6 6M8 2l-6 6' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/></svg></button>` : ''}</div>`).join('');
     // Pagamento como no caixa: cada forma tocada vira uma linha com o valor (já vem com o que falta pagar)
     const F = { linhas: [], recebido: '', desconto: '', entrega: '', extra: '', extraNome: (p.acrescimo_nome || '').trim() || 'Extra' };
     const taxa = () => lerValor(F.entrega); // taxa de entrega somada à conta (sai na comanda)
@@ -1168,16 +1168,17 @@
       aviso(nomeMesa(p) + (avulso ? ' pago e fechado — ' : ' paga e fechada — ') + brl(contaCheia()), 'pago');
       location.hash = '#/pedidos';
     });
+    const XTIRAR = "<svg viewBox='0 0 10 10' width='10' height='10' aria-hidden='true'><path d='M2 2l6 6M8 2l-6 6' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/></svg>";
     // Tirar item: 1º toque pergunta, 2º toque tira 1 unidade (só o que ainda não foi pago)
     C().querySelectorAll('[data-tirar]').forEach((bt) => bt.addEventListener('click', async () => {
       if (!bt.classList.contains('conf')) {
-        C().querySelectorAll('.mesa__tirar.conf').forEach((x) => { x.classList.remove('conf'); x.textContent = '×'; });
+        C().querySelectorAll('.mesa__tirar.conf').forEach((x) => { x.classList.remove('conf'); x.innerHTML = XTIRAR; });
         bt.classList.add('conf'); bt.textContent = 'Tirar 1?';
-        clearTimeout(bt.__t); bt.__t = setTimeout(() => { bt.classList.remove('conf'); bt.textContent = '×'; }, 4000); return;
+        clearTimeout(bt.__t); bt.__t = setTimeout(() => { bt.classList.remove('conf'); bt.innerHTML = XTIRAR; }, 4000); return;
       }
       clearTimeout(bt.__t); bt.disabled = true; bt.textContent = '…';
       const { error } = await sb.rpc('remover_item_comanda', { p_pedido: p.id, p_linha: Number(bt.dataset.tirar), p_total: n0(p.total) });
-      if (error) { bt.disabled = false; bt.classList.remove('conf'); bt.textContent = '×'; return aviso('Não foi possível tirar: ' + error.message); }
+      if (error) { bt.disabled = false; bt.classList.remove('conf'); bt.innerHTML = XTIRAR; return aviso('Não foi possível tirar: ' + error.message); }
       cache = {}; mesaTela = null; avisoRapido('✓ Item tirado da comanda'); telaPedido(p.id);
     }));
     const ap = $('#mesaApagar');
