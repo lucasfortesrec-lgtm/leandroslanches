@@ -830,6 +830,7 @@
       rua: comEndereco ? limpa(f.rua, 200) : null, numero_end: comEndereco ? limpa(f.numero, 20) : null,
       complemento: comEndereco && !f.semComp ? limpa(f.comp, 120) : null, sem_complemento: !!(comEndereco && f.semComp && (f.rua || '').trim()),
       bairro: comEndereco ? limpa(f.bairro, 120) : null, referencia: comEndereco ? limpa(f.ref, 200) : null,
+      cep: comEndereco && /^\d{5}-?\d{3}$/.test((f.cep || '').trim()) ? f.cep.trim() : null,
       itens: E.carrinho.map((l) => {
         const it = ITENS[l.id];
         if (l.reg) return Object.assign({}, l.reg, { qtd: l.q, subtotal: precoUnit(l) * l.q });
@@ -875,7 +876,7 @@
     E.modo = ['Entrega', 'Mesa', 'Mensalista'].includes(p.recebimento) ? p.recebimento : 'Retirada';
     const txt = (v) => (v == null ? '' : String(v)), val = (v) => Number(v).toFixed(2).replace('.', ',');
     E.form = { desconto: Number(p.desconto) > 0 ? val(p.desconto) : '', nome: p.cliente_nome === 'NÃO INFORMADO' ? '' : txt(p.cliente_nome), tel: p.cliente_tel ? mascaraTel(p.cliente_tel) : '', mesa: txt(p.mesa),
-      rua: txt(p.rua), numero: txt(p.numero_end), bairro: txt(p.bairro), comp: txt(p.complemento), ref: txt(p.referencia), semComp: !!p.sem_complemento };
+      cep: txt(p.cep), rua: txt(p.rua), numero: txt(p.numero_end), bairro: txt(p.bairro), comp: txt(p.complemento), ref: txt(p.referencia), semComp: !!p.sem_complemento };
     const fs = ORDEM_PAG.filter((f) => String(p.pagamento || '').split(' + ').includes(f));
     if (fs.length > 1) {
       E.dividir = true; E.pags = fs;
@@ -893,9 +894,9 @@
   // Pedido feito de dentro de um cliente no painel: já vem com os dados dele (o carrinho fica como está)
   function preencherCliente(c) {
     const txt = (v) => (v == null ? '' : String(v));
-    Object.assign(E.form, { nome: txt(c.nome), tel: c.tel ? mascaraTel(c.tel) : '', rua: txt(c.rua), numero: txt(c.numero_end), bairro: txt(c.bairro), comp: txt(c.complemento), ref: txt(c.referencia), semComp: !!c.sem_complemento });
+    Object.assign(E.form, { nome: txt(c.nome), tel: c.tel ? mascaraTel(c.tel) : '', cep: txt(c.cep), rua: txt(c.rua), numero: txt(c.numero_end), bairro: txt(c.bairro), comp: txt(c.complemento), ref: txt(c.referencia), semComp: !!c.sem_complemento });
     if (c.recebimento) E.modo = c.recebimento;
-    ['nome', 'tel', 'rua', 'numero', 'bairro', 'comp', 'ref'].forEach((k) => { const el = $('#' + k); if (el) el.value = E.form[k] || ''; });
+    ['nome', 'tel', 'cep', 'rua', 'numero', 'bairro', 'comp', 'ref'].forEach((k) => { const el = $('#' + k); if (el) el.value = E.form[k] || ''; });
     renderSemComp(); mudou();
   }
   // Balcão: o pedido é registrado pelo Painel (sem WhatsApp)

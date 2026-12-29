@@ -720,7 +720,7 @@
       <a class="ped__voltar" href="#/clientes">← Clientes</a>
       <div class="card card--preto" style="background:#141414;color:#FFF;display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px;align-items:center">
         <div><h1 style="margin:0;font-size:26px">${esc(c.nome || 'Sem nome')}</h1>
-          <p style="margin:4px 0 0;color:#D6D6D6">${c.tel === 'sem-telefone' ? 'Pedidos sem nome e sem telefone' : semTel(c.tel) ? 'Sem telefone' : esc(telFmt(c.tel))}${e ? ' · ' + esc(endereco(e)) : ''}</p>
+          <p style="margin:4px 0 0;color:#D6D6D6">${c.tel === 'sem-telefone' ? 'Pedidos sem nome e sem telefone' : semTel(c.tel) ? 'Sem telefone' : esc(telFmt(c.tel))}${e ? ' · ' + esc(endereco(e)) + (e.cep ? ' · CEP ' + esc(e.cep) : '') : ''}</p>
           <p style="margin:4px 0 0;color:#FFAA01;font-size:13px">${souAdmin ? 'Cliente desde ' + dataBR(c.primeiro) : 'Pedidos de hoje'}</p></div>
         <div class="pilulas">${c.tel !== 'sem-telefone' ? `<a class="btn btn--amarelo" data-perm="balcao" href="#/balcao/${encodeURIComponent(c.tel)}">${IC.mais}Fazer pedido</a>` : ''}${pode('clientesEditar') && c.tel !== 'sem-telefone' ? '<button type="button" class="btn" id="cliEditar">Editar</button><button type="button" class="btn" id="cliJuntar">Juntar com outro cliente</button>' : ''}${e ? `<a class="btn btn--mapa" href="${esc(mapa(e))}" target="_blank" rel="noopener">Ver no mapa</a>` : ''}${semTel(c.tel) ? '' : `<a class="btn btn--whats" href="https://wa.me/55${c.tel}" target="_blank" rel="noopener">Chamar no WhatsApp</a>`}</div>
       </div>
@@ -830,7 +830,7 @@
         </div>
         <p class="cli-modal__sub">Endereço <small>(fica como o endereço atual do cliente)</small></p>
         <div class="cli-modal__grade">
-          <label class="campo">CEP <small>(preenche a rua e o bairro sozinho)</small><input id="cliCep" inputmode="numeric" maxlength="9" placeholder="00000-000" autocomplete="off"></label>
+          <label class="campo">CEP <small>(preenche a rua e o bairro sozinho)</small><input id="cliCep" inputmode="numeric" maxlength="9" placeholder="00000-000" autocomplete="off" value="${esc(e.cep || '')}"></label>
           <p class="cli-modal__cep" id="cliCepInfo" aria-live="polite"></p>
           ${campo('cliRua', 'Rua', e.rua, 'maxlength="200"')}
           ${campo('cliNum', 'Número', e.numero_end, 'maxlength="20"')}
@@ -878,7 +878,8 @@
         let r = await sb.from('pedidos').update({ cliente_nome: limpa('cliNome', 120) || 'NÃO INFORMADO', cliente_tel: tel || null }).in('id', ids);
         if (r.error) throw r.error;
         const alvo = (c.ultimoEnd || ult).id; // o endereço atual vem do pedido mais recente com endereço
-        r = await sb.from('pedidos').update({ rua: limpa('cliRua', 200), numero_end: limpa('cliNum', 20), complemento: limpa('cliComp', 120), sem_complemento: !limpa('cliComp', 120) && !!limpa('cliRua', 200), bairro: limpa('cliBairro', 120), referencia: limpa('cliRef', 200) }).eq('id', alvo);
+        const cepV = ($('#cliCep').value || '').trim();
+        r = await sb.from('pedidos').update({ cep: /^\d{5}-?\d{3}$/.test(cepV) ? cepV : null, rua: limpa('cliRua', 200), numero_end: limpa('cliNum', 20), complemento: limpa('cliComp', 120), sem_complemento: !limpa('cliComp', 120) && !!limpa('cliRua', 200), bairro: limpa('cliBairro', 120), referencia: limpa('cliRef', 200) }).eq('id', alvo);
         if (r.error) throw r.error;
       } catch (e2) { b.disabled = false; b.textContent = 'Salvar alterações'; return erro('Não foi possível salvar: ' + (e2.message || e2)); }
       cache = {}; fechar(); aviso('Cliente atualizado.');
@@ -1515,7 +1516,7 @@
           <div class="card pc"><p class="pc__rot">${p.recebimento === 'Entrega' ? 'Endereço de entrega' : 'Recebimento'}</p>
             <p class="pc__receb">${p.recebimento === 'Entrega' ? IC.moto : p.recebimento === 'Mesa' ? IC.mesa : IC.sacola}<span>${esc(recebTxt(p))}</span></p>
             ${p.rua ? `<p class="pc__nome pc__nome--end">${esc(p.rua)}${p.numero_end ? ', ' + esc(p.numero_end) : ''}</p>
-              <dl class="pc__dados">${p.complemento || p.sem_complemento ? `<div><dt>Complemento</dt><dd>${p.complemento ? esc(p.complemento) : 'Sem complemento'}</dd></div>` : ''}${p.bairro ? `<div><dt>Bairro</dt><dd>${esc(p.bairro)}</dd></div>` : ''}${p.referencia ? `<div><dt>Referência</dt><dd>${esc(p.referencia)}</dd></div>` : ''}</dl>
+              <dl class="pc__dados">${p.complemento || p.sem_complemento ? `<div><dt>Complemento</dt><dd>${p.complemento ? esc(p.complemento) : 'Sem complemento'}</dd></div>` : ''}${p.bairro ? `<div><dt>Bairro</dt><dd>${esc(p.bairro)}</dd></div>` : ''}${p.cep ? `<div><dt>CEP</dt><dd>${esc(p.cep)}</dd></div>` : ''}${p.referencia ? `<div><dt>Referência</dt><dd>${esc(p.referencia)}</dd></div>` : ''}</dl>
               <div class="pc__acoes"><a class="btn btn--mapa" href="${esc(mapa(p))}" target="_blank" rel="noopener">${IC.pino}Ver no mapa</a><button type="button" class="btn" id="pcCopiar">${IC.copiar}Copiar endereço</button></div>` : (p.recebimento === 'Entrega' ? '<p class="pc__info pc__info--vazio">Sem endereço</p>' : '')}
           </div>
         </div></div>`;
@@ -1529,7 +1530,7 @@
     });
     const cp = $('#pcCopiar');
     if (cp) cp.addEventListener('click', async () => {
-      const t = [`${p.rua || ''}${p.numero_end ? ', ' + p.numero_end : ''}`, p.complemento, p.bairro, p.referencia ? 'Ref.: ' + p.referencia : ''].filter(Boolean).join(' - ');
+      const t = [`${p.rua || ''}${p.numero_end ? ', ' + p.numero_end : ''}`, p.complemento, p.bairro, p.cep ? 'CEP ' + p.cep : '', p.referencia ? 'Ref.: ' + p.referencia : ''].filter(Boolean).join(' - ');
       try { await navigator.clipboard.writeText(t); avisoRapido('✓ Endereço copiado'); } catch (e) { avisoRapido('Não foi possível copiar'); }
     });
     C().querySelectorAll('[data-via]').forEach((b) => b.addEventListener('click', () => imprimir(p, b.dataset.via === 'todas' ? VIAS : [b.dataset.via], b.dataset.via !== 'todas')));
@@ -1803,7 +1804,7 @@
       document.body.appendChild(fr);
       const d = fr.contentDocument;
       d.open();
-      d.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido ${esc(p.numero)}</title><style>@page{margin:0}html,body{margin:0;padding:0;background:#fff}.comanda p,.comanda .c-sem{break-inside:avoid}${COMANDA_CSS}.comanda{width:min(44mm,100%);margin:0 auto;box-sizing:border-box;padding:0 2.5mm 0 1mm}</style></head><body><div class="comanda">${viasHtml(p, vias)}</div></body></html>`);
+      d.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido ${esc(p.numero)}</title><style>@page{margin:0}html,body{margin:0;padding:0;background:#fff}.comanda p,.comanda .c-sem{break-inside:avoid}${COMANDA_CSS}.comanda{width:min(44mm,100%);margin:0 auto;box-sizing:border-box;padding:0 2.5mm 12mm 1mm}</style></head><body><div class="comanda">${viasHtml(p, vias)}</div></body></html>`);
       d.close();
       setTimeout(() => {
         // A comanda só é removida quando a janela de impressão fecha (afterprint): removê-la antes
@@ -1990,7 +1991,7 @@
       if (c) {
         const e = c.ultimoEnd, ult = c.pedidos[c.pedidos.length - 1] || {};
         balcaoCli = { nome: c.nome || '', tel: semTel(c.tel) ? '' : c.tel, recebimento: ult.recebimento === 'Entrega' && e ? 'Entrega' : ult.recebimento === 'Retirada' ? 'Retirada' : '',
-          rua: e ? e.rua : '', numero_end: e ? e.numero_end : '', bairro: e ? e.bairro : '', complemento: e ? e.complemento : '', sem_complemento: e ? !!e.sem_complemento : false, referencia: e ? e.referencia : '' };
+          cep: e ? e.cep || '' : '', rua: e ? e.rua : '', numero_end: e ? e.numero_end : '', bairro: e ? e.bairro : '', complemento: e ? e.complemento : '', sem_complemento: e ? !!e.sem_complemento : false, referencia: e ? e.referencia : '' };
       }
     }
     C().innerHTML = (balcaoCli ? `<div class="editando"><span>Pedido para <b>${esc(balcaoCli.nome || 'cliente')}</b>${balcaoCli.tel ? ' · ' + esc(telFmt(balcaoCli.tel)) : ''}</span><a class="btn btn--peq" href="#/cliente/${encodeURIComponent(tel)}">Voltar ao cliente</a></div>` : '')
