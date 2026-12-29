@@ -1219,3 +1219,7 @@ tr.tr--link a { color: inherit; text-decoration: none; }
 .mesa__tirar:hover { opacity: 1; }
 .mesa__tirar.conf { width: auto; padding: 0 8px; background: #C8362B; color: #fff; font-size: 12px; opacity: 1; }
 .mesa__tirar:disabled { opacity: .5; cursor: default; }
+/* Nome do cliente nas comandas: maior e em negrito */
+.cmd .cmd__quem { align-items: baseline; }
+.cmd .cmd__quem span:first-child { font-size: 16px; font-weight: 900; color: var(--preto); }
+.cmd .cmd__quem span:first-child a { color: inherit; }
