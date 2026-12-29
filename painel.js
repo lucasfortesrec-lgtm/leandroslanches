@@ -1823,6 +1823,7 @@
 
   // ---------- Impressora USB escolhida no próprio painel (WebUSB, sem janela do Chrome) ----------
   let usbDev = null, usbOut = null;
+  const USB_USADA_KEY = 'll_usb_usada'; // este computador já imprimiu por uma térmica USB
   const temUSB = () => !!(navigator.usb && window.isSecureContext);
   async function abrirUSB(dev) {
     if (!dev.opened) await dev.open();
@@ -1844,6 +1845,7 @@
     $('#impEscolher').textContent = usbDev ? 'Trocar impressora' : 'Selecionar impressora';
     $('#btnImpTxt').textContent = usbDev ? 'Impressora pronta' : 'Impressora';
     $('#btnImp').classList.toggle('pronta', !!usbDev);
+    if (usbDev) { try { localStorage.setItem(USB_USADA_KEY, '1'); } catch (e) { /* */ } }
     renderAuto();
   }
   async function escolherImpressora() {
@@ -1967,6 +1969,11 @@
     const on = autoLigada();
     $('#autoImp').checked = on;
     $('#autoImpDica').hidden = !on || !!usbDev;
+    // Alerta no topo: impressão automática ligada, este computador usa térmica USB e ela não está pronta
+    let usada = false; try { usada = localStorage.getItem(USB_USADA_KEY) === '1'; } catch (e) { /* */ }
+    const alerta = on && usada && temUSB() && !usbDev;
+    $('#btnImp').classList.toggle('alerta', alerta);
+    $('#btnImpTxt').textContent = alerta ? 'Impressora desconectada' : (usbDev ? 'Impressora pronta' : 'Impressora');
   }
   $('#autoImp').addEventListener('change', (e) => {
     try { localStorage.setItem(AUTO_KEY, e.target.checked ? '1' : '0'); } catch (er) { /* */ }
