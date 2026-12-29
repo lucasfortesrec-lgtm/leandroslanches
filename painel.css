@@ -1240,3 +1240,6 @@ tr.tr--link a { color: inherit; text-decoration: none; }
 .cfg-aviso, .cfg-site, .cfg-aviso__lados > *, .cfg-aviso__janela { min-width: 0; }
 .cfg-aviso, .cfg-site { grid-template-columns: minmax(0, 1fr); }
 .cfg-aviso__tema img { max-width: 100%; height: auto; }
+.cfg-aviso__opcoes, .cfg-aviso__janela { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.cfg-aviso__tema img { width: 100%; }
+@media (max-width: 760px) { .card, .card * { grid-auto-columns: minmax(0, 1fr); } }
