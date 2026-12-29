@@ -262,6 +262,7 @@
     ['Pedidos', 'zerar', 'Zerar pagamentos', 'Zerar os pagamentos por consumo de uma comanda', false],
     ['Pedidos', 'cancelar', 'Cancelar pedidos', 'Cancelar mesa, conta ou pedido (apaga o pedido)', false],
     ['Pedidos', 'excluirVarios', 'Excluir vários pedidos', 'Botão "Excluir pedidos" para apagar vários de uma vez', false],
+    ['Pedidos', 'caixa', 'Caixa', 'Abrir, acompanhar e fechar o caixa (sangria e reforço)', true],
     ['Pedidos', 'resumo', 'Resumo da noite', 'Imprimir o resumo (os valores continuam pedindo a senha de dados sensíveis)', false],
     ['Clientes', 'clientesEditar', 'Editar e juntar clientes', 'Editar dados, juntar repetidos e excluir clientes', false]
   ];
@@ -2550,6 +2551,15 @@
       ${htmlAviso(AV, LS)}
 `;
     ligarAviso(AV, avRow); ligarSite(LS);
+    { const cfgCx = await sb.from('config_painel').select('caixa_modo_comum').maybeSingle(); let modoCx = (cfgCx.data && cfgCx.data.caixa_modo_comum) || 'geral';
+      const marcar = () => C().querySelectorAll('[data-cxmodo]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cxmodo === modoCx)));
+      marcar();
+      C().querySelectorAll('[data-cxmodo]').forEach((b) => b.addEventListener('click', async () => {
+        if (b.dataset.cxmodo === modoCx) return;
+        const { data, error } = await sb.from('config_painel').update({ caixa_modo_comum: b.dataset.cxmodo }).eq('id', true).select('caixa_modo_comum');
+        if (error || !data || !data.length) return aviso('Não foi possível salvar. Tente de novo.');
+        modoCx = b.dataset.cxmodo; marcar(); avisoRapido(modoCx === 'geral' ? '✓ Usuário comum: caixa da noite' : '✓ Usuário comum: caixa por pessoa');
+      })); }
   }
   // ---------- Usuários do painel (só administradores) ----------
   async function fnUsuarios(corpo) {
@@ -2579,6 +2589,8 @@
       <div class="card cfg-cardapio"><div><h2>Cardápio</h2><p>Mude nomes, descrições, preços, opções e fotos dos itens, esconda o que acabou ou crie itens novos. As mudanças aparecem no site ao publicar.</p></div>
         <a class="btn btn--amarelo" href="#/cardapio">${svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>')}Editar cardápio</a></div>
       ${htmlAviso(AV, LS)}
+      <div class="card cx-cfg"><h2>Caixa do usuário comum</h2><p class="cx-d">Como o usuário comum abre o caixa. O administrador escolhe na hora de abrir.</p>
+        <div class="cx-cfg__op"><button type="button" class="cx-opt" data-cxmodo="geral"><b>Caixa da noite</b><small>Um caixa só para o food truck inteiro.</small></button><button type="button" class="cx-opt" data-cxmodo="pessoal"><b>Caixa por pessoa</b><small>Cada usuário abre e fecha o seu.</small></button></div></div>
       <form class="card perms" id="formPerms">
         <h2>O que o usuário comum pode ver e fazer</h2>
         <label class="campo perms__quem">Valem para
@@ -2788,12 +2800,254 @@
   let rotularPend = false;
   new MutationObserver(() => { if (rotularPend) return; rotularPend = true; requestAnimationFrame(() => { rotularPend = false; rotular(); }); }).observe($('#conteudo'), { childList: true, subtree: true });
 
+  // ---------- Caixa: abrir, acompanhar (sangria e reforço) e fechar ----------
+  const NOTAS = [200, 100, 50, 20, 10, 5, 2];
+  const diaCx = (iso) => new Date(iso).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' });
+  const horaCx = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const quemCx = (e) => esc(String(e || '').split('@')[0] || '—');
+  const partesPed = (p) => (Array.isArray(p.pagamentos) && p.pagamentos.length ? p.pagamentos : [{ forma: p.pagamento || 'Sem forma', valor: p.total }]);
+  const meuId = () => (sessao && sessao.user ? sessao.user.id : null);
+  // caixa em que entra o que eu recebo: o meu (pessoal) aberto, senão o da noite
+  const caixaMeu = (abertos) => abertos.find((c) => c.tipo === 'pessoal' && c.dono === meuId()) || abertos.find((c) => c.tipo === 'geral') || null;
+  const nomeCx = (c) => (c.tipo === 'geral' ? 'Caixa da noite' : 'Caixa de ' + quemCx(c.dono_email));
+
+  function contadorNotas(id) {
+    return `<details class="cx-notas" id="${id}"><summary>Contar por notas</summary>
+      <div class="cx-ngrid">${NOTAS.map((n) => `<label><span>R$ ${n}</span><input type="number" min="0" step="1" inputmode="numeric" data-nota="${n}" placeholder="0"></label>`).join('')}<label><span>Moedas (R$)</span><input data-dinheiro data-moedas inputmode="numeric" placeholder="0,00"></label></div>
+      <p class="cx-nsoma">Soma das notas: <b data-soma>R$ 0,00</b> <button type="button" class="btn btn--preto btn--peq" data-usar>Usar este valor</button></p></details>`;
+  }
+  function ligarNotas(box, alvo) {
+    if (!box) return;
+    const soma = () => r2([...box.querySelectorAll('[data-nota]')].reduce((s, i) => s + Math.max(0, Math.floor(n0(i.value))) * n0(i.dataset.nota), 0) + lerValor(box.querySelector('[data-moedas]').value));
+    const notas = () => { const o = {}; box.querySelectorAll('[data-nota]').forEach((i) => { const q = Math.floor(n0(i.value)); if (q > 0) o[i.dataset.nota] = q; }); const m = lerValor(box.querySelector('[data-moedas]').value); if (m > 0) o.moedas = m; return o; };
+    box.addEventListener('input', () => { box.querySelector('[data-soma]').textContent = brl(soma()); });
+    box.querySelector('[data-usar]').addEventListener('click', () => { alvo.value = mascaraDinheiro(String(Math.round(soma() * 100))); alvo.__notas = notas(); alvo.dispatchEvent(new Event('input', { bubbles: true })); avisoRapido('✓ Valor das notas usado'); });
+  }
+
+  async function telaCaixa(idVer) {
+    carregando();
+    const [ab, cfg] = await Promise.all([
+      sb.from('caixas').select('*').is('fechado_em', null).order('aberto_em'),
+      sb.from('config_painel').select('caixa_modo_comum').maybeSingle()]);
+    if (ab.error) throw ab.error;
+    const abertos = ab.data || [], modoComum = (cfg.data && cfg.data.caixa_modo_comum) || 'geral';
+    let c = idVer ? abertos.find((x) => x.id === idVer) : caixaMeu(abertos);
+    if (idVer && !c) { const r = await sb.from('caixas').select('*').eq('id', idVer).maybeSingle(); c = r.data; }
+    if (!c || (!c.fechado_em && c.tipo === 'pessoal' && c.dono !== meuId() && !souAdmin && !idVer)) return telaAbrirCaixa(abertos, modoComum);
+    if (c.fechado_em) return telaCaixaFechado(c);
+    return telaCaixaAberto(c, abertos);
+  }
+
+  async function telaAbrirCaixa(abertos, modoComum) {
+    const ult = await sb.from('caixas').select('fundo, aberto_em').not('fechado_em', 'is', null).order('aberto_em', { ascending: false }).limit(1);
+    const ontem = (ult.data || [])[0];
+    const outros = abertos.filter((x) => x !== caixaMeu(abertos));
+    C().innerHTML = `<section class="faixa"><div><h1>Caixa</h1><p>${esc(diaCx(new Date().toISOString()))} · <span class="cx-pill cx-pill--fe">● Caixa fechado</span></p></div></section>
+      <form class="card cx-abrir" id="cxAbrir"><h2>Abrir o caixa${souAdmin ? '' : modoComum === 'pessoal' ? ' (só o seu)' : ' da noite'}</h2><p class="cx-d">Confira o dinheiro que já está na gaveta para o troco.</p>
+        <label class="cx-campo">Fundo de troco<input id="cxFundo" data-dinheiro inputmode="numeric" value="${ontem ? mascaraDinheiro(String(Math.round(n0(ontem.fundo) * 100))) : ''}" placeholder="0,00" required></label>
+        ${ontem ? `<button type="button" class="cx-ontem" id="cxOntem">↺ Usar o mesmo de ontem · ${brl(ontem.fundo)} <small>abriu ${esc(diaCx(ontem.aberto_em))}</small></button>` : ''}
+        ${contadorNotas('cxNotasAbrir')}
+        <div class="cx-btns"><button class="btn btn--amarelo cx-btn-grande">Abrir caixa</button></div>
+        <p class="cx-d" style="margin:12px 0 0">Quem abre: ${esc(sessao.user.email)}</p></form>
+      ${outros.length ? `<div class="card cx-abrir"><h2>Outros caixas abertos</h2>${outros.map((x) => `<a class="cx-mov" href="#/caixa/${x.id}"><span>${nomeCx(x)}<small>aberto ${horaCx(x.aberto_em)}</small></span><b>Ver →</b></a>`).join('')}</div>` : ''}`;
+    const f = $('#cxFundo');
+    ligarNotas($('#cxNotasAbrir'), f);
+    const o = $('#cxOntem'); if (o) o.addEventListener('click', () => { f.value = mascaraDinheiro(String(Math.round(n0(ontem.fundo) * 100))); f.__notas = null; avisoRapido('✓ Fundo de ontem'); });
+    $('#cxAbrir').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      let tipo = null;
+      if (souAdmin) { tipo = await escolherTipoCaixa(); if (!tipo) return; }
+      const bt = e.target.querySelector('button.btn--amarelo'); bt.disabled = true;
+      const { error } = await sb.rpc('caixa_abrir', { p_tipo: tipo, p_fundo: lerValor(f.value), p_notas: f.__notas || null });
+      bt.disabled = false;
+      if (error) return aviso('Não foi possível abrir: ' + error.message);
+      avisoRapido('✓ Caixa aberto'); avisoCaixa(true); telaCaixa();
+    });
+  }
+
+  function escolherTipoCaixa() {
+    return new Promise((ok) => {
+      const fundo = document.createElement('div');
+      fundo.className = 'trava';
+      fundo.innerHTML = `<div class="trava__card cx-tipo" role="dialog" aria-modal="true"><button type="button" class="trava__x" aria-label="Fechar">✕</button>
+        <h2>Qual caixa abrir?</h2>
+        <button type="button" class="cx-opt" data-t="geral"><b>Caixa da noite</b><small>Um caixa para o food truck inteiro: tudo que for recebido entra nele.</small></button>
+        <button type="button" class="cx-opt" data-t="pessoal"><b>Só o meu caixa</b><small>Entra só o que você receber. Os outros continuam no caixa deles ou no da noite.</small></button></div>`;
+      document.body.appendChild(fundo);
+      const sair = (v) => { fundo.remove(); ok(v); };
+      fundo.querySelector('.trava__x').addEventListener('click', () => sair(null));
+      fundo.addEventListener('click', (e) => { if (e.target === fundo) sair(null); });
+      fundo.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => sair(b.dataset.t)));
+    });
+  }
+
+  async function dadosCaixa(c) {
+    const [ps, mv, abertas] = await Promise.all([
+      sb.from('pedidos').select('id, total, pagamento, pagamentos').eq('caixa_id', c.id),
+      sb.from('caixa_movimentos').select('*').eq('caixa_id', c.id).is('removido_em', null).order('criado_em'),
+      sb.from('pedidos').select('id, numero, mesa, recebimento, total, cliente_nome', { count: 'exact' }).eq('aberto', true).gte('criado_em', new Date(Date.now() - 36e5 * 36).toISOString())]);
+    const peds = ps.data || [], movs = mv.data || [];
+    const forma = {}; FORMAS.forEach((k) => { forma[k] = { n: 0, v: 0 }; });
+    peds.forEach((p) => partesPed(p).forEach((x) => { const k = x.forma || 'Sem forma'; if (!forma[k]) forma[k] = { n: 0, v: 0 }; forma[k].n += 1; forma[k].v = r2(forma[k].v + n0(x.valor)); }));
+    const sang = r2(movs.filter((m) => m.tipo === 'sangria').reduce((s, m) => s + n0(m.valor), 0));
+    const ref = r2(movs.filter((m) => m.tipo === 'reforco').reduce((s, m) => s + n0(m.valor), 0));
+    const gaveta = r2(n0(c.fundo) + forma.Dinheiro.v + ref - sang);
+    const total = r2(peds.reduce((s, p) => s + n0(p.total), 0));
+    return { peds, movs, forma, sang, ref, gaveta, total, abertas: abertas.data || [] };
+  }
+
+  async function telaCaixaAberto(c, abertos) {
+    const d = await dadosCaixa(c);
+    const meu = c.tipo === 'geral' || c.dono === meuId() || souAdmin;
+    const outros = abertos.filter((x) => x.id !== c.id);
+    C().innerHTML = `<section class="faixa"><div><h1>${c.tipo === 'geral' ? 'Caixa' : esc(nomeCx(c))}</h1><p>Aberto às ${horaCx(c.aberto_em)} por ${quemCx(c.aberto_por_email)} · <span class="cx-pill cx-pill--ab">● ${c.tipo === 'geral' ? 'Caixa da noite aberto' : 'Caixa pessoal aberto'}</span></p></div>
+        ${meu && pode('caixa') ? `<div class="pilulas"><button type="button" class="btn btn--preto" data-mov="sangria">− Sangria</button><button type="button" class="btn btn--preto" data-mov="reforco">+ Reforço</button><button type="button" class="btn btn--amarelo btn--na-faixa" id="cxFechar">Fechar caixa</button></div>` : ''}</section>
+      <div class="cx-g"><div class="cx-k cx-k--dest"><small>Deve ter na gaveta</small><b>${brl(d.gaveta)}</b></div><div class="cx-k"><small>Vendido neste caixa</small><b>${brl(d.total)}</b></div><div class="cx-k"><small>Pedidos pagos</small><b>${d.peds.length}</b></div><a class="cx-k" href="#/pedidos"><small>Comandas abertas</small><b>${d.abertas.length}</b></a></div>
+      <div class="cx-dois"><div class="card"><h2>Por forma de pagamento</h2><table class="cx-tab"><tr><th>Forma</th><th>Pagamentos</th><th>Total</th></tr>
+        ${Object.entries(d.forma).map(([k, x]) => `<tr><td>${esc(k)}</td><td>${x.n}</td><td>${brl(x.v)}</td></tr>`).join('')}</table>
+        <p class="cx-d" style="margin:14px 0 0">Gaveta: fundo ${brl(c.fundo)} + dinheiro ${brl(d.forma.Dinheiro.v)}${d.ref ? ' + reforços ' + brl(d.ref) : ''}${d.sang ? ' − sangrias ' + brl(d.sang) : ''}</p></div>
+        <div class="card"><h2>Movimentos da gaveta</h2>
+          <div class="cx-mov"><span>Abertura · fundo de troco<small>${horaCx(c.aberto_em)} · ${quemCx(c.aberto_por_email)}</small></span><b>${brl(c.fundo)}</b></div>
+          ${d.movs.map((m) => `<div class="cx-mov"><span>${m.tipo === 'sangria' ? 'Sangria' : 'Reforço'}${m.motivo ? ' · ' + esc(m.motivo) : ''}<small>${horaCx(m.criado_em)} · ${quemCx(m.criado_por_email)}</small></span><span class="cx-mov__v"><b class="${m.tipo === 'sangria' ? 'cx-falta' : 'cx-ok'}">${m.tipo === 'sangria' ? '−' : '+'} ${brl(m.valor)}</b>${meu && (souAdmin || m.criado_por_email === sessao.user.email) ? `<button type="button" class="cx-x" data-tirarmov="${m.id}" title="Apagar este movimento" aria-label="Apagar este movimento">×</button>` : ''}</span></div>`).join('')}
+          ${d.movs.length ? '' : '<p class="cx-d" style="margin:10px 0 0">Nenhuma sangria ou reforço ainda.</p>'}</div></div>
+      ${outros.length ? `<div class="card" style="margin-top:18px"><h2>Outros caixas abertos</h2>${outros.map((x) => `<a class="cx-mov" href="#/caixa/${x.id}"><span>${nomeCx(x)}<small>aberto ${horaCx(x.aberto_em)}</small></span><b>Ver →</b></a>`).join('')}</div>` : ''}
+      ${souAdmin ? '<p style="margin-top:18px"><a class="btn" href="#/caixas">Histórico de caixas</a></p>' : ''}`;
+    C().querySelectorAll('[data-mov]').forEach((b) => b.addEventListener('click', () => movimentoCaixa(c, b.dataset.mov)));
+    C().querySelectorAll('[data-tirarmov]').forEach((b) => b.addEventListener('click', async () => {
+      if (!b.classList.contains('conf')) { b.classList.add('conf'); b.textContent = 'Apagar?'; b.__t = setTimeout(() => { b.classList.remove('conf'); b.textContent = '×'; }, 4000); return; }
+      clearTimeout(b.__t); b.disabled = true;
+      const { error } = await sb.rpc('caixa_remover_movimento', { p_mov: b.dataset.tirarmov });
+      if (error) { b.disabled = false; return aviso('Não foi possível apagar: ' + error.message); }
+      avisoRapido('✓ Movimento apagado'); telaCaixa(c.id === (caixaMeu(abertos) || {}).id ? undefined : c.id);
+    }));
+    const fc = $('#cxFechar'); if (fc) fc.addEventListener('click', () => telaFecharCaixa(c, d));
+  }
+
+  function movimentoCaixa(c, tipo) {
+    const fundo = document.createElement('div');
+    fundo.className = 'trava';
+    fundo.innerHTML = `<form class="trava__card cx-tipo" role="dialog" aria-modal="true"><button type="button" class="trava__x" aria-label="Fechar">✕</button>
+      <h2>${tipo === 'sangria' ? 'Sangria · tirar dinheiro da gaveta' : 'Reforço · colocar troco na gaveta'}</h2>
+      <label class="cx-campo">Valor<input data-dinheiro inputmode="numeric" placeholder="0,00" required id="cxMovV"></label>
+      <label class="cx-campo">Motivo<input id="cxMovM" maxlength="120" placeholder="${tipo === 'sangria' ? 'Ex.: levado para o cofre' : 'Ex.: trocado do mercado'}"></label>
+      <button class="btn btn--amarelo cx-btn-grande">${tipo === 'sangria' ? 'Registrar sangria' : 'Registrar reforço'}</button></form>`;
+    document.body.appendChild(fundo);
+    const sair = () => fundo.remove();
+    fundo.querySelector('.trava__x').addEventListener('click', sair);
+    setTimeout(() => $('#cxMovV').focus(), 50);
+    fundo.querySelector('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = lerValor($('#cxMovV').value); if (!(v > 0)) return aviso('Digite o valor.');
+      const { error } = await sb.rpc('caixa_movimento', { p_caixa: c.id, p_tipo: tipo, p_valor: v, p_motivo: $('#cxMovM').value });
+      if (error) return aviso('Não foi possível registrar: ' + error.message);
+      sair(); avisoRapido(tipo === 'sangria' ? '✓ Sangria registrada' : '✓ Reforço registrado'); telaCaixa(location.hash.split('/')[2]);
+    });
+  }
+
+  function telaFecharCaixa(c, d) {
+    const sis = { Dinheiro: d.gaveta }; FORMAS.filter((k) => k !== 'Dinheiro').forEach((k) => { sis[k] = d.forma[k].v; });
+    const ordem = ['Dinheiro'].concat(FORMAS.filter((k) => k !== 'Dinheiro'));
+    C().innerHTML = `<section class="faixa"><div><a class="ped__voltar" href="#/caixa${c.id === undefined ? '' : ''}" id="cxVoltar">← Caixa</a><h1>Fechar caixa</h1><p>Aberto às ${horaCx(c.aberto_em)} · agora ${horaCx(new Date().toISOString())}</p></div></section>
+      <form class="card cx-fechar" id="cxFecharF">${d.abertas.length ? `<div class="cx-alerta">⚠ Ainda ${d.abertas.length === 1 ? 'há 1 comanda aberta' : 'há ' + d.abertas.length + ' comandas abertas'}: ${d.abertas.slice(0, 4).map((p) => esc(p.recebimento === 'Mesa' && p.mesa ? 'Mesa ' + p.mesa : p.cliente_nome || '#' + p.numero) + ' · ' + brl(p.total)).join(', ')}${d.abertas.length > 4 ? '…' : ''}. O que for recebido depois entra no próximo caixa aberto.</div>` : ''}
+        <h2>Conferência</h2><p class="cx-d">Conte a gaveta e confira o app do banco e a maquininha.</p>
+        <table class="cx-tab"><tr><th>Forma</th><th class="cx-col">Sistema</th><th>Conferido</th><th>Diferença</th></tr>
+          ${ordem.map((k) => `<tr><td>${k === 'Dinheiro' ? 'Dinheiro (gaveta)' : esc(k)}<small class="cx-sis">Sistema ${brl(sis[k])}</small></td><td class="cx-col">${brl(sis[k])}</td><td><input data-dinheiro inputmode="numeric" data-conf="${esc(k)}" placeholder="0,00"></td><td data-dif="${esc(k)}">—</td></tr>`).join('')}
+          <tr class="cx-tot"><td><b>Total</b><small class="cx-sis">Sistema ${brl(ordem.reduce((s, k) => s + sis[k], 0))}</small></td><td class="cx-col"><b>${brl(ordem.reduce((s, k) => s + sis[k], 0))}</b></td><td><b id="cxTotConf">—</b></td><td id="cxTotDif">—</td></tr></table>
+        ${contadorNotas('cxNotasFechar')}
+        <label class="cx-campo">Observação do fechamento (opcional)<textarea id="cxObs" maxlength="500" placeholder="Ex.: diferença explicada…"></textarea></label>
+        <div class="cx-btns"><button class="btn btn--amarelo cx-btn-grande">Fechar caixa e imprimir</button><button type="button" class="btn" id="cxVoltar2">Voltar</button></div></form>`;
+    const difTxt = (x) => (Math.abs(x) < 0.005 ? '<span class="cx-ok">ok</span>' : x < 0 ? `<span class="cx-falta">− ${brl(-x)}</span>` : `<span class="cx-sobra">+ ${brl(x)}</span>`);
+    const conf = () => { const o = {}; C().querySelectorAll('[data-conf]').forEach((i) => { o[i.dataset.conf] = i.value.trim() === '' ? null : lerValor(i.value); }); return o; };
+    const atualizar = () => {
+      const o = conf(); let tc = 0, td = 0, todos = true;
+      ordem.forEach((k) => { const el = C().querySelector(`[data-dif="${k}"]`); if (o[k] == null) { el.textContent = '—'; todos = false; return; } const x = r2(o[k] - sis[k]); el.innerHTML = difTxt(x); tc += o[k]; td += x; });
+      $('#cxTotConf').textContent = todos ? brl(tc) : '—'; $('#cxTotDif').innerHTML = todos ? difTxt(r2(td)) : '—';
+    };
+    C().querySelector('#cxFecharF').addEventListener('input', atualizar);
+    ligarNotas($('#cxNotasFechar'), C().querySelector('[data-conf="Dinheiro"]'));
+    const volta = () => telaCaixa(location.hash.split('/')[2]);
+    $('#cxVoltar').addEventListener('click', (e) => { e.preventDefault(); volta(); });
+    $('#cxVoltar2').addEventListener('click', volta);
+    $('#cxFecharF').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const o = conf();
+      if (ordem.some((k) => o[k] == null)) return aviso('Preencha o valor conferido de todas as formas (se não teve, coloque 0,00).');
+      const bt = e.target.querySelector('.btn--amarelo'); bt.disabled = true;
+      const obs = $('#cxObs').value;
+      const { error } = await sb.rpc('caixa_fechar', { p_caixa: c.id, p_sistema: Object.assign({ fundo: n0(c.fundo), sangrias: d.sang, reforcos: d.ref, pedidos: d.peds.length, vendido: d.total }, sis), p_conferido: o, p_obs: obs });
+      bt.disabled = false;
+      if (error) return aviso('Não foi possível fechar: ' + error.message);
+      imprimir({ numero: 'Caixa', html: comprovanteCaixa(c, sis, o, d, obs) }, ['resumo'], true);
+      avisoRapido('✓ Caixa fechado'); avisoCaixa(true); location.hash = '#/caixa'; telaCaixa();
+    });
+  }
+
+  function comprovanteCaixa(c, sis, conf, d, obs) {
+    const L = (a, b) => `<p class="c-linha"><span>${a}</span><b>${b}</b></p>`;
+    const ordem = Object.keys(sis);
+    let tS = 0, tC = 0;
+    const linhas = ordem.map((k) => { tS += sis[k]; tC += n0(conf[k]); const x = r2(n0(conf[k]) - sis[k]); return `<p class="c-tit">${esc(k === 'Dinheiro' ? 'DINHEIRO (GAVETA)' : k.toUpperCase())}</p>` + L('Sistema', brl(sis[k])) + L('Conferido', brl(conf[k])) + L('Diferença', Math.abs(x) < 0.005 ? 'ok' : (x < 0 ? '− ' : '+ ') + brl(Math.abs(x))); }).join('');
+    const agora = new Date().toISOString();
+    return `<p class="c-dest">FECHAMENTO DE CAIXA</p><p class="c-loja">LEANDRO'S LANCHES</p><p class="c-data">${esc(nomeCx(c))}</p><hr>
+      ${L('Aberto', dataBR(c.aberto_em) + ' ' + horaCx(c.aberto_em))}${L('Por', quemCx(c.aberto_por_email))}${L('Fechado', dataBR(agora) + ' ' + horaCx(agora))}${L('Por', quemCx(sessao.user.email))}<hr>
+      ${L('Fundo de troco', brl(c.fundo))}${d.ref ? L('Reforços', '+ ' + brl(d.ref)) : ''}${d.sang ? L('Sangrias', '− ' + brl(d.sang)) : ''}${L('Pedidos pagos', d.peds.length)}${L('Vendido', brl(d.total))}<hr>
+      ${linhas}<hr>${L('TOTAL SISTEMA', brl(tS))}${L('TOTAL CONFERIDO', brl(tC))}${L('DIFERENÇA', (tC - tS < -0.004 ? '− ' : tC - tS > 0.004 ? '+ ' : '') + brl(Math.abs(r2(tC - tS))))}
+      ${obs ? `<hr><p class="c-sub">Obs.: ${esc(obs)}</p>` : ''}<p class="c-fim">Conferido por: ____________</p>`;
+  }
+
+  async function telaCaixaFechado(c) {
+    const s = c.sistema || {}, o = c.conferido || {};
+    const ordem = Object.keys(o);
+    C().innerHTML = `<section class="faixa"><div><a class="ped__voltar" href="#/caixas">← Histórico</a><h1>${esc(nomeCx(c))}</h1><p>${esc(diaCx(c.aberto_em))} · ${horaCx(c.aberto_em)} às ${horaCx(c.fechado_em)} · <span class="cx-pill cx-pill--fe">● Fechado</span></p></div>
+        ${souAdmin ? '<div class="pilulas"><button type="button" class="btn btn--preto" id="cxReabrir">Reabrir caixa</button></div>' : ''}</section>
+      <div class="card cx-fechar"><h2>Conferência</h2><table class="cx-tab"><tr><th>Forma</th><th class="cx-col">Sistema</th><th>Conferido</th><th>Diferença</th></tr>
+        ${ordem.map((k) => { const x = r2(n0(o[k]) - n0(s[k])); return `<tr><td>${esc(k)}<small class="cx-sis">Sistema ${brl(s[k])}</small></td><td class="cx-col">${brl(s[k])}</td><td>${brl(o[k])}</td><td>${Math.abs(x) < 0.005 ? '<span class="cx-ok">ok</span>' : x < 0 ? `<span class="cx-falta">− ${brl(-x)}</span>` : `<span class="cx-sobra">+ ${brl(x)}</span>`}</td></tr>`; }).join('')}</table>
+        <p class="cx-d" style="margin:14px 0 0">Fundo ${brl(c.fundo)} · ${n0(s.pedidos)} pedidos · vendido ${brl(s.vendido)} · aberto por ${quemCx(c.aberto_por_email)} · fechado por ${quemCx(c.fechado_por_email)}</p>
+        ${c.obs ? `<p class="cx-d" style="margin:8px 0 0"><b>Obs.:</b> ${esc(c.obs)}</p>` : ''}</div>`;
+    const rb = $('#cxReabrir');
+    if (rb) rb.addEventListener('click', async () => {
+      if (!rb.classList.contains('conf')) { rb.classList.add('conf'); rb.textContent = 'Reabrir? Toque de novo'; rb.__t = setTimeout(() => { rb.classList.remove('conf'); rb.textContent = 'Reabrir caixa'; }, 4000); return; }
+      const { error } = await sb.rpc('caixa_reabrir', { p_caixa: c.id });
+      if (error) return aviso('Não foi possível reabrir: ' + error.message);
+      avisoRapido('✓ Caixa reaberto'); avisoCaixa(true); location.hash = '#/caixa/' + c.id;
+    });
+  }
+
+  async function telaHistoricoCaixas() {
+    carregando();
+    const { data, error } = await sb.from('caixas').select('*').order('aberto_em', { ascending: false }).limit(60);
+    if (error) throw error;
+    const dif = (c) => { if (!c.conferido || !c.sistema) return null; return r2(Object.keys(c.conferido).reduce((s, k) => s + n0(c.conferido[k]) - n0(c.sistema[k]), 0)); };
+    C().innerHTML = `<section class="faixa"><div><a class="ped__voltar" href="#/caixa">← Caixa</a><h1>Histórico de caixas</h1><p>Os últimos 60 caixas abertos</p></div></section>
+      <div class="card"><div class="tabela-box"><table class="cx-tab cx-hist"><tr><th>Dia</th><th>Caixa</th><th class="cx-col">Aberto · fechado</th><th>Vendido</th><th>Diferença</th></tr>
+      ${(data || []).map((c) => { const x = dif(c); return `<tr data-ir="#/caixa/${c.id}" class="tr--link"><td>${dataBR(c.aberto_em)}</td><td>${esc(nomeCx(c))}</td><td class="cx-col">${horaCx(c.aberto_em)} · ${c.fechado_em ? horaCx(c.fechado_em) : '<b class="cx-ok">aberto</b>'}</td><td>${c.sistema ? brl(c.sistema.vendido) : '—'}</td><td>${x == null ? '—' : Math.abs(x) < 0.005 ? '<span class="cx-ok">ok</span>' : x < 0 ? `<span class="cx-falta">− ${brl(-x)}</span>` : `<span class="cx-sobra">+ ${brl(x)}</span>`}</td></tr>`; }).join('') || '<tr><td colspan="5" class="vazio">Nenhum caixa ainda.</td></tr>'}</table></div></div>`;
+    C().querySelectorAll('tr[data-ir]').forEach((tr) => tr.addEventListener('click', () => { location.hash = tr.dataset.ir; }));
+  }
+
+  // Aviso (não bloqueia): sem caixa aberto, a faixa lembra de abrir
+  let cxEstado = null;
+  async function avisoCaixa(recarregar) {
+    if (!sessao || !pode('caixa')) return;
+    if (recarregar || cxEstado === null) {
+      const { data } = await sb.from('caixas').select('id, tipo, dono').is('fechado_em', null);
+      cxEstado = !!caixaMeu(data || []);
+    }
+    let el = document.getElementById('cxAviso');
+    const h = location.hash;
+    const mostrar = !cxEstado && !/^#\/caixa/.test(h) && (h === '' || h === '#/' || h === '#/pedidos');
+    if (!mostrar) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('a'); el.id = 'cxAviso'; el.className = 'cx-aviso'; el.href = '#/caixa'; }
+    el.innerHTML = '<b>Caixa fechado</b><span>Os pedidos continuam entrando normalmente. Toque para abrir o caixa.</span>';
+    const alvo = C(); if (alvo && el.parentNode !== alvo) alvo.prepend(el);
+  }
+
+  setInterval(() => { if (sessao) avisoCaixa(Date.now() % 60000 < 5000); }, 5000);
   // ---------- Rotas ----------
   function rotear() {
     if (!sessao) return;
     const h = location.hash.replace(/^#/, '') || '/';
     if (h !== '/pedidos') { selPed.on = false; selPed.ids.clear(); } // saiu de Pedidos: sai da seleção
-    const nome = h.startsWith('/cliente/') ? 'clientes' : (h.startsWith('/editar/') || h.startsWith('/adicionar/') || h.startsWith('/pedido/') || h === '/exportar') ? 'pedidos' : (h === '/usuarios' || h === '/cardapio') ? 'configuracoes' : h.startsWith('/balcao/') ? 'balcao' : (h.slice(1) || 'inicio');
+    const nome = (h === '/caixa' || h.startsWith('/caixa/') || h === '/caixas') ? 'caixa' : h.startsWith('/cliente/') ? 'clientes' : (h.startsWith('/editar/') || h.startsWith('/adicionar/') || h.startsWith('/pedido/') || h === '/exportar') ? 'pedidos' : (h === '/usuarios' || h === '/cardapio') ? 'configuracoes' : h.startsWith('/balcao/') ? 'balcao' : (h.slice(1) || 'inicio');
     document.querySelectorAll('[data-rota]').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));
     document.body.classList.toggle('tela-balcao', nome === 'balcao' || h.startsWith('/editar/') || h.startsWith('/adicionar/'));
     mesaTela = null; fecharMenus();
@@ -2806,7 +3060,7 @@
       else if (ini < faixa.scrollLeft + 12) faixa.scrollLeft = Math.max(0, ini - 12);
     }
     let p;
-    const aba = h.startsWith('/cliente/') ? 'clientes' : h.startsWith('/editar/') ? 'editar' : h.startsWith('/adicionar/') ? 'acrescentar' : h.startsWith('/pedido/') ? 'pedidos' : h === '/pedidos' ? 'pedidos' : (h === '/balcao' || h.startsWith('/balcao/')) ? 'balcao' : h === '/clientes' ? 'clientes' : h === '/exportar' ? 'exportar' : (h === '/' || h === '') ? 'inicio' : null;
+    const aba = (h === '/caixa' || h.startsWith('/caixa/') || h === '/caixas') ? 'caixa' : h.startsWith('/cliente/') ? 'clientes' : h.startsWith('/editar/') ? 'editar' : h.startsWith('/adicionar/') ? 'acrescentar' : h.startsWith('/pedido/') ? 'pedidos' : h === '/pedidos' ? 'pedidos' : (h === '/balcao' || h.startsWith('/balcao/')) ? 'balcao' : h === '/clientes' ? 'clientes' : h === '/exportar' ? 'exportar' : (h === '/' || h === '') ? 'inicio' : null;
     if (aba && !pode(aba)) {
       const prim = ['pedidos', 'inicio', 'clientes', 'balcao', 'exportar'].find(pode);
       const rota = { inicio: '#/', pedidos: '#/pedidos', clientes: '#/clientes', balcao: '#/balcao', exportar: '#/exportar' };
@@ -2820,13 +3074,16 @@
     else if (h === '/pedidos') p = telaPedidos();
     else if (h === '/balcao') p = telaBalcao();
     else if (h.startsWith('/balcao/')) p = telaBalcao(decodeURIComponent(h.split('/')[2]));
+    else if (h === '/caixa') p = telaCaixa();
+    else if (h.startsWith('/caixa/')) p = telaCaixa(h.split('/')[2]);
+    else if (h === '/caixas' && souAdmin) p = telaHistoricoCaixas();
     else if (h === '/clientes') p = telaClientes();
     else if (h === '/exportar') p = telaExportar();
     else if ((h === '/configuracoes' || h === '/usuarios') && souAdmin) p = telaUsuarios();
     else if (h === '/configuracoes' && podeSite()) p = telaGerencia();
     else if (h === '/cardapio' && podeSite()) p = telaCardapio();
     else p = telaInicio();
-    Promise.resolve(p).catch(erroTela);
+    Promise.resolve(p).then(() => avisoCaixa()).catch(erroTela);
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', rotear);

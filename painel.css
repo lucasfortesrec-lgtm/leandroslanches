@@ -1243,3 +1243,70 @@ tr.tr--link a { color: inherit; text-decoration: none; }
 .cfg-aviso__opcoes, .cfg-aviso__janela { grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .cfg-aviso__tema img { width: 100%; }
 @media (max-width: 760px) { .card, .card * { grid-auto-columns: minmax(0, 1fr); } }
+/* ---------- Caixa ---------- */
+.cx-d { margin: 0 0 14px; color: var(--texto2); font-weight: 600; }
+.cx-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-weight: 800; font-size: 14px; }
+.cx-pill--ab { background: #E3F4E8; color: #1E7A3C; }
+.cx-pill--fe { background: #F3E1DF; color: #C8362B; }
+.cx-abrir { max-width: 620px; margin-left: auto; margin-right: auto; }
+.cx-campo { display: grid; gap: 6px; font-weight: 800; font-size: 14px; margin-bottom: 12px; }
+.cx-campo input, .cx-campo textarea { min-height: 52px; border: 2px solid var(--preto); border-radius: 12px; padding: 10px 14px; font: 800 20px Montserrat, sans-serif; width: 100%; box-sizing: border-box; background: #fff; color: var(--preto); }
+.cx-campo textarea { font-size: 15px; min-height: 70px; resize: vertical; }
+.cx-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.cx-btn-grande { min-height: 52px; font-size: 17px; border: 2px solid var(--preto); }
+.cx-ontem { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; width: 100%; margin: 0 0 14px; padding: 12px 14px; border: 2px dashed var(--preto); border-radius: 12px; background: #FFF6DB; font: 800 15px Montserrat, sans-serif; text-align: left; cursor: pointer; color: var(--preto); }
+.cx-ontem small { color: var(--texto2); font-weight: 700; font-size: 12.5px; }
+.cx-notas { border: 2px solid var(--borda); border-radius: 14px; padding: 12px 14px; margin-bottom: 16px; }
+.cx-notas summary { font-weight: 900; cursor: pointer; }
+.cx-ngrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.cx-ngrid label { display: grid; gap: 4px; font-weight: 800; font-size: 13px; }
+.cx-ngrid input { min-height: 44px; border: 2px solid var(--preto); border-radius: 10px; padding: 4px 10px; font: 800 17px Montserrat, sans-serif; width: 100%; box-sizing: border-box; text-align: center; }
+.cx-nsoma { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0 0; font-weight: 800; }
+.cx-g { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); margin-top: -28px; position: relative; }
+.cx-k { display: block; background: #fff; border: 2px solid var(--preto); border-radius: 18px; padding: 16px 18px; box-shadow: 3px 6px 1px rgba(20,20,20,.2); color: var(--preto); text-decoration: none; }
+.cx-k small { display: block; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--texto2); }
+.cx-k b { display: block; font-size: 26px; font-weight: 900; margin-top: 6px; }
+.cx-k--dest { background: var(--preto); color: #fff; }
+.cx-k--dest small { color: var(--amarelo); }
+.cx-dois { display: grid; gap: 18px; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); margin-top: 18px; align-items: start; }
+.cx-tab { width: 100%; border-collapse: collapse; font-weight: 700; }
+.cx-tab th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--texto2); text-align: left; padding: 8px 6px; border-bottom: 2px solid var(--borda); }
+.cx-tab td { padding: 12px 6px; border-bottom: 1px solid #eee; font-size: 15px; white-space: nowrap; }
+.cx-tab td:not(:first-child), .cx-tab th:not(:first-child) { text-align: right; }
+.cx-tab input { width: 120px; min-height: 42px; border: 2px solid var(--preto); border-radius: 10px; padding: 4px 8px; font: 800 15px Montserrat, sans-serif; text-align: right; }
+.cx-sis { display: none; }
+.cx-ok { color: #1E7A3C; font-weight: 900; }
+.cx-falta { color: #C8362B; font-weight: 900; }
+.cx-sobra { color: #1E5FA8; font-weight: 900; }
+.cx-mov { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #eee; font-weight: 700; color: var(--preto); text-decoration: none; }
+.cx-mov span small { display: block; color: var(--texto2); font-weight: 600; font-size: 13px; }
+.cx-mov__v { display: flex; align-items: center; gap: 8px; }
+.cx-x { flex: none; min-width: 22px; height: 22px; padding: 0 6px; border: 1.5px solid #C8362B; border-radius: 999px; background: #fff; color: #C8362B; font: 800 13px/1 Montserrat, sans-serif; cursor: pointer; opacity: .7; }
+.cx-x:hover { opacity: 1; }
+.cx-x.conf { background: #C8362B; color: #fff; opacity: 1; }
+.cx-alerta { background: #FFF1CC; border: 2px solid var(--preto); border-radius: 14px; padding: 12px 14px; font-weight: 800; margin-bottom: 14px; }
+.cx-fechar { margin-top: -28px; position: relative; }
+.cx-tipo { max-width: 460px; display: grid; gap: 12px; }
+.cx-tipo h2 { margin: 0 0 4px; }
+.cx-opt { display: grid; gap: 4px; text-align: left; padding: 14px 16px; border: 2px solid var(--preto); border-radius: 14px; background: #fff; color: var(--preto); font: 800 16px Montserrat, sans-serif; cursor: pointer; }
+.cx-opt small { font-weight: 600; font-size: 13px; color: var(--texto2); }
+.cx-opt:hover, .cx-opt[aria-pressed="true"] { background: #FFF1CC; }
+.cx-opt[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--preto); }
+.cx-cfg__op { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+.cx-aviso { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 16px; padding: 12px 16px; border-radius: 14px; background: #F3E1DF; border: 2px solid #C8362B; color: #7A1E16; text-decoration: none; font-weight: 600; position: relative; z-index: 2; }
+.cx-aviso b { font-weight: 900; color: #C8362B; }
+@media (max-width: 760px) {
+  .cx-dois { grid-template-columns: minmax(0, 1fr); }
+  .cx-ngrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cx-col { display: none; }
+  .cx-sis { display: block; font-size: 12px; color: var(--texto2); font-weight: 700; margin-top: 2px; }
+  .cx-tab td, .cx-tab th { padding: 10px 4px; font-size: 14px; }
+  .cx-tab th { letter-spacing: 0; font-size: 11px; }
+  .cx-tab input { width: 92px; font-size: 14px; }
+  .cx-k b { font-size: 22px; }
+}
+@media (max-width: 760px) {
+  .cx-fechar { padding: 16px; }
+  .cx-tab input { width: 80px; padding: 4px 6px; }
+  .cx-tab td[data-dif], .cx-tab #cxTotDif, .cx-tab td:last-child { font-size: 12.5px; white-space: normal; }
+}
