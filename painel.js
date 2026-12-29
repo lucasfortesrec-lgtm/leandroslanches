@@ -1861,7 +1861,10 @@
   }
   async function reconectarUSB() {
     if (!temUSB()) return renderImpressora();
-    try { const ds = await navigator.usb.getDevices(); if (ds[0]) await abrirUSB(ds[0]); } catch (e) { usbDev = null; }
+    // Tenta cada aparelho autorizado (pela escolha feita aqui ou pela regra do Chrome gravada pelo instalador)
+    let ds = []; try { ds = await navigator.usb.getDevices(); } catch (e) { /* */ }
+    usbDev = null;
+    for (const d of ds) { try { await abrirUSB(d); break; } catch (e) { usbDev = null; } }
     renderImpressora();
   }
   if (temUSB()) {
