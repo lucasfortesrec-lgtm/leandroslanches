@@ -2480,7 +2480,7 @@
             <div class="cfg-aviso__datas"><label class="campo">Mostrar a partir de <small>(opcional)</small><input type="date" id="avInicio" value="${esc(AV.inicio || '')}"></label>
             <label class="campo">Parar de mostrar em <small>(opcional, último dia)</small><input type="date" id="avFim" value="${esc(AV.fim || '')}"></label></div>
             <div><p class="cfg-aviso__perg">Quantas vezes o cliente vê</p><div class="pilulas" role="group" aria-label="Quantas vezes o cliente vê"><button type="button" class="pilula" data-avfreq="visita">Uma vez por visita</button><button type="button" class="pilula" data-avfreq="sempre">Toda vez que abrir o site</button></div></div>
-            <div class="cfg-aviso__acoes"><button class="btn btn--amarelo" id="avSalvar">Salvar e publicar no site</button></div>
+            <div class="cfg-aviso__acoes"><button class="btn btn--amarelo" id="avSalvar">Salvar e publicar no site</button><button type="button" class="btn btn--preto" id="avFeed">Baixar imagem para o feed do Instagram</button></div>
             ${htmlSite(LS)}
           </div>
         </div>
@@ -2528,6 +2528,112 @@
     avPintar();
     $('#avLig').addEventListener('change', (e) => { AV.ativo = e.target.checked; avPintar(); });
     document.querySelectorAll('[data-avfreq]').forEach((b) => b.addEventListener('click', () => { AV.frequencia = b.dataset.avfreq; avPintar(); }));
+    // Imagem do aviso para o feed do Instagram (1080 × 1350, retrato 4:5), no mesmo layout das artes do Leandro's:
+    // cabeçalho do tema, fundo amarelo com a estampa, selo, título, quadro preto das datas, mensagem e rodapé preto.
+    // Desenhada direto no canvas (medidas tiradas da arte de referência, que tem 1122 × 1402); só os textos mudam.
+    const carregarImg = (src) => new Promise((ok, falha) => { const im = new Image(); im.onload = () => ok(im); im.onerror = falha; im.src = src; });
+    const desenharAvisoFeed = async (d) => {
+      const RW = 1122, RH = 1402, AM = '#FFAA01', PR = '#141414', F = 'Montserrat, Arial, sans-serif';
+      try { await Promise.all(['900 40px Montserrat', '800 40px Montserrat', '700 40px Montserrat', '400 40px Pacifico'].map((f) => document.fonts.load(f))); } catch (e) { /* segue */ }
+      const tema = d.tema === 'natal' || d.tema === 'anonovo' ? d.tema : 'padrao';
+      const [topoImg, papel] = await Promise.all([carregarImg('topo-' + tema + '.webp?v=5'), carregarImg('papel.png?v=62').catch(() => null)]);
+      const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
+      const c = cv.getContext('2d'); c.scale(1080 / RW, 1350 / RH);
+      const fonte = (peso, tam, fam) => { c.font = peso + ' ' + tam + 'px ' + (fam || F); };
+      // Largura de um texto com espaço entre letras (desenhado letra a letra: funciona em todo navegador)
+      const larg = (t, esp) => [...t].reduce((s, ch) => s + c.measureText(ch).width + esp, 0) - (t ? esp : 0);
+      const escrever = (t, cx, y, esp) => { if (!esp) { c.textAlign = 'center'; c.fillText(t, cx, y); return; } let x = cx - larg(t, esp) / 2; c.textAlign = 'left'; [...t].forEach((ch) => { c.fillText(ch, x, y); x += c.measureText(ch).width + esp; }); };
+      // Tamanho que cabe na largura (começa no tamanho da arte e só diminui)
+      const caberTam = (t, peso, tam, max, esp, minimo) => { let z = tam; fonte(peso, z); while (z > (minimo || 20) && larg(t, esp * z / tam) > max) { z -= 2; fonte(peso, z); } return z; };
+      const quebrar = (t, max) => { const out = []; let lin = ''; t.split(/\s+/).forEach((w) => { const tt = lin ? lin + ' ' + w : w; if (lin && c.measureText(tt).width > max) { out.push(lin); lin = w; } else lin = tt; }); if (lin) out.push(lin); return out; };
+      const ret = (x, y, w, h, r) => { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); };
+      // Fundo amarelo com a estampa
+      c.fillStyle = AM; c.fillRect(0, 0, RW, RH);
+      if (papel) { c.save(); c.globalAlpha = .38; const tw = 560, th = tw * 4; for (let y = 300; y < RH; y += th) for (let x = -60; x < RW; x += tw) c.drawImage(papel, x, y, tw, th); c.restore(); }
+      // Cabeçalho do tema escolhido
+      const TOPO = RW * topoImg.naturalHeight / topoImg.naturalWidth;
+      c.drawImage(topoImg, 0, 0, RW, TOPO);
+      // Rodapé preto
+      const ROD = 1303;
+      c.fillStyle = PR; c.beginPath(); c.moveTo(0, RH); c.lineTo(0, ROD + 48); c.quadraticCurveTo(0, ROD, 48, ROD); c.lineTo(RW - 48, ROD); c.quadraticCurveTo(RW, ROD, RW, ROD + 48); c.lineTo(RW, RH); c.closePath(); c.fill();
+      c.fillStyle = AM; c.textBaseline = 'middle'; fonte(700, 26); escrever('@leandros_lanches', 330, 1355, 0); escrever('leandroslanches.com.br', 795, 1355, 0);
+      c.fillRect(560, 1339, 2, 32);
+      // Partes do aviso (vazias não aparecem), cada uma com a altura e o espaço da arte
+      const up = (t) => String(t || '').trim().toLocaleUpperCase('pt-BR');
+      const lin = (t) => String(t || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+      const partes = [];
+      const selo = up(d.selo);
+      if (selo) partes.push({ h: 68, gap: 0, des: (y) => {
+        const z = caberTam(selo, 800, 28, 880, 2.2); const w = larg(selo, 2.2 * z / 28) + 110;
+        c.save(); c.translate(RW / 2, y + 34); c.rotate(-2 * Math.PI / 180);
+        c.fillStyle = 'rgba(0,0,0,.2)'; ret(-w / 2 + 5, -34 + 7, w, 68, 34); c.fill();
+        c.fillStyle = PR; ret(-w / 2, -34, w, 68, 34); c.fill();
+        c.fillStyle = AM; c.textBaseline = 'middle'; escrever(selo, 0, 2, 2.2 * z / 28); c.restore();
+      } });
+      lin(d.titulo).map(up).forEach((t, k) => partes.push({ h: 50, gap: k ? 4 : 55, des: (y) => { const z = caberTam(t, 800, 50, 960, 1.5); c.fillStyle = PR; c.textBaseline = 'middle'; escrever(t, RW / 2, y + 27, 1.5 * z / 50); } }));
+      const t2 = up(d.titulo_grande);
+      if (t2) partes.push({ h: 95, gap: 23, des: (y) => { const z = caberTam(t2, 900, 116, 980, -2, 50); c.save(); c.shadowColor = 'rgba(0,0,0,.22)'; c.shadowOffsetX = 2; c.shadowOffsetY = 4; c.shadowBlur = 3; c.fillStyle = PR; c.textBaseline = 'middle'; escrever(t2, RW / 2, y + 50, -2 * z / 116); c.restore(); } });
+      const d1 = String(d.destaque || '').trim(), d2 = lin(d.destaque_pequeno).map(up);
+      if (d1 || d2.length) {
+        const hNum = d1 ? 120 : 0, hPeq = d2.length ? d2.length * 37 + (d2.length - 1) * 16 : 0;
+        const h = (d1 ? 65 : 45) + hNum + (d1 && d2.length ? 45 : 0) + hPeq + (d2.length ? 45 : 65);
+        partes.push({ h, gap: 45, des: (y) => {
+          const X = 126, W = 871;
+          c.fillStyle = 'rgba(0,0,0,.2)'; ret(X + 8, y + 10, W, h, 30); c.fill();
+          c.fillStyle = PR; ret(X, y, W, h, 30); c.fill();
+          let yy = y + (d1 ? 65 : 45);
+          if (d1) {
+            // "24 a 27": os números em Montserrat e o "a/e/até" em letra cursiva, como na arte
+            const pedacos = d1.split(/ (a|e|até) /);
+            const medir = (z) => pedacos.reduce((s, pc, k) => { if (k % 2) { fonte(400, z * .36, 'Pacifico, cursive'); return s + c.measureText(pc).width + z * .6; } fonte(900, z); return s + c.measureText(pc).width; }, 0);
+            let z = 172; while (z > 50 && medir(z) > W - 90) z -= 3;
+            let x = RW / 2 - medir(z) / 2; c.fillStyle = AM; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+            const base = yy + 120;
+            pedacos.forEach((pc, k) => {
+              if (k % 2) { fonte(400, z * .36, 'Pacifico, cursive'); x += z * .3; c.fillText(pc, x, base - z * .24); x += c.measureText(pc).width + z * .3; }
+              else { fonte(900, z); c.fillText(pc, x, base - (120 - z * .7) / 2); x += c.measureText(pc).width; }
+            });
+            yy += 120 + (d2.length ? 45 : 0);
+          }
+          d2.forEach((t) => { const z = caberTam(t, 800, 52, W - 90, 7); c.fillStyle = '#fff'; c.textBaseline = 'middle'; escrever(t, RW / 2, yy + 20, 7 * z / 52); yy += 37 + 16; });
+        } });
+      }
+      fonte(800, 32);
+      const msg = []; lin(d.mensagem).forEach((t) => msg.push(...quebrar(t, 940)));
+      msg.forEach((t, k) => partes.push({ h: 40, gap: k ? 2 : 48, des: (y) => { fonte(800, 32); c.fillStyle = PR; c.textBaseline = 'middle'; escrever(t, RW / 2, y + 21, 0); } }));
+      const m2 = String(d.mensagem_grande || '').trim();
+      if (m2) partes.push({ h: 90, gap: msg.length ? 20 : 48, des: (y) => { const z = caberTam(m2, 900, 100, 1000, 0, 44); c.save(); c.shadowColor = 'rgba(0,0,0,.2)'; c.shadowOffsetX = 2; c.shadowOffsetY = 3; c.shadowBlur = 3; c.fillStyle = PR; c.textBaseline = 'middle'; escrever(m2, RW / 2, y + 47, 0); c.restore(); } });
+      // Centraliza tudo entre o cabeçalho e o rodapé (se for texto demais, diminui o conjunto para caber)
+      if (partes.length) partes[0].gap = 0;
+      const total = partes.reduce((s, pt) => s + pt.gap + pt.h, 0), livre = ROD - TOPO, esc = Math.min(1, (livre - 40) / total);
+      let y = TOPO + (livre - total * esc) * .54;
+      c.save(); c.translate(RW / 2, y); c.scale(esc, esc); c.translate(-RW / 2, 0); y = 0;
+      partes.forEach((pt) => { y += pt.gap; pt.des(y); y += pt.h; });
+      c.restore();
+      return cv;
+    };
+    $('#avFeed').addEventListener('click', async () => {
+      const d = avDados();
+      if (!temTexto(d)) return aviso('Escreva o aviso na janela antes de baixar a imagem.');
+      const bt = $('#avFeed'), txtBt = bt.textContent; bt.disabled = true; bt.textContent = 'Gerando a imagem…';
+      try {
+        const cv = await desenharAvisoFeed(d);
+        const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+        const nome = 'aviso-leandros-instagram.png';
+        const arq = new File([blob], nome, { type: 'image/png' });
+        let foi = false;
+        if (/iPhone|iPad|Android/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [arq] })) {
+          try { await navigator.share({ files: [arq] }); foi = true; } catch (e) { foi = e && e.name === 'AbortError'; }
+        }
+        if (!foi) {
+          const url = URL.createObjectURL(blob), a = document.createElement('a');
+          a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+        }
+      } catch (e) {
+        aviso('Não foi possível gerar a imagem. Tente de novo.');
+      } finally { bt.disabled = false; bt.textContent = txtBt; }
+    });
     $('#formAviso').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const d = avDados();
