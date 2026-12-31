@@ -2452,7 +2452,6 @@
         <div><h3 class="cfg-site__tit">Pedidos pelo site</h3><p class="cfg-aviso__d">Quando estiver pausado, o cliente vê o cardápio, mas não consegue enviar pedido pelo site. O "Fazer Pedido" do painel continua funcionando.</p></div>
         <span class="cfg-aviso__st" id="siteStatus"></span>
         <label class="cfg-site__lin"><input type="checkbox" class="chave" id="siteLig" ${LS.site_recebendo !== false ? 'checked' : ''}><span><b>Receber pedidos pelo site</b><small>Desligue para pausar agora, até ligar de novo.</small></span></label>
-        <label class="cfg-site__lin"><input type="checkbox" class="chave" id="siteAviso" ${LS.pausa_com_aviso ? 'checked' : ''}><span><b>Pausar junto com o aviso do site</b><small>Nos dias em que o aviso estiver aparecendo (as datas do card do aviso), o site não recebe pedidos. Quando o aviso sair, volta sozinho.</small></span></label>
         <div><p class="cfg-aviso__perg">Ou pausar em datas próprias</p><p class="cfg-site__exp">O site pausa sozinho no começo e volta a receber pedidos sozinho no fim.</p>
           <div class="cfg-aviso__datas"><label class="campo">Pausar a partir de<input type="datetime-local" id="sitePIni" value="${esc(paraLocal(LS.pausa_inicio))}"></label><label class="campo">Voltar a receber em<input type="datetime-local" id="sitePFim" value="${esc(paraLocal(LS.pausa_fim))}"></label></div>
           <div class="cfg-aviso__acoes cfg-site__acoes"><button type="button" class="btn btn--amarelo" id="sitePSalvar">Salvar datas</button><button type="button" class="btn-link-remover" id="sitePLimpar">Tirar datas</button></div></div>
@@ -2479,11 +2478,6 @@
       const r = await salvar({ site_recebendo: on }, on ? 'Pedidos pelo site ligados.' : 'Pedidos pelo site pausados. Os clientes veem o cardápio, mas não conseguem enviar pedido.');
       e.target.disabled = false; if (!r) e.target.checked = !on;
     });
-    $('#siteAviso').addEventListener('change', async (e) => {
-      const on = e.target.checked; e.target.disabled = true;
-      const r = await salvar({ pausa_com_aviso: on }, on ? 'Pronto: nos dias do aviso, o site não recebe pedidos.' : 'Pronto: o aviso não pausa mais os pedidos.');
-      e.target.disabled = false; if (!r) e.target.checked = !on;
-    });
     $('#sitePSalvar').addEventListener('click', async () => {
       const ini = $('#sitePIni').value, fim = $('#sitePFim').value;
       if (!ini || !fim) return aviso('Escolha o dia e a hora de pausar e de voltar a receber pedidos.');
@@ -2501,26 +2495,40 @@
   // Card "Aviso no site" (Configurações): administrador e quem tem senha dos dados sensíveis
   const htmlAviso = (AV, LS) => `
       <form class="card cfg-aviso" id="formAviso">
-        <div><h2>Aviso no site</h2><p class="cfg-aviso__d">Uma janela que abre para o cliente quando ele entra no site: férias, fim de ano, horário diferente, promoções… Escreva direto na janela: toque em cada parte para mudar o texto. O que ficar vazio não aparece para o cliente.</p></div>
+        <div><h2 class="cfg-aviso__h">Aviso no site <span class="cfg-aviso__st" id="avStatus"></span></h2><p class="cfg-aviso__d">Uma janela que abre para o cliente toda vez que ele entra no site: feriado, férias, horário diferente, promoção…</p></div>
         <div class="cfg-aviso__lados">
-          <div class="cfg-aviso__janela" id="avEditor"></div>
+          <div><p class="cfg-aviso__etq">Como o cliente vê</p><div class="cfg-aviso__janela" id="avEditor"></div><p class="cfg-aviso__nota">Toque no texto da janela para ajustar, se quiser.</p></div>
           <div class="cfg-aviso__opcoes">
-            <span class="cfg-aviso__st" id="avStatus"></span>
-            <div><p class="cfg-aviso__perg">Cabeçalho</p><div class="cfg-aviso__temas" role="group" aria-label="Cabeçalho do aviso">${[['padrao', 'Padrão'], ['natal', 'Natal'], ['anonovo', 'Ano Novo']].map(([t, n]) => `<button type="button" class="cfg-aviso__tema" data-avtema="${t}" aria-pressed="${AV.tema === t}"><img src="topo-${t}.webp?v=5" alt=""><span>${n}</span></button>`).join('')}</div></div>
-            <label class="cfg-aviso__lig"><input type="checkbox" class="chave" id="avLig" ${AV.ativo ? 'checked' : ''}><span>Aviso no site</span></label>
-            <div class="cfg-aviso__datas"><label class="campo">Mostrar a partir de <small>(opcional)</small><input type="date" id="avInicio" value="${esc(AV.inicio || '')}"></label>
-            <label class="campo">Parar de mostrar em <small>(opcional, último dia)</small><input type="date" id="avFim" value="${esc(AV.fim || '')}"></label></div>
-            <div><p class="cfg-aviso__perg">Quantas vezes o cliente vê</p><div class="pilulas" role="group" aria-label="Quantas vezes o cliente vê"><button type="button" class="pilula" data-avfreq="visita">Uma vez por visita</button><button type="button" class="pilula" data-avfreq="sempre">Toda vez que abrir o site</button></div></div>
-            <div class="cfg-aviso__acoes"><button class="btn btn--amarelo" id="avSalvar">Salvar e publicar no site</button><button type="button" class="btn btn--preto" id="avFeed">Baixar imagem para o feed do Instagram</button></div>
+            <div class="cfg-aviso__passo"><h3><b>1</b> Escolha um modelo</h3>
+              <div class="cfg-aviso__modelos" role="group" aria-label="Modelos de aviso">${AV_MODELOS.map((m) => `<button type="button" class="cfg-aviso__modelo" data-avmod="${m.id}" aria-pressed="false"><b>${m.nome}</b><small>${m.dica}</small></button>`).join('')}</div></div>
+            <div class="cfg-aviso__passo"><h3><b>2</b> Escolha as datas</h3>
+              <div class="cfg-aviso__datas"><label class="campo">Primeiro dia<input type="date" id="avInicio" value="${esc(AV.inicio || '')}"></label>
+              <label class="campo">Último dia<input type="date" id="avFim" value="${esc(AV.fim || '')}"></label></div>
+              <p class="cfg-aviso__auto" id="avAuto"></p>
+              <label class="cfg-aviso__cx"><input type="checkbox" id="avPausa" ${LS.pausa_com_aviso ? 'checked' : ''}><span>Não receber pedidos pelo site nesses dias<small>O cardápio continua aparecendo, mas o cliente não consegue enviar pedido.</small></span></label>
+              <details class="cfg-aviso__mais"><summary>Mais opções (cabeçalho)</summary>
+                <div class="cfg-aviso__temas" role="group" aria-label="Cabeçalho do aviso">${[['padrao', 'Padrão'], ['natal', 'Natal'], ['anonovo', 'Ano Novo']].map(([t, n]) => `<button type="button" class="cfg-aviso__tema" data-avtema="${t}" aria-pressed="${AV.tema === t}"><img src="topo-${t}.webp?v=5" alt=""><span>${n}</span></button>`).join('')}</div></details></div>
+            <div class="cfg-aviso__passo"><h3><b>3</b> Publique</h3>
+              <div class="cfg-aviso__pub"><button type="button" class="btn btn--amarelo" id="avSalvar">Publicar no site</button><button type="button" class="btn-link-remover" id="avTirar">Tirar do site</button></div>
+              <div class="cfg-aviso__sec"><button type="button" class="btn" id="avVer">Ver como o cliente vê</button><button type="button" class="btn btn--preto" id="avFeed">Baixar imagem para o Instagram</button></div></div>
             ${htmlSite(LS)}
           </div>
         </div>
       </form>`;
-  function ligarAviso(AV, avRow) {
+  // Modelos do aviso: um toque preenche a janela. datas: o quadro preto e a volta saem das datas escolhidas
+  const AV_MODELOS = [
+    { id: 'feriado', nome: 'Fechado no feriado', dica: 'Um ou mais dias fechado', datas: true, pausa: true, selo: 'Aviso de funcionamento', titulo: 'Estaremos', titulo_grande: 'Fechados', mensagem: 'Voltamos dia {volta}!', mensagem_grande: 'Bom feriado!' },
+    { id: 'ferias', nome: 'Férias', dica: 'Fechado por uns dias', datas: true, pausa: true, selo: 'Aviso de funcionamento', titulo: 'Estaremos', titulo_grande: 'De férias', mensagem: 'Voltamos dia {volta} com tudo!', mensagem_grande: 'Até já!' },
+    { id: 'horario', nome: 'Horário diferente', dica: 'Abre mais tarde ou fecha antes', selo: 'Aviso', titulo: 'Hoje abrimos', titulo_grande: 'Mais tarde', destaque: 'Às 20h', destaque_pequeno: '', mensagem: 'Os pedidos pelo site também começam nesse horário.', mensagem_grande: 'Te esperamos!' },
+    { id: 'promo', nome: 'Promoção', dica: 'Oferta por tempo limitado', selo: 'Promoção', titulo: 'Só esta semana', titulo_grande: 'X Bacon', destaque: 'R$ 29,90', destaque_pequeno: 'no lanche', mensagem: 'Válido até {fim}.', mensagem_grande: 'Peça já pelo site!' },
+    { id: 'voltamos', nome: 'Voltamos', dica: 'Avisar que reabriu', selo: 'Aviso', titulo: 'Já estamos', titulo_grande: 'De volta', destaque: '', destaque_pequeno: '', mensagem: 'Os pedidos pelo site já estão liberados.', mensagem_grande: 'Bom apetite!' },
+    { id: 'branco', nome: 'Em branco', dica: 'Escrever do zero', selo: 'Aviso', titulo: '', titulo_grande: '', destaque: '', destaque_pequeno: '', mensagem: '', mensagem_grande: '' }
+  ];
+  function ligarAviso(AV, avRow, LS) {
     let avSalvo = avRow || {};
     // Aviso no site: o texto é escrito direto na janela (igual o cliente vê); ao lado só datas, ligar e quantas vezes
     const vv = (id) => ($('#' + id) ? $('#' + id).value.trim() : '');
-    const avDados = () => ({ ativo: AV.ativo, frequencia: AV.frequencia, tema: AV.tema, selo: vv('avSelo'), titulo: vv('avT1'), titulo_grande: vv('avT2'), destaque: vv('avD1'), destaque_pequeno: vv('avD2'), mensagem: vv('avM1'), mensagem_grande: vv('avM2'), inicio: $('#avInicio').value || null, fim: $('#avFim').value || null });
+    const avDados = () => ({ ativo: AV.ativo, frequencia: 'sempre', tema: AV.tema, selo: vv('avSelo'), titulo: vv('avT1'), titulo_grande: vv('avT2'), destaque: vv('avD1'), destaque_pequeno: vv('avD2'), mensagem: vv('avM1'), mensagem_grande: vv('avM2'), inicio: $('#avInicio').value || null, fim: $('#avFim').value || null });
     const temTexto = (d) => [d.titulo, d.titulo_grande, d.destaque, d.destaque_pequeno, d.mensagem, d.mensagem_grande].some(Boolean);
     // As linhas grandes diminuem a letra para caber na largura da janela; a mensagem cresce para baixo
     const caber = (el) => {
@@ -2545,20 +2553,16 @@
     }));
     const diaBR = (d) => d.split('-').reverse().slice(0, 2).join('/');
     const avPintar = () => {
-      $('#avLig').checked = !!AV.ativo;
-      document.querySelectorAll('[data-avfreq]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.avfreq === AV.frequencia)));
       const st = $('#avStatus'), salvo = avSalvo;
       const hj = new Date(), hoje = hj.getFullYear() + '-' + String(hj.getMonth() + 1).padStart(2, '0') + '-' + String(hj.getDate()).padStart(2, '0');
-      let t = 'Desligado: não aparece no site', c = '';
-      if (window.avisoValendo && window.avisoValendo(salvo)) { t = '● Aparecendo no site agora'; c = ' cfg-aviso__st--ok'; }
-      else if (salvo.ativo && salvo.inicio && hoje < salvo.inicio) { t = 'Ligado: começa a aparecer em ' + diaBR(salvo.inicio); c = ' cfg-aviso__st--esp'; }
-      else if (salvo.ativo && salvo.fim && hoje > salvo.fim) t = 'O período terminou em ' + diaBR(salvo.fim) + ': não aparece mais';
-      else if (salvo.ativo) t = 'Ligado, mas sem texto: não aparece';
+      let t = '○ Fora do site', c = '';
+      if (window.avisoValendo && window.avisoValendo(salvo)) { t = '● No site agora' + (salvo.fim ? ' até ' + diaBR(salvo.fim) : ''); c = ' cfg-aviso__st--ok'; }
+      else if (salvo.ativo && salvo.inicio && hoje < salvo.inicio) { t = '● Publicado: entra no site em ' + diaBR(salvo.inicio); c = ' cfg-aviso__st--esp'; }
+      else if (salvo.ativo && salvo.fim && hoje > salvo.fim) t = '○ Fora do site (terminou em ' + diaBR(salvo.fim) + ')';
+      $('#avTirar').hidden = !salvo.ativo || (salvo.fim && hoje > salvo.fim);
       st.className = 'cfg-aviso__st' + c; st.textContent = t;
     };
     avPintar();
-    $('#avLig').addEventListener('change', (e) => { AV.ativo = e.target.checked; avPintar(); });
-    document.querySelectorAll('[data-avfreq]').forEach((b) => b.addEventListener('click', () => { AV.frequencia = b.dataset.avfreq; avPintar(); }));
     // Imagem do aviso para o feed do Instagram (1080 × 1350, retrato 4:5), no mesmo layout das artes do Leandro's:
     // cabeçalho do tema, fundo amarelo com a estampa, selo, título, quadro preto das datas, mensagem e rodapé preto.
     // Desenhada direto no canvas (medidas tiradas da arte de referência, que tem 1122 × 1402); só os textos mudam.
@@ -2665,18 +2669,68 @@
         aviso('Não foi possível gerar a imagem. Tente de novo.');
       } finally { bt.disabled = false; bt.textContent = txtBt; }
     });
-    $('#formAviso').addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      const d = avDados();
-      if (d.ativo && !temTexto(d)) return aviso('Escreva o aviso na janela antes de ligar.');
-      if (d.inicio && d.fim && d.fim < d.inicio) return aviso('A data de parar de mostrar é antes da data de começar.');
-      const bt = $('#avSalvar'); bt.disabled = true; bt.textContent = 'Salvando…';
+    // Publicar / tirar do site (o cliente vê toda vez que abre o site)
+    const gravar = async (ativo, bt) => {
+      const d = Object.assign(avDados(), { ativo });
+      if (ativo && !temTexto(d)) return aviso('Escolha um modelo ou escreva o aviso na janela antes de publicar.');
+      if (d.inicio && d.fim && d.fim < d.inicio) return aviso('O último dia está antes do primeiro dia.');
+      const txt = bt.textContent; bt.disabled = true; bt.textContent = ativo ? 'Publicando…' : 'Tirando…';
       const { data: salvo, error } = await sb.from('aviso_site').update(Object.assign({}, d, { atualizado_em: new Date().toISOString() })).eq('id', true).select().maybeSingle();
-      bt.disabled = false; bt.textContent = 'Salvar e publicar no site';
+      let erroPausa = null;
+      const pausa = $('#avPausa').checked;
+      if (!error && salvo && ativo && LS && !!LS.pausa_com_aviso !== pausa) {
+        const r = await sb.from('loja_status').update({ pausa_com_aviso: pausa, atualizado_em: new Date().toISOString(), atualizado_por: sessao && sessao.user ? sessao.user.email : null }).eq('id', true).select().maybeSingle();
+        if (r.error || !r.data) erroPausa = r.error ? r.error.message : 'sem permissão'; else Object.assign(LS, r.data);
+      }
+      bt.disabled = false; bt.textContent = txt;
       if (error || !salvo) return aviso('Não foi possível salvar o aviso: ' + (error ? error.message : 'sem permissão'));
       avSalvo = salvo; AV.ativo = salvo.ativo; avPintar();
-      aviso(!salvo.ativo ? 'Aviso salvo e desligado. Ele não aparece no site.' : window.avisoValendo(salvo) ? 'Aviso publicado. Quem abrir o site agora já vê.' : 'Aviso salvo. Ele aparece no site nas datas escolhidas.', 'ok');
-    });
+      if (erroPausa) return aviso('O aviso foi salvo, mas não deu para mudar a pausa dos pedidos: ' + erroPausa);
+      aviso(!salvo.ativo ? 'Aviso tirado do site.' : window.avisoValendo(salvo) ? 'Aviso publicado. Quem abrir o site agora já vê.' : 'Aviso publicado. Ele aparece no site nas datas escolhidas.', 'ok');
+    };
+    $('#avSalvar').addEventListener('click', (e) => gravar(true, e.currentTarget));
+    $('#avTirar').addEventListener('click', (e) => gravar(false, e.currentTarget));
+    $('#avVer').addEventListener('click', () => { const d = avDados(); if (!temTexto(d)) return aviso('Escolha um modelo ou escreva o aviso na janela.'); window.mostrarAvisoSite(d); });
+    $('#formAviso').addEventListener('submit', (ev) => ev.preventDefault());
+    // Modelos e datas: as datas viram o quadro preto ("02 a 10 · de janeiro") e o dia da volta
+    const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    let modelo = null, temaTocado = false;
+    const textoDatas = (ini, fim) => {
+      if (!ini && !fim) return null;
+      const a = (ini || fim).split('-'), b = (fim || ini).split('-');
+      if (a.join() === b.join()) return { d1: 'Dia ' + a[2], d2: 'de ' + MESES[+a[1] - 1] };
+      if (a[1] === b[1] && a[0] === b[0]) return { d1: a[2] + ' a ' + b[2], d2: 'de ' + MESES[+a[1] - 1] };
+      return { d1: a[2] + '/' + a[1] + ' a ' + b[2] + '/' + b[1], d2: '' };
+    };
+    const temaDaData = (iso) => { if (!iso) return null; const [, m, d] = iso.split('-').map(Number); if ((m === 12 && d >= 31) || (m === 1 && d <= 2)) return 'anonovo'; if (m === 12 && d >= 15) return 'natal'; return 'padrao'; };
+    const aplicarModelo = (inicial) => {
+      const ini = $('#avInicio').value, fim = $('#avFim').value, d = avDados();
+      if (modelo) {
+        const t = modelo.datas ? textoDatas(ini, fim) : null;
+        const volta = fim ? somaDias(fim, 1).split('-')[2].replace(/^0/, '') : '';
+        const troca = (x) => String(x || '').replace('{volta}', volta).replace('{fim}', fim ? diaBR(fim) : '');
+        Object.assign(d, { selo: modelo.selo, titulo: modelo.titulo, titulo_grande: modelo.titulo_grande,
+          destaque: modelo.datas ? (t ? t.d1 : '') : modelo.destaque, destaque_pequeno: modelo.datas ? (t ? t.d2 : '') : modelo.destaque_pequeno,
+          mensagem: !fim && /\{volta\}|\{fim\}/.test(modelo.mensagem) ? (modelo.datas ? 'Voltamos em breve!' : '') : troca(modelo.mensagem), mensagem_grande: modelo.mensagem_grande });
+      }
+      if (!inicial && !temaTocado && (ini || fim)) { const tm = temaDaData(ini || fim); if (tm) { AV.tema = d.tema = tm; document.querySelectorAll('[data-avtema]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.avtema === tm))); } }
+      if (!inicial) montarEditor(d);
+      const t = textoDatas(ini, fim), au = $('#avAuto');
+      au.hidden = !(ini || fim);
+      if (ini || fim) au.innerHTML = (modelo && modelo.datas && t ? `O aviso escreve sozinho <b>"${esc((t.d1 + ' ' + t.d2).trim())}"</b> e ` : 'O aviso ') + (ini && fim ? `fica no site de <b>${diaBR(ini)}</b> até <b>${diaBR(fim)}</b>.` : fim ? `fica no site até <b>${diaBR(fim)}</b>.` : `entra no site em <b>${diaBR(ini)}</b>.`);
+    };
+    document.querySelectorAll('[data-avmod]').forEach((b) => b.addEventListener('click', () => {
+      modelo = AV_MODELOS.find((m) => m.id === b.dataset.avmod);
+      document.querySelectorAll('[data-avmod]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      $('#avPausa').checked = !!modelo.pausa;
+      aplicarModelo();
+    }));
+    ['#avInicio', '#avFim'].forEach((id) => $(id).addEventListener('change', () => {
+      if (id === '#avInicio' && $('#avInicio').value && (!$('#avFim').value || $('#avFim').value < $('#avInicio').value)) $('#avFim').value = $('#avInicio').value;
+      aplicarModelo();
+    }));
+    document.querySelectorAll('[data-avtema]').forEach((b) => b.addEventListener('click', () => { temaTocado = true; }));
+    aplicarModelo(true);
   }
   // Quem cuida do site: administrador ou usuário com senha dos dados sensíveis (pedidos pelo site, aviso e cardápio)
   const podeSite = () => souAdmin || temSenhaSens;
@@ -2691,7 +2745,7 @@
         <a class="btn btn--amarelo" href="#/cardapio">${svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>')}Editar cardápio</a></div>
       ${htmlAviso(AV, LS)}
 `;
-    ligarAviso(AV, avRow); ligarSite(LS);
+    ligarAviso(AV, avRow, LS); ligarSite(LS);
   }
   // ---------- Usuários do painel (só administradores) ----------
   async function fnUsuarios(corpo) {
@@ -2820,7 +2874,7 @@
       const u = usuarios.find((x) => x.user_id === alvo);
       aviso(alvo ? `Permissões de ${u ? u.nome : 'este usuário'} salvas. Ele já vê assim ao abrir ou atualizar o painel.` : 'Permissões padrão salvas. Os usuários comuns já veem assim ao abrir ou atualizar o painel.', 'ok');
     });
-    ligarAviso(AV, avRow); ligarSite(LS);
+    ligarAviso(AV, avRow, LS); ligarSite(LS);
     { const cfgCx = await sb.from('config_painel').select('caixa_modo_comum').maybeSingle(); let modoCx = (cfgCx.data && cfgCx.data.caixa_modo_comum) || 'geral';
       const marcar = () => { C().querySelectorAll('[data-cxmodo]').forEach((b) => { const on = b.dataset.cxmodo === modoCx; b.setAttribute('aria-pressed', String(on)); b.querySelector('.cx-opt__sel').textContent = on ? '✓ Em uso' : 'Usar esta'; }); $('#cxModoAgora').innerHTML = 'Em uso agora: <b>' + (modoCx === 'geral' ? 'Caixa da noite' : 'Caixa por pessoa') + '</b>'; };
       marcar();
