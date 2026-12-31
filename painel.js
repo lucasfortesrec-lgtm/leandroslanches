@@ -35,6 +35,7 @@
     .concat(String(p.criado_em || '') >= '2026-12-20T17:30' && (p.molhos || []).includes('Maionese caseira') ? ['Ketchup', 'Mostarda'].filter((m) => !(p.molhos || []).includes(m)).map((m) => 'SEM ' + m.toUpperCase()) : []).join(', ');
   // Molhos que o cliente pediu para tirar (ketchup e mostarda vêm em todo lanche): vai na via da cozinha
   const molhosSem = (p) => (String(p.criado_em || '') >= '2026-12-20T17:30' && (p.molhos || []).includes('Maionese caseira') ? ['Ketchup', 'Mostarda'].filter((m) => !(p.molhos || []).includes(m)) : []);
+  const ehBebida = (it) => { if (it.id === 'bebidas_div') return true; const c = (typeof CARDAPIO !== 'undefined' ? CARDAPIO : []).find((k) => k.itens.some((i) => i.id === it.id)); if (!c) return false; const i = c.itens.find((x) => x.id === it.id); return c.id === 'bebidas' || !!i.bebida; };
   // Lanche (não é bebida, doce, maionese extra nem valor extra): é nele que vão os molhos
   const ehLanche = (it) => { const c = (typeof CARDAPIO !== 'undefined' ? CARDAPIO : []).find((k) => k.itens.some((i) => i.id === it.id)); if (!c) return false; const i = c.itens.find((x) => x.id === it.id); return c.id !== 'bebidas' && c.id !== 'doces' && !i.bebida && !i.doce; };
   const formasDe = (p) => (Array.isArray(p.pagamentos) && p.pagamentos.length ? p.pagamentos.map((x) => x.forma) : String(p.pagamento || '').split(' + ').filter(Boolean));
@@ -2145,7 +2146,9 @@
     cache = {};
     if (location.hash === '#/adicionar/' + id) location.hash = '#/pedido/' + id;
     aviso('Itens acrescentados: ' + nomeMesa(novo) + '.');
-    if (Array.isArray(d.vias) && d.vias.length) setTimeout(() => imprimir(novo, d.vias), 600);
+    // Cozinha imprime sozinha só as comidas acrescentadas (bebidas e valor extra não saem)
+    const comidas = (novo.itens || []).filter((it) => it.id !== 'extra' && !ehBebida(it));
+    if (comidas.length) setTimeout(() => imprimir(Object.assign({}, novo, { itens: comidas }), ['cozinha']), 600);
   });
 
   // ---------- Exportar planilha ----------

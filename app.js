@@ -1030,7 +1030,7 @@
   });
 
   function renderEnvio() {
-    $('#envioInfo').textContent = ACRESCENTAR ? 'Na cozinha sai só o que for acrescentado agora.' : !EDITAR && contaAberta() ? (E.modo === 'Mensalista' ? 'O pedido entra na conta do mensalista (em Pedidos → Mensalistas).' : 'A comanda vai para o começo do varal e fica aberta até fechar a conta.') : EDITAR ? 'A alteração vale só no painel. O cliente não recebe aviso.' : BALCAO ? 'O pedido é registrado no painel como Balcão (sem WhatsApp).' : 'O pedido abre no WhatsApp do Leandro\'s já escrito. É só tocar em enviar.';
+    $('#envioInfo').textContent = ACRESCENTAR ? 'A cozinha imprime sozinha só as comidas acrescentadas agora. Bebidas não saem.' : !EDITAR && contaAberta() ? (E.modo === 'Mensalista' ? 'O pedido entra na conta do mensalista (em Pedidos → Mensalistas).' : 'A comanda vai para o começo do varal e fica aberta até fechar a conta.') : EDITAR ? 'A alteração vale só no painel. O cliente não recebe aviso.' : BALCAO ? 'O pedido é registrado no painel como Balcão (sem WhatsApp).' : 'O pedido abre no WhatsApp do Leandro\'s já escrito. É só tocar em enviar.';
     $('#viaDelivery').hidden = E.modo !== 'Entrega';
     $('#envioOk').hidden = !(ultimoEnviado && !E.carrinho.length);
     $('#okNumero').textContent = ultimoEnviado ? '#' + ultimoEnviado : '';
@@ -1047,7 +1047,7 @@
   if (BALCAO) {
     $('.aba[data-modo="Mesa"]').hidden = false;
     $('.aba[data-modo="Mensalista"]').hidden = false;
-    $('#viasOp').hidden = false;
+    $('#viasOp').hidden = ACRESCENTAR; // ao acrescentar a cozinha imprime sozinha (só as comidas)
     viasPadrao();
     window.addEventListener('storage', (ev) => { if (ev.key === 'll_impressao_auto' || ev.key === 'll_vias_auto_3') viasPadrao(); });
     $('#nome').placeholder = 'Se não informar, fica como NÃO INFORMADO';
