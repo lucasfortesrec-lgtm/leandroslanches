@@ -199,7 +199,7 @@
   let cache = {};
   const PERIODOS = { hoje: 'Hoje', ontem: 'Ontem', '7': '7 dias', '30': '30 dias', mes: 'Este mês', periodo: 'Período', tudo: 'Total' };
   // Filtros com várias escolhas: toque para marcar ou desmarcar. Períodos e origens marcados somam (ex.: Hoje + Ontem; Mesas + Mensalistas)
-  const filtro = { pers: new Set(['hoje']), oris: new Set(), de: '', ate: '', busca: '', periodo: 'hoje' };
+  const filtro = { pers: new Set(['hoje']), oris: new Set(), de: '', ate: '', busca: '', periodo: 'hoje', manual: false }; // manual: a pessoa escolheu o período
   const diaNoite = (t) => noite(t).toLocaleDateString('en-CA', { timeZone: TZ }); // AAAA-MM-DD da noite de trabalho
   const somaDias = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   function faixas() { // cada período marcado vira um intervalo de noites [de, até]
@@ -499,12 +499,12 @@
       if (filtro.pers.has(k) && filtro.pers.size === 1) return;
       filtro.pers = new Set([k]);
       if (k === 'periodo' && !filtro.de) filtro.de = filtro.ate = diaNoite(Date.now());
-      chavePeriodo(); rotear();
+      filtro.manual = true; chavePeriodo(); rotear();
     }));
     el.querySelectorAll('[data-pdata]').forEach((i) => i.addEventListener('change', () => {
       filtro[i.dataset.pdata] = i.value;
       if (filtro.de && filtro.ate && filtro.de > filtro.ate) [filtro.de, filtro.ate] = [filtro.ate, filtro.de];
-      chavePeriodo(); rotear();
+      filtro.manual = true; chavePeriodo(); rotear();
     }));
     // Origem: "Todos" limpa as marcações; marcar várias soma (ex.: Mesas + Mensalistas)
     el.querySelectorAll('[data-ori]').forEach((b) => b.addEventListener('click', () => {
@@ -922,8 +922,28 @@
       (dig.length >= 3 && (String(p.cliente_tel || '').includes(dig) || String(p.numero || '').replace(/\D/g, '') === dig));
   }
   const selPed = { on: false, ids: new Set() };
+  // Sem pedido hoje: mostra ontem ou o último dia que teve pedido, já com esse período marcado nos filtros.
+  // Vale até a pessoa escolher um período; quando entra o primeiro pedido do dia, volta sozinho para Hoje.
+  async function periodoAutomatico() {
+    if (filtro.manual || filtro.busca) return;
+    filtro.pers = new Set(['hoje']); chavePeriodo();
+    const abertosHoje = (await carregarAbertos()).filter((p) => !ehMensal(p) && noPeriodo(p));
+    if (abertosHoje.length || (await carregar(filtro.periodo)).length) return;
+    try {
+      const hoje = diaNoite(Date.now()), ontem = somaDias(hoje, -1);
+      const { data, error } = await sb.from('pedidos').select('criado_em, numero').lt('criado_em', inicioNoite(hoje).toISOString()).order('criado_em', { ascending: false }).limit(20);
+      if (error) return;
+      const ult = (data || []).find((p) => !/^SIM-/.test(p.numero || ''));
+      if (!ult) return;
+      const dia = diaNoite(ult.criado_em);
+      if (dia === ontem && (souAdmin || pode('ontem'))) filtro.pers = new Set(['ontem']);
+      else if (souAdmin) { filtro.pers = new Set(['periodo']); filtro.de = filtro.ate = dia; }
+      chavePeriodo();
+    } catch (e) { /* sem internet: fica em Hoje */ }
+  }
   async function telaPedidos() {
     carregando();
+    await periodoAutomatico();
     // Pedidos: também as comandas em aberto só do período escolhido (conta de mensalista fica sempre, pois junta vários dias)
     const abertos = semMensal(porOrigem(await carregarAbertos())).filter((p) => filtro.periodo === 'tudo' || ehMensal(p) || noPeriodo(p));
     const fechados = semMensal(porOrigem(await carregar(filtro.periodo)));
