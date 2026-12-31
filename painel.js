@@ -2714,15 +2714,33 @@
           mensagem: !fim && /\{volta\}|\{fim\}/.test(modelo.mensagem) ? (modelo.datas ? 'Voltamos em breve!' : '') : troca(modelo.mensagem), mensagem_grande: modelo.mensagem_grande });
       }
       if (!inicial && !temaTocado && (ini || fim)) { const tm = temaDaData(ini || fim); if (tm) { AV.tema = d.tema = tm; document.querySelectorAll('[data-avtema]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.avtema === tm))); } }
+      d.tema = AV.tema;
       if (!inicial) montarEditor(d);
       const t = textoDatas(ini, fim), au = $('#avAuto');
       au.hidden = !(ini || fim);
       if (ini || fim) au.innerHTML = (modelo && modelo.datas && t ? `O aviso escreve sozinho <b>"${esc((t.d1 + ' ' + t.d2).trim())}"</b> e ` : 'O aviso ') + (ini && fim ? `fica no site de <b>${diaBR(ini)}</b> até <b>${diaBR(fim)}</b>.` : fim ? `fica no site até <b>${diaBR(fim)}</b>.` : `entra no site em <b>${diaBR(ini)}</b>.`);
     };
-    document.querySelectorAll('[data-avmod]').forEach((b) => b.addEventListener('click', () => {
+    // Férias: pergunta o cabeçalho (sem arte ou com arte de Natal / Ano Novo)
+    const escolherCabecalho = (atual) => new Promise((ok) => {
+      const fundo = document.createElement('div');
+      fundo.className = 'trava';
+      fundo.innerHTML = `<div class="trava__card av-cab" role="dialog" aria-modal="true" aria-label="Escolha o cabeçalho"><button type="button" class="trava__x" aria-label="Fechar">✕</button>
+        <h2>Escolha o cabeçalho do aviso</h2><p class="av-cab__d">Com arte ou sem arte. Dá para trocar depois em "Mais opções".</p>
+        <div class="av-cab__ops">${[['padrao', 'Sem arte', 'Só a marca'], ['natal', 'Natal', 'Gorro e árvore'], ['anonovo', 'Ano Novo', 'Fogos']].map(([t, n, d]) => `<button type="button" class="av-cab__op" data-cab="${t}" aria-pressed="${t === atual}"><img src="topo-${t}.webp?v=5" alt=""><b>${n}</b><small>${d}</small></button>`).join('')}</div></div>`;
+      document.body.appendChild(fundo);
+      const sair = (v) => { fundo.remove(); ok(v); };
+      fundo.querySelector('.trava__x').addEventListener('click', () => sair(null));
+      fundo.addEventListener('click', (e) => { if (e.target === fundo) sair(null); });
+      fundo.querySelectorAll('[data-cab]').forEach((x) => x.addEventListener('click', () => sair(x.dataset.cab)));
+    });
+    document.querySelectorAll('[data-avmod]').forEach((b) => b.addEventListener('click', async () => {
       modelo = AV_MODELOS.find((m) => m.id === b.dataset.avmod);
       document.querySelectorAll('[data-avmod]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       $('#avPausa').checked = !!modelo.pausa;
+      if (modelo.id === 'ferias') {
+        const t = await escolherCabecalho(AV.tema || 'padrao');
+        if (t) { AV.tema = t; temaTocado = true; document.querySelectorAll('[data-avtema]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.avtema === t))); }
+      }
       aplicarModelo();
     }));
     ['#avInicio', '#avFim'].forEach((id) => $(id).addEventListener('change', () => {
