@@ -2506,8 +2506,7 @@
               <label class="campo">Último dia<input type="date" id="avFim" value="${esc(AV.fim || '')}"></label></div>
               <p class="cfg-aviso__auto" id="avAuto"></p>
               <label class="cfg-aviso__cx"><input type="checkbox" id="avPausa" ${LS.pausa_com_aviso ? 'checked' : ''}><span>Não receber pedidos pelo site nesses dias<small>O cardápio continua aparecendo, mas o cliente não consegue enviar pedido.</small></span></label>
-              <details class="cfg-aviso__mais"><summary>Mais opções (cabeçalho)</summary>
-                <div class="cfg-aviso__temas" role="group" aria-label="Cabeçalho do aviso">${[['padrao', 'Padrão'], ['natal', 'Natal'], ['anonovo', 'Ano Novo']].map(([t, n]) => `<button type="button" class="cfg-aviso__tema" data-avtema="${t}" aria-pressed="${AV.tema === t}"><img src="topo-${t}.webp?v=5" alt=""><span>${n}</span></button>`).join('')}</div></details></div>
+</div>
             <div class="cfg-aviso__passo"><h3><b>3</b> Publique</h3>
               <div class="cfg-aviso__pub"><button type="button" class="btn btn--amarelo" id="avSalvar">Publicar no site</button><button type="button" class="btn-link-remover" id="avTirar">Tirar do site</button></div>
               <div class="cfg-aviso__sec"><button type="button" class="btn" id="avVer">Ver como o cliente vê</button><button type="button" class="btn btn--preto" id="avFeed">Baixar imagem para o Instagram</button></div></div>
@@ -2518,7 +2517,7 @@
   // Modelos do aviso: um toque preenche a janela. datas: o quadro preto e a volta saem das datas escolhidas
   const AV_MODELOS = [
     { id: 'feriado', nome: 'Fechado no feriado', dica: 'Um ou mais dias fechado', datas: true, pausa: true, selo: 'Aviso de funcionamento', titulo: 'Estaremos', titulo_grande: 'Fechados', mensagem: 'Voltamos dia {volta}!', mensagem_grande: 'Bom feriado!' },
-    { id: 'ferias', nome: 'Férias', dica: 'Fechado por uns dias', datas: true, pausa: true, selo: 'Aviso de funcionamento', titulo: 'Estaremos', titulo_grande: 'De férias', mensagem: 'Voltamos dia {volta} com tudo!', mensagem_grande: 'Até já!' },
+    { id: 'ferias', nome: 'Fim de Ano', dica: 'Fechado nas festas', datas: true, pausa: true, selo: 'Aviso de funcionamento', titulo: 'Estaremos', titulo_grande: 'De férias', mensagem: 'Voltamos dia {volta} com tudo!', mensagem_grande: 'Até já!' },
     { id: 'horario', nome: 'Horário diferente', dica: 'Abre mais tarde ou fecha antes', selo: 'Aviso', titulo: 'Hoje abrimos', titulo_grande: 'Mais tarde', destaque: 'Às 20h', destaque_pequeno: '', mensagem: 'Os pedidos pelo site também começam nesse horário.', mensagem_grande: 'Te esperamos!' },
     { id: 'promo', nome: 'Promoção', dica: 'Oferta por tempo limitado', selo: 'Promoção', titulo: 'Só esta semana', titulo_grande: 'X Bacon', destaque: 'R$ 29,90', destaque_pequeno: 'no lanche', mensagem: 'Válido até {fim}.', mensagem_grande: 'Peça já pelo site!' },
     { id: 'voltamos', nome: 'Voltamos', dica: 'Avisar que reabriu', selo: 'Aviso', titulo: 'Já estamos', titulo_grande: 'De volta', destaque: '', destaque_pequeno: '', mensagem: 'Os pedidos pelo site já estão liberados.', mensagem_grande: 'Bom apetite!' },
@@ -2720,12 +2719,12 @@
       au.hidden = !(ini || fim);
       if (ini || fim) au.innerHTML = (modelo && modelo.datas && t ? `O aviso escreve sozinho <b>"${esc((t.d1 + ' ' + t.d2).trim())}"</b> e ` : 'O aviso ') + (ini && fim ? `fica no site de <b>${diaBR(ini)}</b> até <b>${diaBR(fim)}</b>.` : fim ? `fica no site até <b>${diaBR(fim)}</b>.` : `entra no site em <b>${diaBR(ini)}</b>.`);
     };
-    // Férias: pergunta o cabeçalho (sem arte ou com arte de Natal / Ano Novo)
+    // Fim de Ano: pergunta o cabeçalho (sem arte ou com arte de Natal / Ano Novo)
     const escolherCabecalho = (atual) => new Promise((ok) => {
       const fundo = document.createElement('div');
       fundo.className = 'trava';
       fundo.innerHTML = `<div class="trava__card av-cab" role="dialog" aria-modal="true" aria-label="Escolha o cabeçalho"><button type="button" class="trava__x" aria-label="Fechar">✕</button>
-        <h2>Escolha o cabeçalho do aviso</h2><p class="av-cab__d">Com arte ou sem arte. Dá para trocar depois em "Mais opções".</p>
+        <h2>Escolha o cabeçalho do aviso</h2><p class="av-cab__d">Com arte ou sem arte. Para trocar depois, toque em "Fim de Ano" de novo.</p>
         <div class="av-cab__ops">${[['padrao', 'Sem arte', 'Só a marca'], ['natal', 'Natal', 'Gorro e árvore'], ['anonovo', 'Ano Novo', 'Fogos']].map(([t, n, d]) => `<button type="button" class="av-cab__op" data-cab="${t}" aria-pressed="${t === atual}"><img src="topo-${t}.webp?v=5" alt=""><b>${n}</b><small>${d}</small></button>`).join('')}</div></div>`;
       document.body.appendChild(fundo);
       const sair = (v) => { fundo.remove(); ok(v); };
