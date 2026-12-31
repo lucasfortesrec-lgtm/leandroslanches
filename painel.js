@@ -33,6 +33,10 @@
   // Molhos com a quantidade de maionese; pagamento com a divisão por forma
   const molhosTxt = (p) => (p.molhos || []).map((m) => (m === 'Maionese caseira' && p.maionese_qtd > 1 ? m + ' (' + p.maionese_qtd + ')' : m))
     .concat(String(p.criado_em || '') >= '2026-12-20T17:30' && (p.molhos || []).includes('Maionese caseira') ? ['Ketchup', 'Mostarda'].filter((m) => !(p.molhos || []).includes(m)).map((m) => 'SEM ' + m.toUpperCase()) : []).join(', ');
+  // Molhos que o cliente pediu para tirar (ketchup e mostarda vêm em todo lanche): vai na via da cozinha
+  const molhosSem = (p) => (String(p.criado_em || '') >= '2026-12-20T17:30' && (p.molhos || []).includes('Maionese caseira') ? ['Ketchup', 'Mostarda'].filter((m) => !(p.molhos || []).includes(m)) : []);
+  // Lanche (não é bebida, doce, maionese extra nem valor extra): é nele que vão os molhos
+  const ehLanche = (it) => { const c = (typeof CARDAPIO !== 'undefined' ? CARDAPIO : []).find((k) => k.itens.some((i) => i.id === it.id)); if (!c) return false; const i = c.itens.find((x) => x.id === it.id); return c.id !== 'bebidas' && c.id !== 'doces' && !i.bebida && !i.doce; };
   const formasDe = (p) => (Array.isArray(p.pagamentos) && p.pagamentos.length ? p.pagamentos.map((x) => x.forma) : String(p.pagamento || '').split(' + ').filter(Boolean));
   const pagTxt = (p) => (Array.isArray(p.pagamentos) && p.pagamentos.length > 1
     ? p.pagamentos.map((x) => x.forma + ' ' + brl(x.valor)).join(' + ') : (p.pagamento || ''));
@@ -1749,11 +1753,14 @@
     if (via === 'delivery') return comandaDelivery(p);
     const completa = via === 'completa'; // só a do estabelecimento leva telefone e endereço
     const valores = via !== 'cozinha'; // a da cozinha sai sem preços, total e pagamento
+    // Cozinha: o molho que o cliente tirou (ketchup, mostarda) vai na mesma caixa do "Sem" de cada lanche
+    const semM = via === 'cozinha' ? molhosSem(p).map((m) => m.toLowerCase()) : [];
     const itens = (p.itens || []).map((it) => {
       const sub = [];
+      const tirar = (it.sem && it.sem.length && !it.completo ? it.sem.map((x) => String(x).toLowerCase()) : []).concat(semM.length && ehLanche(it) ? semM : []);
       if (it.completo) sub.push('<p class="c-sub">COMPLETO</p>');
-      else if (it.sem && it.sem.length) sub.push(`<p class="c-sub c-sem">SEM: ${esc(it.sem.join(', ').toUpperCase())}</p>`);
-      else if (it.ingredientes) sub.push(`<p class="c-sub">SÓ COM: ${esc(it.ingredientes.join(', '))}</p>`);
+      if (tirar.length) sub.push(`<p class="c-sub c-sem">Sem: ${esc(tirar.join(', '))}</p>`);
+      if (!it.completo && !(it.sem && it.sem.length) && it.ingredientes) sub.push(`<p class="c-sub">SÓ COM: ${esc(it.ingredientes.join(', '))}</p>`);
       if (it.adicionais && it.adicionais.length) it.adicionais.forEach((a) => sub.push(`<p class="c-sub">+ ${esc(a)}</p>`));
       if (it.bebidas && it.bebidas.length) it.bebidas.forEach((b) => sub.push(`<p class="c-sub">${esc(b)}</p>`));
       if (it.obs) sub.push(`<p class="c-sub c-obs">Preparo: ${esc(it.obs)}</p>`);
@@ -1762,13 +1769,13 @@
     const entrega = p.recebimento === 'Entrega';
     return `<p class="c-dest">${NOME_VIA[via].toUpperCase()}</p><p class="c-loja">LEANDRO'S LANCHES</p>
       <p class="c-num">PEDIDO #${esc(p.numero)}</p>${p.acrescimo ? '<p class="c-alt">ACRÉSCIMO</p>' : ''}${p.alterado ? '<p class="c-alt">PEDIDO ALTERADO</p>' : ''}
-      <p class="c-modo">${entrega ? 'ENTREGA' : p.recebimento === 'Mesa' ? 'MESA' + (p.mesa ? ' ' + esc(p.mesa) : '') : ehMensal(p) ? 'MENSALISTA' : 'RETIRADA'}</p>
+      ${completa && entrega ? '' : `<p class="c-modo">${entrega ? 'ENTREGA' : p.recebimento === 'Mesa' ? 'MESA' + (p.mesa ? ' ' + esc(p.mesa) : '') : ehMensal(p) ? 'MENSALISTA' : 'RETIRADA'}</p>`}
       <p class="c-data">${dataBR(p.criado_em)} às ${horaBR(p.criado_em)}</p>
       <hr>
       ${completa ? (p.cliente_nome ? `<p class="c-cli">${esc(p.cliente_nome)}</p>` : '') + (p.cliente_tel ? `<p>${esc(telFmt(p.cliente_tel))}</p>` : '') : nomeCurto(p)}
       ${completa && entrega && p.rua ? `<p class="c-end">${esc(p.rua)}, ${esc(p.numero_end || '')}</p>${p.complemento ? `<p class="c-end">${esc(p.complemento)}</p>` : ''}<p class="c-end">${esc(p.bairro || '')}</p>${p.referencia ? `<p>Ref.: ${esc(p.referencia)}</p>` : ''}` : ''}
       <hr><p class="c-tit">ITENS</p>${itens}
-      ${p.molhos && p.molhos.length ? `<hr><p class="c-tit">MOLHOS</p><p class="c-sub">${esc(molhosTxt(p))}</p>` : ''}
+      ${valores && p.molhos && p.molhos.length ? `<hr><p class="c-tit">MOLHOS</p><p class="c-sub">${esc(molhosTxt(p))}</p>` : ''}
       ${p.observacao ? `<hr><p class="c-tit">OBSERVAÇÃO</p><p>${esc(p.observacao)}</p>` : ''}
       ${valores ? `<hr>${linhasDesconto(p)}<p class="c-total"><span>TOTAL</span><span>${brl(p.total)}</span></p>
       ${blocoPagamento(p)}` : ''}
@@ -1785,6 +1792,7 @@
   function comandaDelivery(p) {
     return `<p class="c-dest">DELIVERY</p><p class="c-loja">LEANDRO'S LANCHES</p>
       <p class="c-num">PEDIDO #${esc(p.numero)}</p>${p.alterado ? '<p class="c-alt">PEDIDO ALTERADO</p>' : ''}
+      <p class="c-modo">ENTREGA</p>
       <p class="c-data">${dataBR(p.criado_em)} às ${horaBR(p.criado_em)}</p>
       <hr><p class="c-tit">ENTREGAR PARA</p>${nomeCurto(p)}
       <hr><p class="c-tit">CONFERIR ITENS</p>${(p.itens || []).map((it) => `<p class="c-conf">${esc(it.qtd)} · ${esc(nomeItem(it))}</p>`).join('')}
