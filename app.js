@@ -21,9 +21,10 @@
   CARDAPIO.forEach((s) => s.itens.forEach((it) => { ITENS[it.id] = it; }));
 
   // ---------- Estado (fica salvo no aparelho, para não perder ao voltar do WhatsApp) ----------
-  const padrao = { carrinho: [], modo: BALCAO ? 'Retirada' : 'Entrega', pag: '', dividir: false, pags: [], linhas: [], form: {}, molhos: [], semMolhos: [], maioAd: 0, numero: null, passo: 0 };
+  const padrao = { carrinho: [], modo: BALCAO ? 'Retirada' : 'Entrega', pag: '', dividir: false, pags: [], linhas: [], form: {}, molhos: [], semMolhos: EDITAR ? [] : ['Ketchup', 'Mostarda'], molhosV: 2, maioAd: 0, numero: null, passo: 0 };
   let E;
-  try { E = Object.assign({}, padrao, JSON.parse(localStorage.getItem(CHAVE) || '{}')); } catch (e) { E = Object.assign({}, padrao); }
+  let salvoAntes = {};
+  try { salvoAntes = JSON.parse(localStorage.getItem(CHAVE) || '{}') || {}; E = Object.assign({}, padrao, salvoAntes); } catch (e) { E = Object.assign({}, padrao); }
   E.carrinho = (E.carrinho || []).filter((l) => ITENS[l.id]);
   E.pag = ''; E.dividir = false; E.pags = []; E.linhas = []; // nenhuma forma vem marcada: o cliente escolhe
   // Pagamento como no caixa, no site e no painel: uma linha por forma com o seu valor
@@ -31,7 +32,10 @@
   // Maionese agora tem quantidade (versões anteriores guardavam só se estava marcada)
   // Ketchup, mostarda e 1 maionese caseira já vêm em cada lanche; o cliente só escolhe a maionese adicional (paga)
   delete E.maio; E.molhos = [];
-  E.semMolhos = (Array.isArray(E.semMolhos) ? E.semMolhos : []).filter((m) => ['Ketchup', 'Mostarda'].includes(m)); // o que o cliente pediu para tirar
+  E.semMolhos = (Array.isArray(E.semMolhos) ? E.semMolhos : []).filter((m) => ['Ketchup', 'Mostarda'].includes(m)); // o que não vai
+  // Ketchup e mostarda começam desmarcados: o cliente marca o que quer (pedido guardado de antes da mudança também)
+  if (!EDITAR && salvoAntes.molhosV !== 2) { E.semMolhos = ['Ketchup', 'Mostarda']; E.molhosV = 2; }
+  if (!EDITAR) document.documentElement.classList.add('molhos-escolher');
   E.maioAd = Math.max(0, parseInt(E.maioAd, 10) || 0);
   const salvar = () => { if (EDITAR || ACRESCENTAR) return; try { localStorage.setItem(CHAVE, JSON.stringify(E)); } catch (e) { /* sem armazenamento */ } };
 
@@ -454,9 +458,9 @@
     if (extra) ex.textContent = `+ ${dinheiro(maioExtraValor())} de maionese adicional (${extra} × ${dinheiro(MAIO_EXTRA)})`;
     document.querySelectorAll('#molhosTirar input').forEach((i) => {
       i.checked = !E.semMolhos.includes(i.value);
-      i.closest('.molho').querySelector('[data-estado]').textContent = i.checked ? (ACRESCENTAR ? 'vai junto' : 'incluso') : (ACRESCENTAR ? 'toque para incluir' : 'sem ' + i.value.toLowerCase());
+      i.closest('.molho').querySelector('[data-estado]').textContent = i.checked ? (EDITAR ? 'incluso' : 'vai junto') : (EDITAR ? 'sem ' + i.value.toLowerCase() : 'toque para incluir');
     });
-    $('#molhosInclusos').textContent = ACRESCENTAR ? '1 maionese caseira já vem em cada lanche. Ketchup e mostarda só vão se marcar.' : lanches > 1 ? `Ketchup, mostarda e 1 maionese caseira já vêm em cada um dos ${lanches} lanches.` : 'Ketchup, mostarda e 1 maionese caseira já vêm em cada lanche.';
+    $('#molhosInclusos').textContent = !EDITAR ? (lanches > 1 ? `1 maionese caseira já vem em cada um dos ${lanches} lanches. Ketchup e mostarda só vão se marcar.` : '1 maionese caseira já vem em cada lanche. Ketchup e mostarda só vão se marcar.') : lanches > 1 ? `Ketchup, mostarda e 1 maionese caseira já vêm em cada um dos ${lanches} lanches.` : 'Ketchup, mostarda e 1 maionese caseira já vêm em cada lanche.';
   }
   document.querySelectorAll('#molhosTirar input').forEach((i) => i.addEventListener('change', () => {
     E.semMolhos = [...document.querySelectorAll('#molhosTirar input')].filter((x) => !x.checked).map((x) => x.value);
@@ -1079,6 +1083,7 @@
   if (EDITAR) {
     $('#btnEnvio1 span').textContent = 'Salvar alterações';
     $('#viasOp legend').textContent = 'Imprimir ao salvar';
+    const dicaE = document.querySelector('.molhos__dica'); if (dicaE) dicaE.textContent = 'Não quer ketchup ou mostarda? Toque para tirar.';
     window.parent.postMessage({ tipo: 'editar-pronto' }, location.origin);
   }
   if (BALCAO && !EDITAR && !ACRESCENTAR) window.parent.postMessage({ tipo: 'balcao-pronto' }, location.origin);
