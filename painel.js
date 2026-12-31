@@ -1451,7 +1451,7 @@
         if (d.fechou) { mesaTela = null; aviso(nomeMesa(p) + (avulso ? ' pago por completo e fechado.' : ' paga por completo e fechada.'), 'pago'); location.hash = '#/pedidos'; return; }
         mesaTela.pago = r2(jaPago + total);
         aviso(`Cliente ${proximo} pagou ${brl(total)}. Falta ${brl(n0(d.falta))}.`, 'pago');
-        localStorage.setItem('modoConta:' + p.id, 'consumo');
+        ficarConsumo.add(p.id); // logo depois de registrar, continua no Pagar por consumo
         rotear();
       });
     }
@@ -1459,15 +1459,14 @@
     const trocarModo = (m) => {
       modoBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === m)));
       $('#formConta').hidden = m === 'consumo'; $('#consumo').hidden = m !== 'consumo';
-      try { localStorage.setItem('modoConta:' + p.id, m); } catch (_) {}
       if (m === 'consumo') desenharConsumo();
     };
     modoBtns.forEach((b) => b.addEventListener('click', () => trocarModo(b.dataset.modo)));
     if (!mensal) {
       sb.from('pagamentos_parciais').select('*').eq('pedido_id', p.id).order('seq').then(({ data }) => {
         PP = data || [];
-        let m = null; try { m = localStorage.getItem('modoConta:' + p.id); } catch (_) {}
-        if (m === 'consumo' || (!m && PP.length)) trocarModo('consumo'); else if (!$('#consumo').hidden) desenharConsumo();
+        // Sempre abre em Pagar tudo; Pagar por consumo só quando a pessoa toca (ou logo depois de registrar um pagamento por consumo)
+        if (ficarConsumo.delete(p.id)) trocarModo('consumo'); else if (!$('#consumo').hidden) desenharConsumo();
       });
     }
     // Pedido avulso (site, entrega, retirada, balcão): a forma que o cliente escolheu já vem marcada; dá para trocar
@@ -1479,6 +1478,7 @@
     desenhar();
   }
   // Soma itens à comanda: lê a versão mais nova e só grava se ninguém mexeu nela nesse meio tempo
+  const ficarConsumo = new Set();
   async function acrescentarNaMesa(id, d) {
     for (let i = 0; i < 4; i++) {
       const { data: p, error } = await sb.from('pedidos').select('*').eq('id', id).maybeSingle();
