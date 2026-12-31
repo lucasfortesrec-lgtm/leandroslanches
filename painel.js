@@ -1778,8 +1778,8 @@
     const semM = via === 'cozinha' ? molhosSem(p).map((m) => m.toLowerCase()) : [];
     const itens = (p.itens || []).map((it) => {
       const sub = [];
-      const tirar = (it.sem && it.sem.length && !it.completo ? it.sem.map((x) => String(x).toLowerCase()) : []).concat(semM.length && ehLanche(it) ? semM : []);
-      if (it.completo) sub.push('<p class="c-sub">COMPLETO</p>');
+      const tirar = [...new Set((it.sem && it.sem.length && !it.completo ? it.sem.map((x) => String(x).toLowerCase()) : []).concat(semM.length && ehLanche(it) ? semM : []))];
+      if (it.completo && it.id !== 'maionese_extra' && it.id !== 'extra') sub.push('<p class="c-sub">COMPLETO</p>');
       if (tirar.length) sub.push(`<p class="c-sub c-sem">Sem: ${esc(tirar.join(', '))}</p>`);
       if (!it.completo && !(it.sem && it.sem.length) && it.ingredientes) sub.push(`<p class="c-sub">SÓ COM: ${esc(it.ingredientes.join(', '))}</p>`);
       if (it.adicionais && it.adicionais.length) it.adicionais.forEach((a) => sub.push(`<p class="c-sub">+ ${esc(a)}</p>`));
@@ -1837,7 +1837,7 @@
       document.body.appendChild(fr);
       const d = fr.contentDocument;
       d.open();
-      d.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido ${esc(p.numero)}</title><style>@page{margin:0}html,body{margin:0;padding:0;background:#fff}.comanda p,.comanda .c-sem{break-inside:avoid}${COMANDA_CSS}.comanda{width:min(44mm,100%);margin:0 auto;box-sizing:border-box;padding:0 2.5mm 12mm 1mm}</style></head><body><div class="comanda">${viasHtml(p, vias)}</div></body></html>`);
+      d.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido ${esc(p.numero)}</title><style>@page{margin:0}html,body{margin:0;padding:0;background:#fff}.comanda p,.comanda .c-sem{break-inside:avoid}${COMANDA_CSS}.comanda{width:min(44mm,100%);margin:0 0 0 clamp(0px,calc((100% - 44mm) / 2),7mm);box-sizing:border-box;padding:0 2.5mm 12mm 1mm}</style></head><body><div class="comanda">${viasHtml(p, vias)}</div></body></html>`);
       d.close();
       setTimeout(() => {
         // A comanda só é removida quando a janela de impressão fecha (afterprint): removê-la antes
