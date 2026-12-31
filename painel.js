@@ -2693,7 +2693,7 @@
     $('#formAviso').addEventListener('submit', (ev) => ev.preventDefault());
     // Modelos e datas: as datas viram o quadro preto ("02 a 10 · de janeiro") e o dia da volta
     const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-    let modelo = null, temaTocado = false;
+    let modelo = null;
     const textoDatas = (ini, fim) => {
       if (!ini && !fim) return null;
       const a = (ini || fim).split('-'), b = (fim || ini).split('-');
@@ -2701,7 +2701,6 @@
       if (a[1] === b[1] && a[0] === b[0]) return { d1: a[2] + ' a ' + b[2], d2: 'de ' + MESES[+a[1] - 1] };
       return { d1: a[2] + '/' + a[1] + ' a ' + b[2] + '/' + b[1], d2: '' };
     };
-    const temaDaData = (iso) => { if (!iso) return null; const [, m, d] = iso.split('-').map(Number); if ((m === 12 && d >= 31) || (m === 1 && d <= 2)) return 'anonovo'; if (m === 12 && d >= 15) return 'natal'; return 'padrao'; };
     const aplicarModelo = (inicial) => {
       const ini = $('#avInicio').value, fim = $('#avFim').value, d = avDados();
       if (modelo) {
@@ -2712,7 +2711,6 @@
           destaque: modelo.datas ? (t ? t.d1 : '') : modelo.destaque, destaque_pequeno: modelo.datas ? (t ? t.d2 : '') : modelo.destaque_pequeno,
           mensagem: !fim && /\{volta\}|\{fim\}/.test(modelo.mensagem) ? (modelo.datas ? 'Voltamos em breve!' : '') : troca(modelo.mensagem), mensagem_grande: modelo.mensagem_grande });
       }
-      if (!inicial && !temaTocado && (ini || fim)) { const tm = temaDaData(ini || fim); if (tm) { AV.tema = d.tema = tm; document.querySelectorAll('[data-avtema]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.avtema === tm))); } }
       d.tema = AV.tema;
       if (!inicial) montarEditor(d);
       const t = textoDatas(ini, fim), au = $('#avAuto');
@@ -2736,17 +2734,14 @@
       modelo = AV_MODELOS.find((m) => m.id === b.dataset.avmod);
       document.querySelectorAll('[data-avmod]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       $('#avPausa').checked = !!modelo.pausa;
-      if (modelo.id === 'ferias') {
-        const t = await escolherCabecalho(AV.tema || 'padrao');
-        if (t) { AV.tema = t; temaTocado = true; document.querySelectorAll('[data-avtema]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.avtema === t))); }
-      }
+      if (modelo.id === 'ferias') { const t = await escolherCabecalho(AV.tema || 'padrao'); if (t) AV.tema = t; }
+      else AV.tema = 'padrao'; // os outros modelos usam sempre o cabeçalho padrão, sem arte de fim de ano
       aplicarModelo();
     }));
     ['#avInicio', '#avFim'].forEach((id) => $(id).addEventListener('change', () => {
       if (id === '#avInicio' && $('#avInicio').value && (!$('#avFim').value || $('#avFim').value < $('#avInicio').value)) $('#avFim').value = $('#avInicio').value;
       aplicarModelo();
     }));
-    document.querySelectorAll('[data-avtema]').forEach((b) => b.addEventListener('click', () => { temaTocado = true; }));
     aplicarModelo(true);
   }
   // Quem cuida do site: administrador ou usuário com senha dos dados sensíveis (pedidos pelo site, aviso e cardápio)
